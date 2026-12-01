@@ -1,3 +1,11 @@
+## [2.57.5](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.4...v2.57.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group across 1 directory with 12 updates ([cc3ed57](https://github.com/mini-app-polis/deejaytools-com/commit/cc3ed575ae01b4d0842db704e86f57ca77aa3460))
+* **deps:** patch vulnerable dependencies (cross-spawn) ([94ef07c](https://github.com/mini-app-polis/deejaytools-com/commit/94ef07c368b198a5b4559e6fa293a45dad2d736a))
+
 ## [2.57.4](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.3...v2.57.4) (2026-11-26)
 
 
