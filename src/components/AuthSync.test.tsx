@@ -173,8 +173,8 @@ describe("AuthSync", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // A dropped connection used to be reported as an error on the first try and
-  // never retried until something re-rendered the component.
+  // A dropped connection is retried on its own, and reported as an error only
+  // once every attempt has failed.
   it("retries a request that got no answer, without reporting an error", async () => {
     vi.useFakeTimers();
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(ok());
