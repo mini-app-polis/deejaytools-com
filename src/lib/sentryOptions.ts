@@ -10,9 +10,10 @@ import type { ErrorEvent, EventHint } from "@sentry/react";
 export type SentryEnvironment = "production" | "development" | "local";
 
 /**
- * The environment a build reports as. vite.config.ts decides it from the
- * branch Cloudflare Pages built; anything unrecognised is "local", so a
- * stray build can never pass itself off as production.
+ * The environment a build reports as. vite.config.ts decides it from
+ * DEEJAYTOOLS_ENVIRONMENT, which the pipeline's build sets; anything
+ * unrecognised is "local", so a stray build can never pass itself off as
+ * production.
  */
 export function sentryEnvironment(value: string | undefined): SentryEnvironment {
   return value === "production" || value === "development" ? value : "local";

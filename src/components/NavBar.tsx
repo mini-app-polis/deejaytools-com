@@ -47,7 +47,7 @@ const MY_EVENTS_ITEM: NavItem = { to: "/my-events", label: "My events" };
 const GUIDE_ITEM: NavItem = { to: "/guide", label: "Guide" };
 
 // Stamped at build time by vite.config.ts. Empty when the sha could not be
-// resolved (no git, no CF_PAGES_COMMIT_SHA), in which case we show the version.
+// resolved (no git), in which case we show the version.
 const buildSha = import.meta.env.VITE_COMMIT_SHA ?? "";
 
 export default function NavBar() {

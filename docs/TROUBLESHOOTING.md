@@ -63,8 +63,8 @@ These are in [api-deejaytools' troubleshooting guide](https://github.com/mini-ap
 
 **Fix:**
 
-1. Add `DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY` in Cloudflare Pages → Settings → Environment variables (Production **and** Preview if you use previews), or in the Doppler config that syncs to Pages.
-2. **Trigger a new build** (retry deployment or push a commit).
+1. Set the key in Doppler (`DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY` for production, `DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY_DEV` for development), which mini-app-polis/infra syncs to the repository variables `CLERK_PUBLISHABLE_KEY_PRODUCTION` and `CLERK_PUBLISHABLE_KEY_DEVELOPMENT`; `ci.yml` passes them to the pipeline's build.
+2. **Trigger a new build**: push a commit to `dev` for development, and release for production. A re-run of an earlier run takes the artifact that run already built, so it does not pick up the new value.
 3. Verify locally: copy `.env.example` to `.env.local` and set the key before `pnpm dev`.
 
 ---

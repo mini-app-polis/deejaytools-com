@@ -67,7 +67,7 @@ reference for anyone tuning the setup.
   (syncs to Railway). That DSN is the shared `apis` project, also used by
   api-kaianolevine-com; events carry the tag `service=api-deejaytools`.
 - **Frontend.** `SENTRY_DSN_DEEJAYTOOLS` is set in Doppler `prd`
-  (syncs to Cloudflare Pages). `src/lib/instrument.ts`
+  (syncs to the GitHub Actions variable the pipeline builds with). `src/lib/instrument.ts`
   initializes `@sentry/react`, and `src/main.tsx` wires React 19
   error hooks (`onUncaughtError`, `onRecoverableError`) through
   `Sentry.reactErrorHandler()`; `AppErrorBoundary` reports the errors it

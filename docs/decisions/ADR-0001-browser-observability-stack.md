@@ -65,15 +65,15 @@ separate iteration.
 
 **How the DSN reaches each build:**
 - The DSN lives in Doppler as `SENTRY_DSN_DEEJAYTOOLS`, named for its
-  Sentry project (CD-002), and is set in the Cloudflare Pages build
-  environment under the same name, for production and preview builds.
-  Pages builds the site itself, so the DSN is read at build time only.
+  Sentry project (CD-002), and is synced to the repository variable of
+  the same name, which `ci.yml` passes to the pipeline's build for both
+  environments. The DSN is read at build time only.
 - `vite.config.ts` maps that one variable, by name, into the bundle as
   `import.meta.env.VITE_SENTRY_DSN`; `envPrefix` is not widened, which
   would bundle every `SENTRY_DSN_*` in the build environment.
 - A build without it still succeeds and Sentry silently no-ops, so a
-  missing DSN would otherwise go unnoticed. The `site` workflow
-  (`.github/workflows/site.yml`) fails a deployed build whose app bundle
+  missing DSN would otherwise go unnoticed. The `smoke` job in
+  `.github/workflows/ci.yml` fails a deployed build whose app bundle
   carries no DSN, alongside its check of the Clerk key. It checks the
   DSN's shape only (`https://<key>@o<org>.ingest….sentry.io/<project>`),
   never printing it, so it cannot tell a DSN for the wrong project:
