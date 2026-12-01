@@ -14,8 +14,9 @@ vi.mock("@clerk/clerk-react", () => ({
 const toastError = vi.fn();
 vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 
+const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }));
 vi.mock("@/lib/logger", () => ({
-  createLogger: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }),
+  createLogger: () => log,
 }));
 
 import AuthSync from "./AuthSync";
@@ -36,13 +37,28 @@ beforeEach(() => {
   getToken.mockReset().mockResolvedValue("tok");
   fetchMock.mockReset();
   toastError.mockReset();
+  log.warn.mockReset();
+  log.error.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   userState.user = clerkUser("user_a");
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-const ok = () => ({ ok: true, text: async () => "" }) as unknown as Response;
+const syncedUser = {
+  id: "u1",
+  email: "user_a@example.com",
+  display_name: "Test User",
+  first_name: "Test",
+  last_name: "User",
+  role: "user",
+  created_at: 0,
+  updated_at: 0,
+};
+const ok = () => ({ ok: true, text: async () => "", json: async () => ({ data: syncedUser }) }) as unknown as Response;
 const fail = (status: number) =>
   ({ ok: false, status, text: async () => "boom" }) as unknown as Response;
 const emailConflict = () =>
@@ -155,5 +171,51 @@ describe("AuthSync", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(settled).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // A dropped connection used to be reported as an error on the first try and
+  // never retried until something re-rendered the component.
+  it("retries a request that got no answer, without reporting an error", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(ok());
+    render(<AuthSync />);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sessionStorage.getItem("deejaytools_auth_sync_v1:user_a")).toBe("1");
+    expect(log.warn).toHaveBeenCalledTimes(1);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("reports an error only once every attempt has gone unanswered", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<AuthSync />);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(log.warn).toHaveBeenCalledTimes(2);
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(log.error.mock.calls[0][0]).toMatchObject({ event: "auth_sync_error", context: { attempt: 3 } });
+  });
+
+  it("does not report an error when the device is offline", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<AuthSync />);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a request the API refused", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(fail(400));
+    render(<AuthSync />);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(log.error).toHaveBeenCalledTimes(1);
   });
 });

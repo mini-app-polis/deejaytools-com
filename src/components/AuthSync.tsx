@@ -16,9 +16,18 @@ const sessionKey = (userId: string) => `deejaytools_auth_sync_v1:${userId}`;
 
 // The sync creates the row requireAuth looks up. A user without one gets
 // USER_NOT_SYNCED (401) on every authenticated endpoint, so a failure here is
-// not cosmetic -- it is a broken session. Retry a few times, then stop rather
-// than hammer the API from a render loop.
+// not cosmetic -- it is a broken session. A failure that sending again can fix
+// (no answer at all, or a 5xx) is retried here after a short wait; after
+// MAX_ATTEMPTS the sync stops rather than hammer the API.
 const MAX_ATTEMPTS = 3;
+
+/** Wait before each retry: before the 2nd attempt, then before the 3rd. */
+const RETRY_DELAYS_MS = [1_000, 3_000];
+
+/** What one attempt came to: synced, worth sending again, or not. */
+type Outcome = "synced" | "retry" | "stop";
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const logger = createLogger("deejaytools-app");
 
@@ -36,10 +45,18 @@ export default function AuthSync() {
   // dedupe that because it is only written once the sync has succeeded.
   const inFlight = useRef(false);
   const attempts = useRef(0);
+  // Unmounting is a sign-out (see below): a retry waiting then is dropped.
+  const mounted = useRef(false);
 
   // Mounted only while signed in: unmounting is a sign-out, and whoever signs
   // in next has their own sync to wait for.
-  useEffect(() => resetAuthSyncStatus, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      resetAuthSyncStatus();
+    };
+  }, []);
 
   useEffect(() => {
     if (!authLoaded || !userLoaded || !isSignedIn || !user) {
@@ -78,23 +95,31 @@ export default function AuthSync() {
       displayName: user.fullName ?? undefined,
     };
 
-    inFlight.current = true;
-    attempts.current += 1;
-    markAuthSyncPending();
+    /**
+     * A failure worth retrying is logged as a warning until the last attempt.
+     * On the last one it is an error, unless the device is offline: that is
+     * its network, not the API, and the next page load syncs again.
+     */
+    const logRetryable = (event: string, attempt: number, context: Record<string, unknown>, error?: unknown) => {
+      const final = attempt >= MAX_ATTEMPTS;
+      const entry = { event, category: "api" as const, error, context: { ...context, attempt } };
+      if (final && navigator.onLine) logger.error(entry);
+      else logger.warn(entry);
+    };
 
-    void (async () => {
+    const attemptSync = async (attempt: number): Promise<Outcome> => {
+      let res: Response;
       try {
         const token = await getToken();
         if (!token) {
           logger.warn({
             event: "auth_sync_skipped",
             category: "api",
-            context: { reason: "no_session_token", attempt: attempts.current },
+            context: { reason: "no_session_token", attempt },
           });
-          return;
+          return "stop";
         }
-
-        const res = await fetch(`${base}${endpoints.auth.sync.path()}`, {
+        res = await fetch(`${base}${endpoints.auth.sync.path()}`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -102,51 +127,69 @@ export default function AuthSync() {
           },
           body: JSON.stringify(body),
         });
+      } catch (err) {
+        // No answer at all: the connection dropped, or the page was leaving.
+        logRetryable("auth_sync_error", attempt, {}, err);
+        return "retry";
+      }
 
-        if (!res.ok) {
-          const text = await res.text();
-          const failure = (() => {
-            try {
-              return (JSON.parse(text) as { error?: { code?: string; message?: string } }).error;
-            } catch {
-              return undefined;
-            }
-          })();
-          if (res.status === 409 && failure?.code === EMAIL_CONFLICT) {
-            attempts.current = MAX_ATTEMPTS;
-            logger.warn({ event: "auth_sync_email_conflict", category: "api" });
-            toast.error(failure.message ?? "This email address is linked to a different sign-in.", {
-              id: EMAIL_CONFLICT,
-              duration: Infinity,
-            });
-            return;
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        const failure = (() => {
+          try {
+            return (JSON.parse(text) as { error?: { code?: string; message?: string } }).error;
+          } catch {
+            return undefined;
           }
-          logger.error({
-            event: "auth_sync_failed",
-            category: "api",
-            context: { status: res.status, body: text, attempt: attempts.current },
+        })();
+        if (res.status === 409 && failure?.code === EMAIL_CONFLICT) {
+          attempts.current = MAX_ATTEMPTS;
+          logger.warn({ event: "auth_sync_email_conflict", category: "api" });
+          toast.error(failure.message ?? "This email address is linked to a different sign-in.", {
+            id: EMAIL_CONFLICT,
+            duration: Infinity,
           });
-          return;
+          return "stop";
         }
+        const context = { status: res.status, body: text };
+        if (res.status >= 500) {
+          logRetryable("auth_sync_failed", attempt, context);
+          return "retry";
+        }
+        logger.error({ event: "auth_sync_failed", category: "api", context: { ...context, attempt } });
+        return "stop";
+      }
 
-        // Only now is the row guaranteed to exist. Marking success earlier is
-        // what turned a single transient failure into a session that 401s
-        // every request and never retries.
-        sessionStorage.setItem(key, "1");
-        // Recorded as synced first: a contract mismatch is a bug to report,
-        // not a reason to re-sync a row that now exists.
+      // Only now is the row guaranteed to exist. Marking success earlier is
+      // what turned a single transient failure into a session that 401s
+      // every request and never retries.
+      sessionStorage.setItem(key, "1");
+      // Recorded as synced first: a contract mismatch is a bug to report,
+      // not a reason to re-sync a row that now exists.
+      try {
         const json = (await res.json().catch(() => null)) as { data?: unknown } | null;
         checkEndpoint(endpoints.auth.sync, json?.data);
       } catch (err) {
-        logger.error({
-          event: "auth_sync_error",
-          category: "api",
-          error: err,
-          context: { attempt: attempts.current },
-        });
+        logger.error({ event: "auth_sync_contract_error", category: "api", error: err });
+      }
+      return "synced";
+    };
+
+    inFlight.current = true;
+    markAuthSyncPending();
+
+    void (async () => {
+      try {
+        while (mounted.current && attempts.current < MAX_ATTEMPTS) {
+          attempts.current += 1;
+          const outcome = await attemptSync(attempts.current);
+          if (outcome !== "retry" || attempts.current >= MAX_ATTEMPTS) break;
+          await sleep(RETRY_DELAYS_MS[attempts.current - 1] ?? RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
+        }
       } finally {
         inFlight.current = false;
-        markAuthSyncSettled();
+        // Unmounted meanwhile: a sign-out, which reset the status already.
+        if (mounted.current) markAuthSyncSettled();
       }
     })();
   }, [authLoaded, userLoaded, isSignedIn, user, getToken]);
