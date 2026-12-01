@@ -1,3 +1,10 @@
+## [2.57.6](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.5...v2.57.6) (2026-12-01)
+
+
+### Bug Fixes
+
+* **auth-sync:** retry a sync that got no answer or a 5xx, and report only the last failure ([7fa896c](https://github.com/mini-app-polis/deejaytools-com/commit/7fa896c5633b8a4ce0b11292c91b1e4ba5e627b4))
+
 ## [2.57.5](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.4...v2.57.5) (2026-12-01)
 
 
