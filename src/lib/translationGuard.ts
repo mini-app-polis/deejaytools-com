@@ -3,7 +3,7 @@
  *
  * Chrome's built-in Google Translate (and others like it) swaps the text
  * nodes React made for its own `<font>` elements. When React later removes
- * one of those text nodes, or inserts before it, the node is no longer where
+ * one of those text nodes, or inserts before it, the node is not where
  * React put it and the DOM throws a NotFoundError ("Failed to execute
  * 'insertBefore' on 'Node'"), which takes the page to the error screen. With
  * this guard the two calls cope instead: a removal of a node that has already
