@@ -80,6 +80,9 @@ function routes(
     if (p === "/v1/fx/songs") return answer(songs);
     if (p === "/v1/fx/categories") return answer(cats);
     if (p === "/v1/events/ev-1/fx/categories") return answer(ownCats);
+    if (p === "/v1/events/ev-1/drive-folder/fx") {
+      return answer({ folder_id: "f-fx", url: "https://drive.google.com/drive/folders/f-fx" });
+    }
     return Promise.resolve([]);
   });
 }
@@ -103,13 +106,28 @@ describe("EventFxSection", () => {
       "https://drive.google.com/drive/folders/f-none",
     ]);
     expect(screen.getByText("Adding to Drive")).toBeInTheDocument();
-    expect(screen.getByText("Removed from pool")).toBeInTheDocument();
-    expect(screen.getByText("This event only")).toBeInTheDocument();
-    expect(screen.getByText("Added by someone")).toBeInTheDocument();
+    // Where each came from, and who added it, are for those who change the list.
+    expect(screen.queryByText("Removed from pool")).toBeNull();
+    expect(screen.queryByText("This event only")).toBeNull();
+    expect(screen.queryByText(/Added by/)).toBeNull();
+    // The whole FX folder, once a copy is in it.
+    expect(await screen.findByRole("link", { name: /Open all FX in Drive/ })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/drive/folders/f-fx"
+    );
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByText("Add from the FX pool")).toBeNull();
     expect(screen.queryByText("Upload for this event only")).toBeNull();
     expect(apiGet).not.toHaveBeenCalledWith("/v1/fx/songs", expect.anything());
+  });
+
+  it("shows a coordinator no Drive links, and asks Drive for none", async () => {
+    me.eventRoles = [{ event_id: "ev-1", role: "coordinator" }];
+    render();
+    expect(await screen.findByText("Air Horn")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Open all FX in Drive/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open in Drive/ })).toBeNull();
+    expect(apiGet).not.toHaveBeenCalledWith("/v1/events/ev-1/drive-folder/fx", expect.anything());
   });
 
   it("says when the event has no FX", async () => {
@@ -130,6 +148,13 @@ describe("EventFxSection", () => {
   describe("for its event manager", () => {
     beforeEach(() => {
       me.eventRoles = [{ event_id: "ev-1", role: "event-manager" }];
+    });
+
+    it("sees where each song came from and who added it", async () => {
+      render();
+      expect(await screen.findByText("Removed from pool")).toBeInTheDocument();
+      expect(screen.getByText("This event only")).toBeInTheDocument();
+      expect(screen.getByText("Added by someone")).toBeInTheDocument();
     });
 
     it("adds a pool song not yet on the event", async () => {

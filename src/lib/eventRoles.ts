@@ -82,6 +82,12 @@ export const REGISTRATION_EDITOR_ROLES: readonly EventStaffRole[] = ["coordinato
 export const FX_EDITOR_ROLES: readonly EventStaffRole[] = ["event-manager"];
 
 /**
+ * The staff roles the event's Drive folder is shared with, who open its
+ * links: not the coordinator. An admin opens them on every event.
+ */
+export const DRIVE_FOLDER_ROLES: readonly EventStaffRole[] = ["dj", "event-manager"];
+
+/**
  * True when `roles` holds one of `wanted` on `eventId`. Unlike
  * holdsEventRole, a richer role does not stand in for a lesser one: a DJ is
  * richer than a coordinator but does not change the registration list.
