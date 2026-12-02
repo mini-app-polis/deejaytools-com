@@ -145,7 +145,7 @@ describe("endpoint paths", () => {
       .filter((e) => e.transport === "fetch")
       .map((e) => e.id)
       .sort();
-    expect(fetchIds).toEqual(["auth.sync", "feedback.submit", "fx.uploadChunk", "songs.uploadChunk"]);
+    expect(fetchIds).toEqual(["auth.sync", "events.uploadFxChunk", "feedback.submit", "fx.uploadChunk", "songs.uploadChunk"]);
   });
 });
 

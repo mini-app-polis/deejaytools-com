@@ -171,10 +171,12 @@ type UploadSongChunksOptions = {
   /** Continue an interrupted upload of the same file instead of starting over. */
   resume?: UploadResume | null;
   /**
-   * The chunk endpoint: a routine's (the default), or an FX pool song's,
-   * which takes the same chunk fields.
+   * The chunk endpoint: a routine's (the default), an FX pool song's, or an
+   * event's own FX upload (with `params`), which take the same chunk fields.
    */
-  endpoint?: Endpoint<void, FormData, unknown>;
+  endpoint?: Endpoint<void, FormData, unknown> | Endpoint<{ id: string }, FormData, unknown>;
+  /** The endpoint's path parameters, for one that has them (the event's id). */
+  params?: { id: string };
 };
 
 export const RETRY_BASE_DELAY_MS = 1000;
@@ -214,7 +216,9 @@ export async function uploadSongInChunks({
   chunkTimeoutMs: timeoutOverride,
   resume,
   endpoint = endpoints.songs.uploadChunk,
+  params,
 }: UploadSongChunksOptions): Promise<void> {
+  const path = (endpoint.path as (p: { id: string } | undefined) => string)(params);
   const upfrontFailure = await fileReadFailure(file);
   if (upfrontFailure) throw new Error(upfrontFailure);
 
@@ -295,7 +299,7 @@ export async function uploadSongInChunks({
       let res: Response;
       let json: { data?: unknown; error?: { message?: string; code?: string } } | null;
       try {
-        res = await fetch(`${apiBase}${endpoint.path()}`, {
+        res = await fetch(`${apiBase}${path}`, {
           method: "POST",
           headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
           body: form,
@@ -335,7 +339,7 @@ export async function uploadSongInChunks({
       }
       lastErr = null;
       // The chunk was accepted; hold the response to the catalog's contract.
-      checkEndpoint(endpoint, json?.data);
+      checkEndpoint(endpoint as Endpoint<never, FormData, unknown>, json?.data);
       if (!isLast) {
         onProgress?.({ stage: "uploading", progress: uploadingProgress(end), bytesSent: end, retry: null });
       }

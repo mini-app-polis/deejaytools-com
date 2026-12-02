@@ -165,7 +165,7 @@ export const fx = {
   }),
   eventFx: factory(ApiEventFxSchema, {
     id: "efx-1", event_id: "ev-1", fx_song_id: "fx-1", title: "Air Horn", category_name: "Stingers",
-    in_pool: true, added_by_user_id: "user_em", added_by_name: "Eve Manager", copied: true,
+    in_pool: true, event_only: false, added_by_user_id: "user_em", added_by_name: "Eve Manager", copied: true,
     folder_url: "https://drive.google.com/drive/folders/f-stingers", created_at: T,
   }),
 };

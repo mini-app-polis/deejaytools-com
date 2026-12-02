@@ -18,6 +18,7 @@ import {
   ApiListedEventSongSubmissionSchema,
   ApiEventStaffSchema,
   ApiEventFxSchema,
+  ApiEventFxUploadChunkSchema,
   ApiFxCategorySchema,
   ApiFxSongSchema,
   ApiFxUploadChunkSchema,
@@ -282,7 +283,7 @@ export const endpoints = {
       path: (p) => `/v1/events/${id(p)}/drive-folder/divisions`,
       response: z.array(ApiEventDriveDivisionSchema),
     }),
-    /** The pool's FX songs added to the event, for its staff. */
+    /** The event's FX songs (pool songs added to it, and its own uploads), for its staff. */
     fx: endpoint<{ id: string }, void, z.infer<typeof ApiEventFxSchema>[]>({
       id: "events.fx", method: "GET", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/fx`, response: z.array(ApiEventFxSchema),
@@ -292,7 +293,15 @@ export const endpoints = {
       id: "events.addFx", method: "POST", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/fx`, response: ApiEventFxSchema,
     }),
-    /** Take an FX song off the event; its Drive copy is trashed. */
+    /**
+     * One chunk of an FX song uploaded for this event only, as fx.uploadChunk:
+     * never in the pool, added to the event at once. Its event managers and admins.
+     */
+    uploadFxChunk: endpoint<{ id: string }, FormData, z.infer<typeof ApiEventFxUploadChunkSchema>>({
+      id: "events.uploadFxChunk", method: "POST", access: "event-staff", transport: "fetch",
+      path: (p) => `/v1/events/${id(p)}/fx/upload/chunk`, response: ApiEventFxUploadChunkSchema,
+    }),
+    /** Take an FX song off the event; its Drive copy is trashed, and an event-only song removed. */
     removeFx: endpoint<{ id: string; eventFxId: string }, void, { deleted: true }>({
       id: "events.removeFx", method: "DELETE", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/fx/${encodeURIComponent(p.eventFxId)}`, response: ack("deleted"),

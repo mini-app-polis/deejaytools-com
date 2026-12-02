@@ -1,8 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
+import { queryKey } from "@/api/queryKeys";
+import FxUploadForm from "@/components/FxUploadForm";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,10 +20,11 @@ const LINK_CLASS = "font-medium text-primary hover:underline";
 
 /**
  * The event's FX music: the songs its event managers picked from the shared
- * FX pool. Each is written, tagged, into the event's Drive folder under
- * FX/<category>/, which is shared with the event's DJs and event managers,
- * so they download it as they do the routines. Its event managers (and
- * admins) add songs from the pool and remove them here.
+ * FX pool, and those they uploaded for this event only. Each is written,
+ * tagged, into the event's Drive folder under FX/<category>/, which is
+ * shared with the event's DJs and event managers, so they download it as
+ * they do the routines. Its event managers (and admins) add songs from the
+ * pool, upload the event's own, and remove them here.
  */
 export default function EventFxSection({ event }: { event: ApiEvent }) {
   const canChange = useCanChangeOnEvent(event.id, FX_EDITOR_ROLES);
@@ -86,7 +90,11 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
                       <div className="min-w-0">
                         <p className="font-medium">
                           {fx.title} {!fx.copied && <Badge variant="secondary">Adding to Drive</Badge>}{" "}
-                          {!fx.in_pool && <Badge variant="outline">Removed from pool</Badge>}
+                          {fx.event_only ? (
+                            <Badge variant="outline">This event only</Badge>
+                          ) : (
+                            !fx.in_pool && <Badge variant="outline">Removed from pool</Badge>
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">Added by {fx.added_by_name || "someone"}</p>
                       </div>
@@ -110,6 +118,7 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
         </CardContent>
       </Card>
       {canChange && onEvent && <AddFromPool event={event} onEvent={onEvent} />}
+      {canChange && <UploadForEvent event={event} />}
     </div>
   );
 }
@@ -145,7 +154,7 @@ function AddFromPool({ event, onEvent }: { event: ApiEvent; onEvent: ApiEventFx[
           <Link to="/fx" className={LINK_CLASS}>
             FX pool
           </Link>{" "}
-          first.
+          to share it with every event, or below for this event only.
         </p>
         {poolQuery.error && available === null ? (
           <QueryError what="the FX pool" error={poolQuery.error} onRetry={() => void poolQuery.refetch()} />
@@ -177,6 +186,40 @@ function AddFromPool({ event, onEvent }: { event: ApiEvent; onEvent: ApiEventFx[
               </ul>
             </section>
           ))
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function UploadForEvent({ event }: { event: ApiEvent }) {
+  const client = useQueryClient();
+  const categoriesQuery = useEndpointQuery(endpoints.fx.categories);
+  const categories = categoriesQuery.data ?? null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Upload for this event only</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <p className="text-muted-foreground">
+          Not added to the pool: only this event gets it. Removing it from the event deletes it.
+        </p>
+        {categoriesQuery.error && categories === null ? (
+          <QueryError what="the FX categories" error={categoriesQuery.error} onRetry={() => void categoriesQuery.refetch()} />
+        ) : categories === null ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <FxUploadForm
+            categories={categories}
+            endpoint={endpoints.events.uploadFxChunk}
+            params={{ id: event.id }}
+            idPrefix="event-fx"
+            onUploaded={async (title) => {
+              toast.success(`Added "${title}" to ${event.name}`);
+              await client.invalidateQueries({ queryKey: queryKey(endpoints.events.fx) });
+            }}
+          />
         )}
       </CardContent>
     </Card>
