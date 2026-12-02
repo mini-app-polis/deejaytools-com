@@ -1,0 +1,150 @@
+name: live-suites
+
+# The live suites, against the development environment:
+#
+#   contract  every endpoint in the web app's catalog (src/contract), called
+#             against the development API and validated against the schemas
+#             the app relies on;
+#   e2e       the end-to-end suite (e2e/, Playwright) in a real browser
+#             against the dev site, signed in as the same test users through
+#             Clerk's development instance. It runs whether or not the
+#             contract suite passed.
+#
+# Both write to the development API, and only ever with a development Clerk
+# key (src/contract/harness.ts and e2e/env.ts hold the guards), so each
+# caller runs this in the `contract-dev-api` concurrency group:
+#   - ci.yml, after the pipeline has deployed and verified a push to dev;
+#   - contract.yml, when api-deejaytools has deployed its development API.
+# The static half of the contract, the catalog against api-deejaytools'
+# committed OpenAPI document, runs with the unit tests
+# (src/contract/apiSnapshot.test.ts).
+#
+# Before the suites, each run waits for the development API to serve
+# api-deejaytools' latest dev commit (scripts/wait-for-api-deploy.sh), so a
+# run started while an API deploy is still rolling out tests the new API.
+#
+# Configuration (repository settings → Secrets and variables → Actions),
+# synced from Doppler by mini-app-polis/infra (doppler/github.tf) except
+# where noted:
+#   secret   CONTRACT_CLERK_SECRET_KEY   dev Clerk instance secret key (sk_test_…)
+#   variable CONTRACT_API_URL           dev API base URL
+#   variable CONTRACT_USER_ID           Clerk user id of the test user (an admin in dev)
+#   variable CONTRACT_DANCER_USER_ID    Clerk user id of a plain user, linked as the admin's partner
+#                                       (one-time setup: docs/DEPLOYMENT.md, "Linked partner for the test suites")
+#   variable CONTRACT_STAFF_USER_ID     Clerk user id of a plain user the suite grants event staff roles to
+#   variable SITE_URL_DEVELOPMENT       the dev site's pages.dev address
+# Missing configuration fails the run: an unconfigured suite checks nothing,
+# and a green run must mean the contract was checked.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The ref to check out and test. Empty: the caller's commit."
+        type: string
+        default: ""
+    secrets:
+      CONTRACT_CLERK_SECRET_KEY:
+        description: "The development Clerk instance's secret key (sk_test_…)."
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    # Up to 15 minutes waiting for the API deploy, then the suite.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CONTRACT_API_URL: ${{ vars.CONTRACT_API_URL }}
+      CONTRACT_USER_ID: ${{ vars.CONTRACT_USER_ID }}
+      CONTRACT_DANCER_USER_ID: ${{ vars.CONTRACT_DANCER_USER_ID }}
+      CONTRACT_STAFF_USER_ID: ${{ vars.CONTRACT_STAFF_USER_ID }}
+      CONTRACT_CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=""
+          [ -n "$CONTRACT_API_URL" ] || missing="$missing CONTRACT_API_URL"
+          [ -n "$CONTRACT_USER_ID" ] || missing="$missing CONTRACT_USER_ID"
+          [ -n "$CONTRACT_DANCER_USER_ID" ] || missing="$missing CONTRACT_DANCER_USER_ID"
+          [ -n "$CONTRACT_STAFF_USER_ID" ] || missing="$missing CONTRACT_STAFF_USER_ID"
+          [ -n "$CONTRACT_CLERK_SECRET_KEY" ] || missing="$missing CONTRACT_CLERK_SECRET_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Contract suite not configured — set$missing."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - name: Wait for the dev API to serve api-deejaytools' dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/wait-for-api-deploy.sh "$CONTRACT_API_URL"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:contract
+
+  e2e:
+    needs: contract
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      E2E_BASE_URL: ${{ vars.SITE_URL_DEVELOPMENT }}
+      CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}
+      CONTRACT_API_URL: ${{ vars.CONTRACT_API_URL }}
+      CONTRACT_USER_ID: ${{ vars.CONTRACT_USER_ID }}
+      CONTRACT_DANCER_USER_ID: ${{ vars.CONTRACT_DANCER_USER_ID }}
+      CONTRACT_STAFF_USER_ID: ${{ vars.CONTRACT_STAFF_USER_ID }}
+    steps:
+      - name: Resolve the dev site URL
+        run: |
+          [ -n "$E2E_BASE_URL" ] \
+            || { echo "::error::SITE_URL_DEVELOPMENT is unset: it is synced from Doppler by mini-app-polis/infra."; exit 1; }
+          case "$E2E_BASE_URL" in http://*|https://*) ;; *) E2E_BASE_URL="https://$E2E_BASE_URL" ;; esac
+          echo "E2E_BASE_URL=${E2E_BASE_URL%/}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Read the site's Clerk publishable key
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          html=$(curl -fsSL --retry 3 "$E2E_BASE_URL/") || fail "$E2E_BASE_URL/ did not load."
+          asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" | head -n 1 || true)
+          [ -n "$asset" ] || fail "$E2E_BASE_URL/ did not reference an app bundle."
+          js=$(curl -fsSL --retry 3 "$E2E_BASE_URL$asset") || fail "$E2E_BASE_URL$asset did not load."
+          # A publishable key is public by design. Match a real key (prefix
+          # plus the encoded instance), not the bare prefix Clerk's own code
+          # carries.
+          key=$(grep -oE 'pk_test_[A-Za-z0-9]{20,}' <<<"$js" | head -n 1 || true)
+          [ -n "$key" ] || fail "No development Clerk publishable key (pk_test_) found in the dev site bundle."
+          echo "CLERK_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
