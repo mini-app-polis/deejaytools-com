@@ -1,3 +1,10 @@
+# [2.63.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.62.0...v2.63.0) (2026-12-02)
+
+
+### Features
+
+* **fx:** link the event's FX folder and compact the FX list for DJs ([5dca75d](https://github.com/mini-app-polis/deejaytools-com/commit/5dca75dfc968dc80717280de498c7c8557e0a10e))
+
 # [2.62.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.61.0...v2.62.0) (2026-12-02)
 
 
