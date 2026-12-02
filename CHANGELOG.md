@@ -1,3 +1,10 @@
+# [2.58.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.6...v2.58.0) (2026-12-02)
+
+
+### Features
+
+* **build:** take the build's environment from DEEJAYTOOLS_ENVIRONMENT, set by the pipeline's build ([7dda397](https://github.com/mini-app-polis/deejaytools-com/commit/7dda397f7be04ee38b16215c4a698b8121e39019))
+
 ## [2.57.6](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.5...v2.57.6) (2026-12-01)
 
 
