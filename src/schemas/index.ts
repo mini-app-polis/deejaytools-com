@@ -562,6 +562,10 @@ export const ApiEventDriveDivisionSchema = z.object({
 export const ApiFxCategorySchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** The top-level category this is a sub-category of; null at top level. */
+  parent_id: z.string().nullable(),
+  /** The event this category belongs to; null when shared. */
+  event_id: z.string().nullable(),
   song_count: z.number().int(),
   created_at: z.number(),
   updated_at: z.number(),
@@ -574,6 +578,7 @@ export const ApiFxSongSchema = z.object({
   title: z.string(),
   category_id: z.string().nullable(),
   category_name: z.string().nullable(),
+  subcategory_name: z.string().nullable(),
   original_filename: z.string(),
   mime_type: z.string(),
   size_bytes: z.number().int(),
@@ -605,6 +610,7 @@ export const ApiEventFxSchema = z.object({
   fx_song_id: z.string(),
   title: z.string(),
   category_name: z.string().nullable(),
+  subcategory_name: z.string().nullable(),
   in_pool: z.boolean(),
   event_only: z.boolean(),
   added_by_user_id: z.string(),

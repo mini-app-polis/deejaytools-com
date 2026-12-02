@@ -4734,8 +4734,8 @@
         "tags": [
           "fx"
         ],
-        "summary": "The FX pool's categories",
-        "description": "Every category, by name, with how many pool songs are in it. Requires deejaytools.fx.read through a role (an admin's) or on any event: every event's coordinators, DJs and event managers.",
+        "summary": "The shared FX categories",
+        "description": "Every shared category, by name, each top-level one followed by its sub-categories (parent_id), with how many pool songs are directly in it. Requires deejaytools.fx.read through a role (an admin's) or on any event: every event's coordinators, DJs and event managers.",
         "operationId": "list_categories_v1_fx_categories_get",
         "parameters": [
           {
@@ -4802,8 +4802,8 @@
         "tags": [
           "fx"
         ],
-        "summary": "Create an FX category",
-        "description": "Names are unique ignoring case: a taken name is 409. Requires deejaytools.fx-categories.write (admins).",
+        "summary": "Create a shared FX category or sub-category",
+        "description": "With parent_id, a sub-category of that shared top-level category (one level deep: a sub-category's parent_id is 400). Names are unique ignoring case among siblings: a taken name is 409. Requires deejaytools.fx-categories.write (admins).",
         "operationId": "create_category_v1_fx_categories_post",
         "parameters": [
           {
@@ -4855,7 +4855,17 @@
             }
           },
           "400": {
-            "description": "Invalid name.",
+            "description": "Invalid name or parent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such parent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4880,7 +4890,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CategoryBody"
+                "$ref": "#/components/schemas/CreateCategoryBody"
               }
             }
           }
@@ -4892,8 +4902,8 @@
         "tags": [
           "fx"
         ],
-        "summary": "Rename an FX category",
-        "description": "Renaming re-tags each of its songs' pool files with the new name (queued Drive jobs); events' copies stay as they are. Requires deejaytools.fx-categories.write (admins).",
+        "summary": "Rename a shared FX category",
+        "description": "Renaming re-tags the pool files of its songs, and of its sub-categories' songs, with the new name (queued Drive jobs); events' copies stay as they are. Requires deejaytools.fx-categories.write (admins).",
         "operationId": "rename_category_v1_fx_categories__id__patch",
         "parameters": [
           {
@@ -5001,8 +5011,8 @@
         "tags": [
           "fx"
         ],
-        "summary": "Delete an FX category",
-        "description": "Only an empty category: one with songs in the pool is 409. Requires deejaytools.fx-categories.write (admins).",
+        "summary": "Delete a shared FX category",
+        "description": "Only one with no sub-categories and no pool songs in it: anything else is 409. Requires deejaytools.fx-categories.write (admins).",
         "operationId": "delete_category_v1_fx_categories__id__delete",
         "parameters": [
           {
@@ -5075,7 +5085,439 @@
             }
           },
           "409": {
-            "description": "Songs are in it.",
+            "description": "Not empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/fx/categories": {
+      "get": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "An event's own FX categories",
+        "description": "The categories kept for this event only, for the songs uploaded for it, by name, each top-level one followed by its sub-categories. The shared ones are GET /v1/fx/categories. Requires deejaytools.fx.read on the event.",
+        "operationId": "list_event_categories_v1_events__id__fx_categories_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxCategoryListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Create an FX category or sub-category for this event only",
+        "description": "A category the pool never sees, for the songs uploaded for this event only; with parent_id, a sub-category of one of the event's top-level categories. Names are unique ignoring case among siblings (409). Deleted with the event. Requires deejaytools.fx.write on the event: its event managers and admins.",
+        "operationId": "create_event_category_v1_events__id__fx_categories_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxCategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or parent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event or parent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/fx/categories/{category_id}": {
+      "patch": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Rename one of an event's FX categories",
+        "description": "Songs already copied into the event's folder stay where they are. Requires deejaytools.fx.write on the event.",
+        "operationId": "rename_event_category_v1_events__id__fx_categories__category_id__patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Category id, one of the event's.",
+              "title": "Category Id"
+            },
+            "description": "Category id, one of the event's."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxCategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of the event's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryBody"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Delete one of an event's FX categories",
+        "description": "Only one with no sub-categories and no songs in it (409). Requires deejaytools.fx.write on the event.",
+        "operationId": "delete_event_category_v1_events__id__fx_categories__category_id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Category id, one of the event's.",
+              "title": "Category Id"
+            },
+            "description": "Category id, one of the event's."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api_deejaytools__routers__fx__DeletedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of the event's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not empty.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5673,7 +6115,7 @@
           "fx"
         ],
         "summary": "Upload one chunk of an FX pool song",
-        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id. The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes a pool song, returned at once with ready false; it is stored and tagged in Drive in the background. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
+        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id (a category or sub-category). The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes a pool song, returned at once with ready false; it is stored and tagged in Drive in the background. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
         "operationId": "upload_fx_chunk_v1_fx_songs_upload_chunk_post",
         "parameters": [
           {
@@ -5783,7 +6225,7 @@
           "fx"
         ],
         "summary": "Upload one chunk of an FX song for this event only",
-        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id. The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes an FX song for this event only, never in the pool, added to the event at once and returned with copied false; it is stored, tagged and copied into the event's Drive folder, <event>/FX/<category>/, in the background. Removing it from the event removes it. Requires deejaytools.fx.write on the event: its event managers and admins.",
+        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id (a category or sub-category). The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes an FX song for this event only, never in the pool, added to the event at once and returned with copied false; it is stored, tagged and copied into the event's Drive folder, <event>/FX/<category>/, in the background. Removing it from the event removes it. Requires deejaytools.fx.write on the event: its event managers and admins.",
         "operationId": "upload_event_fx_chunk_v1_events__id__fx_upload_chunk_post",
         "parameters": [
           {
@@ -11203,7 +11645,19 @@
               }
             ],
             "title": "Category Name",
-            "description": "Category name."
+            "description": "Top-level category name."
+          },
+          "subcategory_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcategory Name",
+            "description": "Sub-category name; null when directly in the category."
           },
           "in_pool": {
             "type": "boolean",
@@ -11255,6 +11709,7 @@
           "fx_song_id",
           "title",
           "category_name",
+          "subcategory_name",
           "in_pool",
           "event_only",
           "added_by_user_id",
@@ -11482,10 +11937,34 @@
             "title": "Name",
             "description": "Category name."
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The category this is a sub-category of; null at top level."
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id",
+            "description": "The event this category belongs to; null when shared."
+          },
           "song_count": {
             "type": "integer",
             "title": "Song Count",
-            "description": "Songs in the pool in this category."
+            "description": "Songs directly in it: pool songs for a shared category, the event's own songs for an event's."
           },
           "created_at": {
             "type": "integer",
@@ -11502,12 +11981,14 @@
         "required": [
           "id",
           "name",
+          "parent_id",
+          "event_id",
           "song_count",
           "created_at",
           "updated_at"
         ],
         "title": "FxCategoryData",
-        "description": "A category of the FX pool."
+        "description": "An FX category: shared, or one event's own; top-level, or a\nsub-category of one."
       },
       "FxCategoryListResponse": {
         "properties": {
@@ -11530,7 +12011,7 @@
           "meta"
         ],
         "title": "FxCategoryListResponse",
-        "description": "The pool's categories, by name."
+        "description": "Categories by name, each top-level one followed by its sub-categories."
       },
       "FxCategoryResponse": {
         "properties": {
@@ -11624,7 +12105,7 @@
               }
             ],
             "title": "Category Id",
-            "description": "Category id."
+            "description": "Category id: a top-level category or a sub-category."
           },
           "category_name": {
             "anyOf": [
@@ -11636,7 +12117,19 @@
               }
             ],
             "title": "Category Name",
-            "description": "Category name."
+            "description": "Top-level category name."
+          },
+          "subcategory_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcategory Name",
+            "description": "Sub-category name; null when directly in the category."
           },
           "original_filename": {
             "type": "string",
@@ -11695,6 +12188,7 @@
           "title",
           "category_id",
           "category_name",
+          "subcategory_name",
           "original_filename",
           "mime_type",
           "size_bytes",
@@ -16186,8 +16680,36 @@
         "title": "CreateSubmissionBody",
         "type": "object"
       },
+      "CreateCategoryBody": {
+        "description": "Body of creating a category, shared or an event's.",
+        "properties": {
+          "name": {
+            "description": "Category name, 1-60 characters.",
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Make it a sub-category of this top-level category (of the same scope: shared, or the same event's).",
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateCategoryBody",
+        "type": "object"
+      },
       "CategoryBody": {
-        "description": "Body of ``POST /v1/fx/categories`` and ``PATCH /v1/fx/categories/{id}``.",
+        "description": "Body of renaming a category.",
         "properties": {
           "name": {
             "description": "Category name, 1-60 characters.",

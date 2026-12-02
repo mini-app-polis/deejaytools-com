@@ -142,6 +142,30 @@ describe("FxPoolPage songs", () => {
     expect(screen.getByText("Siren")).toBeInTheDocument();
   });
 
+  it("files songs under their sub-category, and a category's filter takes them in", async () => {
+    const walkOn = fx.fxCategory({ id: "w", name: "Walk-on" });
+    const judge = fx.fxCategory({ id: "j", name: "Judge", parent_id: "w" });
+    routes(
+      [walkOn, judge, stingers],
+      [
+        fx.fxSong({ id: "fx-7", title: "Lights", category_id: "w", category_name: "Walk-on" }),
+        fx.fxSong({ id: "fx-8", title: "Gavel", category_id: "j", category_name: "Walk-on", subcategory_name: "Judge" }),
+        fx.fxSong({ id: "fx-9", title: "Air Horn" }),
+      ]
+    );
+    render();
+    expect(await screen.findByRole("heading", { name: "Walk-on › Judge" })).toBeInTheDocument();
+    const filter = screen.getByRole("combobox", { name: "Filter by category" });
+    expect(within(filter).getByRole("option", { name: "Walk-on › Judge" })).toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: "w" } });
+    expect(screen.getByText("Lights")).toBeInTheDocument();
+    expect(screen.getByText("Gavel")).toBeInTheDocument();
+    expect(screen.queryByText("Air Horn")).toBeNull();
+    fireEvent.change(filter, { target: { value: "j" } });
+    expect(screen.queryByText("Lights")).toBeNull();
+    expect(screen.getByText("Gavel")).toBeInTheDocument();
+  });
+
   it("says when there are no songs, and shows a load failure", async () => {
     routes([stingers], []);
     const { unmount } = render();
@@ -233,17 +257,17 @@ describe("FxPoolPage upload", () => {
     render();
     const submit = await screen.findByRole("button", { name: "Upload" });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Choose a file");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Choose a file"));
     await pick(Object.defineProperty(new File([""], "huge.wav"), "size", { value: 200 * 1024 * 1024 }));
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("The file is over 100 MB");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("The file is over 100 MB"));
     await pick();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Give it a title");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Give it a title"));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Horn" } });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Choose a category");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Choose a category"));
     expect(upload).not.toHaveBeenCalled();
   });
 
@@ -302,6 +326,17 @@ describe("FxPoolPage categories (admin)", () => {
     expect(deletes[0]).toBeDisabled();
     fireEvent.click(deletes[1]);
     await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/fx/categories/cat-2"));
+  });
+
+  it("adds a sub-category under a category", async () => {
+    apiPost.mockResolvedValue(fx.fxCategory({ id: "cat-4", name: "Judge", parent_id: "cat-1" }));
+    render();
+    fireEvent.change(await screen.findByRole("textbox", { name: "New category" }), { target: { value: "Judge" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Under" }), { target: { value: "cat-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/fx/categories", { name: "Judge", parent_id: "cat-1" })
+    );
   });
 
   it("reports each failure", async () => {
