@@ -976,6 +976,9 @@ describe("contract", () => {
     // Empty until a share has recorded the folder; its division folders after.
     const divisions = await ledger.hit(endpoints.events.driveDivisions, { params: { id: eventId } });
     expect(divisions.every((d) => d.url === `https://drive.google.com/drive/folders/${d.folder_id}`)).toBe(true);
+    // Null until the folder is shared and an FX song is copied in; a URL to it after.
+    const fxFolder = await ledger.hit(endpoints.events.fxFolder, { params: { id: eventId } });
+    expect(fxFolder.url === null || fxFolder.url === `https://drive.google.com/drive/folders/${fxFolder.folder_id}`).toBe(true);
     // Anyone with an account, by their whole email, for whoever grants staff.
     const byEmail = await ledger.hit(endpoints.events.personByEmail, { params: { id: eventId, email: me.email ?? "" } });
     expect(byEmail.user_id).toBe(me.id);
@@ -1033,6 +1036,7 @@ describe("contract", () => {
     await expectForbidden(call(as, endpoints.events.staff, { params: { id: eventId } }));
     await expectForbidden(call(as, endpoints.events.personByEmail, { params: { id: eventId, email: "x@example.com" } }));
     await expectForbidden(call(as, endpoints.events.driveDivisions, { params: { id: eventId } }));
+    await expectForbidden(call(as, endpoints.events.fxFolder, { params: { id: eventId } }));
     await expectForbidden(call(as, endpoints.events.people, { params: { id: other.id, q: "co" } }));
     await expectForbidden(call(as, endpoints.events.songSubmissions, { params: { id: other.id } }));
     await expectForbidden(call(as, endpoints.events.registrations, { params: { id: other.id } }));

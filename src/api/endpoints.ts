@@ -277,6 +277,11 @@ export const endpoints = {
       id: "events.driveFolder", method: "GET", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/drive-folder`, response: ApiEventDriveFolderSchema,
     }),
+    /** The event's FX folder in its Drive folder, read from Drive; null until an FX song is copied in. */
+    fxFolder: endpoint<{ id: string }, void, z.infer<typeof ApiEventDriveFolderSchema>>({
+      id: "events.fxFolder", method: "GET", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/drive-folder/fx`, response: ApiEventDriveFolderSchema,
+    }),
     /** The division folders in the event's Drive folder, read from Drive. */
     driveDivisions: endpoint<{ id: string }, void, z.infer<typeof ApiEventDriveDivisionSchema>[]>({
       id: "events.driveDivisions", method: "GET", access: "event-staff",

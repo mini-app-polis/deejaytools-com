@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanChangeOnEvent } from "@/hooks/useCanChangeOnEvent";
-import { FX_EDITOR_ROLES } from "@/lib/eventRoles";
+import { DRIVE_FOLDER_ROLES, FX_EDITOR_ROLES } from "@/lib/eventRoles";
 import { groupByCategory, notOnEvent } from "@/lib/fxMusic";
 import type { ApiEvent, ApiEventFx } from "@/schemas";
 
@@ -29,12 +29,21 @@ const LINK_CLASS = "font-medium text-primary hover:underline";
  */
 export default function EventFxSection({ event }: { event: ApiEvent }) {
   const canChange = useCanChangeOnEvent(event.id, FX_EDITOR_ROLES);
+  const canOpenDrive = useCanChangeOnEvent(event.id, DRIVE_FOLDER_ROLES);
   const fxQuery = useEndpointQuery(endpoints.events.fx, {
     params: { id: event.id },
     // Files are written in the background: look again until they all are.
     refetchInterval: (q) => (q.state.data?.some((f) => !f.copied) ? 15_000 : false),
   });
   const onEvent = fxQuery.data ?? null;
+  // The FX folder appears with the first copy: look again until it has.
+  const anyCopied = onEvent?.some((f) => f.copied) ?? false;
+  const folderQuery = useEndpointQuery(endpoints.events.fxFolder, {
+    params: { id: event.id },
+    enabled: canOpenDrive && anyCopied,
+    refetchInterval: (q) => (q.state.data?.url ? false : 15_000),
+  });
+  const fxFolderUrl = folderQuery.data?.url ?? null;
   const remove = useEndpointMutation(endpoints.events.removeFx, {
     invalidates: [endpoints.events.fx, endpoints.fx.songs],
   });
@@ -55,14 +64,18 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle>FX music</CardTitle>
+          {fxFolderUrl && (
+            <a href={fxFolderUrl} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+              Open all FX in Drive →
+            </a>
+          )}
         </CardHeader>
-        <CardContent className="space-y-4 text-sm">
+        <CardContent className="space-y-3 text-sm">
           <p className="text-muted-foreground">
-            In the event&apos;s Drive folder under <span className="font-medium">FX</span>, one folder per category,
-            tagged with genre <span className="font-mono">_FX_</span>. Open a category to download it, or the whole
-            event folder from the Drive folder page.
+            In the event&apos;s Drive folder under <span className="font-medium">FX</span>, a folder per category,
+            tagged with genre <span className="font-mono">_FX_</span>.
           </p>
           {fxQuery.error && onEvent === null ? (
             <QueryError what="the event's FX" error={fxQuery.error} onRetry={() => void fxQuery.refetch()} />
@@ -72,11 +85,12 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
             <p className="text-muted-foreground">No FX on this event yet.</p>
           ) : (
             groupByCategory(onEvent).map((group) => {
-              const folder = group.items.find((f) => f.folder_url)?.folder_url ?? null;
+              // Drive links for those the folder is shared with only.
+              const folder = canOpenDrive ? (group.items.find((f) => f.folder_url)?.folder_url ?? null) : null;
               return (
-                <section key={group.category} className="space-y-2">
+                <section key={group.category} className="space-y-1">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-semibold">{group.category}</h3>
+                    <h3 className="text-sm font-semibold">{group.category}</h3>
                     {folder && (
                       <a href={folder} target="_blank" rel="noreferrer" className={LINK_CLASS}>
                         Open in Drive →
@@ -86,29 +100,33 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
                   {group.items.map((fx) => (
                     <div
                       key={fx.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/[0.06] px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-x-3 rounded-md bg-white/[0.06] px-3 py-1.5"
                     >
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {fx.title} {!fx.copied && <Badge variant="secondary">Adding to Drive</Badge>}{" "}
-                          {fx.event_only ? (
+                      <p className="min-w-0">
+                        {fx.title} {!fx.copied && <Badge variant="secondary">Adding to Drive</Badge>}{" "}
+                        {/* Where it came from and who added it: for those who change the list. */}
+                        {canChange &&
+                          (fx.event_only ? (
                             <Badge variant="outline">This event only</Badge>
                           ) : (
                             !fx.in_pool && <Badge variant="outline">Removed from pool</Badge>
-                          )}
-                        </p>
-                        <p className="text-xs text-muted-foreground">Added by {fx.added_by_name || "someone"}</p>
-                      </div>
+                          ))}
+                      </p>
                       {canChange && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive"
-                          disabled={removing === fx.id}
-                          onClick={() => void drop(fx)}
-                        >
-                          {removing === fx.id ? "Removing…" : "Remove"}
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            Added by {fx.added_by_name || "someone"}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-destructive hover:text-destructive"
+                            disabled={removing === fx.id}
+                            onClick={() => void drop(fx)}
+                          >
+                            {removing === fx.id ? "Removing…" : "Remove"}
+                          </Button>
+                        </div>
                       )}
                     </div>
                   ))}
