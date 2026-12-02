@@ -85,7 +85,7 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
           <CardTitle>Songs</CardTitle>
           {categories && categories.length > 0 && (
             <select
-              aria-label="Category"
+              aria-label="Filter by category"
               className={`${SELECT_CLASS} max-w-56`}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}

@@ -11,6 +11,9 @@ import {
   ApiEventSongSubmissionSchema,
   ApiListedEventSongSubmissionSchema,
   ApiEventStaffSchema,
+  ApiEventFxSchema,
+  ApiFxCategorySchema,
+  ApiFxSongSchema,
   ApiLeadingPairSchema,
   ApiManagedPartnershipSchema,
   ApiMyCheckinSchema,
@@ -150,5 +153,19 @@ export const fx = {
     event_start_date: "2026-06-01", event_status: "upcoming", division: "Classic",
     dancer_1: "Pat Dancer", dancer_2: "Pat Partner", match: "exact",
     partnership_label: "Pat Dancer & Pat Partner", has_music: false, song: null,
+  }),
+  fxCategory: factory(ApiFxCategorySchema, {
+    id: "cat-1", name: "Stingers", song_count: 0, created_at: T, updated_at: T,
+  }),
+  fxSong: factory(ApiFxSongSchema, {
+    id: "fx-1", title: "Air Horn", category_id: "cat-1", category_name: "Stingers",
+    original_filename: "horn.mp3", mime_type: "audio/mpeg", size_bytes: 81_234, ready: true,
+    uploaded_by_user_id: "user_em", uploaded_by_name: "Eve Manager", editable: false,
+    event_count: 0, created_at: T, updated_at: T,
+  }),
+  eventFx: factory(ApiEventFxSchema, {
+    id: "efx-1", event_id: "ev-1", fx_song_id: "fx-1", title: "Air Horn", category_name: "Stingers",
+    in_pool: true, added_by_user_id: "user_em", added_by_name: "Eve Manager", copied: true,
+    folder_url: "https://drive.google.com/drive/folders/f-stingers", created_at: T,
   }),
 };
