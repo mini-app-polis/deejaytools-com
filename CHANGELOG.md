@@ -1,3 +1,10 @@
+# [2.59.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.58.0...v2.59.0) (2026-12-02)
+
+
+### Features
+
+* **ci:** build, test, release and deploy the site through the canonical pipeline ([fe2f988](https://github.com/mini-app-polis/deejaytools-com/commit/fe2f98889c4709c49f16d632e7245b68b294650e))
+
 # [2.58.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.57.6...v2.58.0) (2026-12-02)
 
 
