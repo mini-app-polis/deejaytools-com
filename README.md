@@ -14,12 +14,12 @@ The API it talks to lives in [`api-deejaytools`](https://github.com/mini-app-pol
 | Tests | Vitest, React Testing Library + jsdom; Playwright + axe-core (e2e) |
 | Observability | Sentry (browser) |
 | Hosting | Cloudflare Pages |
-| CI | GitHub Actions: typecheck → lint → test:coverage → build, plus the fleet security workflow; the live contract suite and a post-deploy smoke test and e2e run (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) |
-| Release | semantic-release on `main` (Conventional Commits), through the fleet's shared release workflow |
+| CI/CD | The fleet's canonical pipeline (`mini-app-polis/.github`, profile `astro-site`): typecheck and lint, `test:coverage`, security, build, release on `main`, and the upload to Cloudflare Pages; after it, a smoke test of the deployed bundle and, on `dev`, the live contract and e2e suites (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) |
+| Release | semantic-release on `main` (Conventional Commits), in the pipeline's release stage |
 
 ## Developer setup
 
-**Prerequisites:** Node.js 20 or later (`engines`; CI and Cloudflare Pages build on 22, the version in `.nvmrc`), pnpm 9 (`npm install -g pnpm`).
+**Prerequisites:** Node.js 20 or later (`engines`; the pipeline builds on 22, the version in `.nvmrc`), pnpm 9 (`npm install -g pnpm`).
 
 ```bash
 pnpm install
@@ -93,11 +93,11 @@ Pure-function tests run in Node; component tests opt into jsdom per file via `//
 
 `pnpm test` also checks the endpoint catalog against a copy of api-deejaytools' committed OpenAPI document (`src/contract/api-deejaytools.openapi.json`, refreshed with `pnpm openapi:sync`), so a schema the API no longer satisfies fails in a pull request without a running API. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-`pnpm test:e2e` runs the Playwright suite (`e2e/`, `playwright.config.ts`) in a real browser against a deployed dev site, signed in as the contract test users (the admin, and the dancer and staff member for the partner and staff views), including an axe-core accessibility scan of the main pages. It writes to the dev API and needs `E2E_BASE_URL`, `CLERK_PUBLISHABLE_KEY` (`pk_test_…`), `CLERK_SECRET_KEY` (`sk_test_…`), `CONTRACT_API_URL`, `CONTRACT_USER_ID`, `CONTRACT_DANCER_USER_ID` and `CONTRACT_STAFF_USER_ID`; run `pnpm exec playwright install chromium` once first. CI runs it after each deploy of `dev`.
+`pnpm test:e2e` runs the Playwright suite (`e2e/`, `playwright.config.ts`) in a real browser against a deployed dev site, signed in as the contract test users (the admin, and the dancer and staff member for the partner and staff views), including an axe-core accessibility scan of the main pages. It writes to the dev API and needs `E2E_BASE_URL`, `CLERK_PUBLISHABLE_KEY` (`pk_test_…`), `CLERK_SECRET_KEY` (`sk_test_…`), `CONTRACT_API_URL`, `CONTRACT_USER_ID`, `CONTRACT_DANCER_USER_ID` and `CONTRACT_STAFF_USER_ID`; run `pnpm exec playwright install chromium` once first. CI runs it after each deploy of `dev`, and when api-deejaytools deploys its development API.
 
 ## Observability
 
-Browser Sentry is live in production (`SENTRY_DSN_DEEJAYTOOLS`, managed in Doppler and synced to Cloudflare Pages); the SDK no-ops locally without a DSN. See [`docs/decisions/ADR-0001-browser-observability-stack.md`](docs/decisions/ADR-0001-browser-observability-stack.md).
+Browser Sentry is live in production (`SENTRY_DSN_DEEJAYTOOLS`, managed in Doppler and synced to a GitHub Actions variable the pipeline builds with); the SDK no-ops locally without a DSN. See [`docs/decisions/ADR-0001-browser-observability-stack.md`](docs/decisions/ADR-0001-browser-observability-stack.md).
 
 ## Docs
 

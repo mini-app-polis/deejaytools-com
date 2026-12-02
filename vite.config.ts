@@ -17,13 +17,11 @@ const rootPkg = JSON.parse(
 ) as { version: string };
 
 // Short commit sha for the build, shown in the nav on non-production hosts so a
-// dev/preview build can be traced back to an exact commit (the semver version is
-// only bumped on release, so it is useless for that). Cloudflare Pages injects
-// CF_PAGES_COMMIT_SHA; locally we ask git. Falls back to an empty string, which
+// dev build can be traced back to an exact commit (the semver version is only
+// bumped on release, so it is useless for that). Read from git, in the
+// pipeline's checkout and locally alike. Falls back to an empty string, which
 // makes the nav fall back to the version.
 function commitSha(): string {
-  const fromPages = process.env.CF_PAGES_COMMIT_SHA;
-  if (fromPages) return fromPages.slice(0, 7);
   try {
     return execSync("git rev-parse --short=7 HEAD", {
       cwd: rootDir,
@@ -41,22 +39,25 @@ export default defineConfig(({ mode }) => {
   // CD-002), so this one is SENTRY_DSN_DEEJAYTOOLS, not VITE_-prefixed. It is
   // mapped into the bundle here, by name, rather than by widening envPrefix,
   // which would expose every SENTRY_DSN_* in the build environment. Read from
-  // process env (Doppler / Pages) or a local .env file.
+  // process env (the pipeline's build, or Doppler locally) or a local .env file.
   const sentryDsn = loadEnv(mode, rootDir, "SENTRY_DSN_").SENTRY_DSN_DEEJAYTOOLS ?? "";
-  // The API base URL, by its Doppler names: DEEJAYTOOLS_API for builds of the
-  // production branch, DEEJAYTOOLS_API_DEV for every other build (Pages
-  // previews) and for local runs. Unset locally means same-origin, through
-  // the dev-server proxy below.
+  // The environment the build is for, named as the API names its own:
+  // DEEJAYTOOLS_ENVIRONMENT, which the pipeline's build sets to production on
+  // main and to development on every other branch (ci.yml, site-build-env).
+  // Anything else, a local run included, is local. Vite's mode is
+  // "production" for any build, so it cannot tell the dev site from the
+  // real one.
+  const environment = process.env.DEEJAYTOOLS_ENVIRONMENT;
+  const isProduction = environment === "production";
+  // The API base URL, by its Doppler names: DEEJAYTOOLS_API for production
+  // builds, DEEJAYTOOLS_API_DEV for every other build and for local runs.
+  // Unset locally means same-origin, through the dev-server proxy below.
   const apiEnv = loadEnv(mode, rootDir, "DEEJAYTOOLS_API");
-  const onProductionBranch = process.env.CF_PAGES_BRANCH === "main";
   // Without a trailing slash: callers append "/v1/…", and a doubled slash
   // ("//v1/…") is refused by the API's edge rules.
-  const apiUrl = (onProductionBranch ? apiEnv.DEEJAYTOOLS_API : apiEnv.DEEJAYTOOLS_API_DEV)?.replace(/\/+$/, "");
-  // The Sentry environment, named as the API names its own: production for the
-  // production branch, development for every other Pages build (CF_PAGES is
-  // set on all of them), local otherwise. Vite's mode is "production" for any
-  // build, so it cannot tell the dev site from the real one.
-  const sentryEnvironment = onProductionBranch ? "production" : process.env.CF_PAGES ? "development" : "local";
+  const apiUrl = (isProduction ? apiEnv.DEEJAYTOOLS_API : apiEnv.DEEJAYTOOLS_API_DEV)?.replace(/\/+$/, "");
+  // The Sentry environment: the build's environment, or local.
+  const sentryEnvironment = isProduction ? "production" : environment === "development" ? "development" : "local";
   const proxyTarget =apiEnv.DEEJAYTOOLS_API_DEV || "http://localhost:3001";
 
   // Like the Sentry DSN, the Clerk publishable key keeps its Doppler name,
