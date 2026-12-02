@@ -1,4 +1,4 @@
-import { checkEndpoint, endpoints } from "@/api/endpoints";
+import { checkEndpoint, endpoints, type Endpoint } from "@/api/endpoints";
 
 const apiBase = import.meta.env.VITE_API_URL ?? "";
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -170,6 +170,11 @@ type UploadSongChunksOptions = {
   chunkTimeoutMs?: number;
   /** Continue an interrupted upload of the same file instead of starting over. */
   resume?: UploadResume | null;
+  /**
+   * The chunk endpoint: a routine's (the default), or an FX pool song's,
+   * which takes the same chunk fields.
+   */
+  endpoint?: Endpoint<void, FormData, unknown>;
 };
 
 export const RETRY_BASE_DELAY_MS = 1000;
@@ -208,6 +213,7 @@ export async function uploadSongInChunks({
   retryDelayMs = RETRY_BASE_DELAY_MS,
   chunkTimeoutMs: timeoutOverride,
   resume,
+  endpoint = endpoints.songs.uploadChunk,
 }: UploadSongChunksOptions): Promise<void> {
   const upfrontFailure = await fileReadFailure(file);
   if (upfrontFailure) throw new Error(upfrontFailure);
@@ -289,7 +295,7 @@ export async function uploadSongInChunks({
       let res: Response;
       let json: { data?: unknown; error?: { message?: string; code?: string } } | null;
       try {
-        res = await fetch(`${apiBase}${endpoints.songs.uploadChunk.path()}`, {
+        res = await fetch(`${apiBase}${endpoint.path()}`, {
           method: "POST",
           headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
           body: form,
@@ -329,7 +335,7 @@ export async function uploadSongInChunks({
       }
       lastErr = null;
       // The chunk was accepted; hold the response to the catalog's contract.
-      checkEndpoint(endpoints.songs.uploadChunk, json?.data);
+      checkEndpoint(endpoint, json?.data);
       if (!isLast) {
         onProgress?.({ stage: "uploading", progress: uploadingProgress(end), bytesSent: end, retry: null });
       }

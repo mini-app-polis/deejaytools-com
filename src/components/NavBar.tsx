@@ -34,10 +34,15 @@ const SIGNED_IN_ITEMS: NavItem[] = [
   { to: "/my-profile", label: "My Profile" },
 ];
 
+// The shared FX pool: in the Event staff bar for every staff role, and in
+// the Admin bar, where admins keep its categories.
+const FX_POOL_ITEM: NavItem = { to: "/fx", label: "FX pool" };
+
 // Every admin page, admin then manager sections, in the Admin bar: admins only.
 const ADMIN_ITEMS: NavItem[] = [
   ...ADMIN_SECTIONS.map((s) => ({ to: `/admin/${s}`, label: ADMIN_SECTION_LABELS[s] })),
   ...MANAGER_SECTIONS.map((s) => ({ to: `/manager/${s}`, label: MANAGER_SECTION_LABELS[s] })),
+  FX_POOL_ITEM,
 ];
 
 // First in the Event staff bar: every event the caller is on the staff of.
@@ -65,6 +70,7 @@ export default function NavBar() {
   const staffLinks: NavItem[] = staffRole
     ? [
         ...staffPagesForRole(staffRole).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+        FX_POOL_ITEM,
         GUIDE_ITEM,
       ]
     : [];

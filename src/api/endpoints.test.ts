@@ -140,12 +140,12 @@ describe("endpoint paths", () => {
     expect(publicWrites).toEqual([]);
   });
 
-  it("marks only the three deliberately out-of-client calls as fetch transport", () => {
+  it("marks only the deliberately out-of-client calls as fetch transport", () => {
     const fetchIds = allEndpoints()
       .filter((e) => e.transport === "fetch")
       .map((e) => e.id)
       .sort();
-    expect(fetchIds).toEqual(["auth.sync", "feedback.submit", "songs.uploadChunk"]);
+    expect(fetchIds).toEqual(["auth.sync", "feedback.submit", "fx.uploadChunk", "songs.uploadChunk"]);
   });
 });
 

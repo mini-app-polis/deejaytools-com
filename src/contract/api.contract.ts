@@ -108,6 +108,8 @@ const state: {
   sharedSubmissionId?: string;
   sharedCheckinId?: string;
   otherEventId?: string;
+  fxCategoryId?: string;
+  fxSongId?: string;
 } = {};
 
 /**
@@ -366,6 +368,11 @@ afterAll(async () => {
     ],
     ["admin.clearTestCheckins", () => ledger.hit(endpoints.admin.clearTestCheckins)],
     ["sessions.remove", async () => state.sessionId && ledger.hit(endpoints.sessions.remove, { params: { id: state.sessionId } })],
+    ["fx.removeSong", async () => state.fxSongId && ledger.hit(endpoints.fx.removeSong, { params: { id: state.fxSongId } })],
+    [
+      "fx.removeCategory",
+      async () => state.fxCategoryId && ledger.hit(endpoints.fx.removeCategory, { params: { id: state.fxCategoryId } }),
+    ],
     ["events.remove", async () => state.eventId && ledger.hit(endpoints.events.remove, { params: { id: state.eventId } })],
     [
       "events.remove (other)",
@@ -581,6 +588,54 @@ describe("contract", () => {
     expect(song.processed_filename).toMatch(/\.mp3$/);
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
+
+  // FX music (api-deejaytools ADR-0015), as an admin: a category, a pool
+  // song uploaded in chunks with the app's own upload code and stored in
+  // Drive in the background, added to the run's event and taken off again,
+  // then the song and category removed (afterAll removes them if this fails).
+  it("FX music: the pool, its categories, and an event's FX", async () => {
+    const eventId = state.eventId!;
+    const category = await ledger.hit(endpoints.fx.createCategory, { body: { name: `${RUN_PREFIX} FX ${Date.now()}` } });
+    state.fxCategoryId = category.id;
+    await ledger.hit(endpoints.fx.renameCategory, { params: { id: category.id }, body: { name: `${category.name} B` } });
+    expect((await ledger.hit(endpoints.fx.categories)).some((c) => c.id === category.id)).toBe(true);
+
+    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
+    try {
+      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
+      await uploadSongInChunks({
+        file: new File([bytes], "contract-fx.mp3", { type: "audio/mpeg" }),
+        getToken: () => session.token(),
+        endpoint: endpoints.fx.uploadChunk,
+        buildFormFields: () => ({ title: `${RUN_PREFIX} horn`, category_id: category.id }),
+        retryDelayMs: 0,
+      });
+      ledger.mark(endpoints.fx.uploadChunk);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const deadline = Date.now() + DRIVE_JOB_TIMEOUT_MS;
+    let song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.category_id === category.id);
+    expect(song).toBeDefined();
+    state.fxSongId = song!.id;
+    while (!song!.ready) {
+      if (Date.now() > deadline) throw new Error("The FX song was not stored in Google Drive in time.");
+      await sleep(5_000);
+      song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.id === state.fxSongId);
+    }
+    await ledger.hit(endpoints.fx.updateSong, { params: { id: song!.id }, body: { title: `${RUN_PREFIX} big horn` } });
+
+    const added = await ledger.hit(endpoints.events.addFx, { params: { id: eventId }, body: { fx_song_id: song!.id } });
+    expect(added).toMatchObject({ event_id: eventId, fx_song_id: song!.id, in_pool: true });
+    expect((await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).some((f) => f.id === added.id)).toBe(true);
+    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: added.id } });
+
+    await ledger.hit(endpoints.fx.removeSong, { params: { id: song!.id } });
+    state.fxSongId = undefined;
+    await ledger.hit(endpoints.fx.removeCategory, { params: { id: category.id } });
+    state.fxCategoryId = undefined;
+  }, 150_000);
 
   // The dancer's side of floor trial day, end to end: enter the uploaded
   // song in the event, check in with it, find it in the queue, withdraw,
