@@ -1,3 +1,15 @@
+# [2.62.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.61.0...v2.62.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **fx:** manage the FX upload, song and category forms with React Hook Form ([811128b](https://github.com/mini-app-polis/deejaytools-com/commit/811128b4f22120c26a202559c406f79b0a8d5ad9))
+
+
+### Features
+
+* **fx:** manage FX sub-categories and an event's own categories ([255ac32](https://github.com/mini-app-polis/deejaytools-com/commit/255ac327b53137f43fae053dbbc651969856f101))
+
 # [2.61.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.60.0...v2.61.0) (2026-12-02)
 
 
