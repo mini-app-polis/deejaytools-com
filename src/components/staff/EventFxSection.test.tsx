@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
-const { apiGet, apiPost, apiDel, apiClient, toastError, toastSuccess } = vi.hoisted(() => {
+const { apiGet, apiPost, apiDel, apiClient, toastError, toastSuccess, upload } = vi.hoisted(() => {
   const get = vi.fn();
   const post = vi.fn();
   const del = vi.fn();
@@ -15,10 +15,20 @@ const { apiGet, apiPost, apiDel, apiClient, toastError, toastSuccess } = vi.hois
     apiClient: { get, post, patch: vi.fn(), put: vi.fn(), del, postForm: vi.fn() },
     toastError: vi.fn(),
     toastSuccess: vi.fn(),
+    upload: vi.fn(),
   };
 });
 vi.mock("@/api/client", () => ({ useApiClient: () => apiClient }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }));
+vi.mock("@clerk/clerk-react", () => ({ useAuth: () => ({ getToken: vi.fn() }) }));
+vi.mock("@/hooks/useChunkedUpload", () => ({
+  useChunkedUpload: () => ({
+    progress: { stage: "idle", progress: 0, bytesSent: 0, retry: null },
+    interrupted: null,
+    upload,
+    clearInterrupted: vi.fn(),
+  }),
+}));
 const me = vi.hoisted(() => ({
   isAdmin: false,
   eventRoles: [] as { event_id: string; role: string }[],
@@ -39,9 +49,10 @@ const onEvent = [
   }),
   fx.eventFx({
     id: "efx-3", fx_song_id: "fx-3", title: "Walk On", category_name: null,
-    folder_url: "https://drive.google.com/drive/folders/f-none",
+    folder_url: "https://drive.google.com/drive/folders/f-none", in_pool: false, event_only: true,
   }),
 ];
+const categories = [fx.fxCategory({ id: "cat-1", name: "Stingers" })];
 const pool = [
   fx.fxSong({ id: "fx-1", title: "Air Horn" }),
   fx.fxSong({ id: "fx-4", title: "Siren", category_id: "cat-2", category_name: "Bumpers" }),
@@ -55,16 +66,18 @@ function render() {
   );
 }
 
-function routes(eventFx: unknown = onEvent, songs: unknown = pool) {
+function routes(eventFx: unknown = onEvent, songs: unknown = pool, cats: unknown = categories) {
+  const answer = (v: unknown) => (v instanceof Error ? Promise.reject(v) : Promise.resolve(v));
   apiGet.mockImplementation((p: string) => {
-    if (p === "/v1/events/ev-1/fx") return eventFx instanceof Error ? Promise.reject(eventFx) : Promise.resolve(eventFx);
-    if (p === "/v1/fx/songs") return songs instanceof Error ? Promise.reject(songs) : Promise.resolve(songs);
+    if (p === "/v1/events/ev-1/fx") return answer(eventFx);
+    if (p === "/v1/fx/songs") return answer(songs);
+    if (p === "/v1/fx/categories") return answer(cats);
     return Promise.resolve([]);
   });
 }
 
 beforeEach(() => {
-  for (const fn of [apiGet, apiPost, apiDel, toastError, toastSuccess]) fn.mockReset();
+  for (const fn of [apiGet, apiPost, apiDel, toastError, toastSuccess, upload]) fn.mockReset();
   me.isAdmin = false;
   me.eventRoles = [{ event_id: "ev-1", role: "dj" }];
   routes();
@@ -83,9 +96,11 @@ describe("EventFxSection", () => {
     ]);
     expect(screen.getByText("Adding to Drive")).toBeInTheDocument();
     expect(screen.getByText("Removed from pool")).toBeInTheDocument();
+    expect(screen.getByText("This event only")).toBeInTheDocument();
     expect(screen.getByText("Added by someone")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByText("Add from the FX pool")).toBeNull();
+    expect(screen.queryByText("Upload for this event only")).toBeNull();
     expect(apiGet).not.toHaveBeenCalledWith("/v1/fx/songs", expect.anything());
   });
 
@@ -146,6 +161,29 @@ describe("EventFxSection", () => {
       render();
       expect(await screen.findByText("Everything in the pool is on this event.")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "FX pool" })).toHaveAttribute("href", "/fx");
+    });
+
+    it("uploads a song for this event only, then refreshes the event's FX", async () => {
+      upload.mockResolvedValue(undefined);
+      render();
+      const file = new File([new Uint8Array(10)], "Team Intro.mp3", { type: "audio/mpeg" });
+      fireEvent.change(await screen.findByLabelText("Audio file"), { target: { files: [file] } });
+      fireEvent.change(screen.getByLabelText("Category"), { target: { value: "cat-1" } });
+      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+      await waitFor(() => expect(upload).toHaveBeenCalled());
+      const [options] = upload.mock.calls[0];
+      expect(options.endpoint.path(options.params)).toBe("/v1/events/ev-1/fx/upload/chunk");
+      expect(options.buildFormFields()).toEqual({ title: "Team Intro", category_id: "cat-1" });
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Added "Team Intro" to Fall Fling'));
+    });
+
+    it("shows a categories load failure with a retry", async () => {
+      routes(onEvent, pool, new Error("cats down"));
+      render();
+      expect(await screen.findByText(/Couldn't load the FX categories: cats down/)).toBeInTheDocument();
+      routes();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByLabelText("Audio file")).toBeInTheDocument();
     });
 
     it("shows a pool load failure with a retry", async () => {

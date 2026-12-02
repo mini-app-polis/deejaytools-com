@@ -595,8 +595,9 @@ export const ApiFxUploadChunkSchema = z.union([
 ]);
 
 /**
- * A pool song added to an event (GET /v1/events/:id/fx). `copied` is false,
- * and `folder_url` null, until its copy is in the event's Drive folder.
+ * An FX song on an event (GET /v1/events/:id/fx): a pool song added to it,
+ * or one uploaded for it only (`event_only`). `copied` is false, and
+ * `folder_url` null, until its copy is in the event's Drive folder.
  */
 export const ApiEventFxSchema = z.object({
   id: z.string(),
@@ -605,6 +606,7 @@ export const ApiEventFxSchema = z.object({
   title: z.string(),
   category_name: z.string().nullable(),
   in_pool: z.boolean(),
+  event_only: z.boolean(),
   added_by_user_id: z.string(),
   added_by_name: z.string(),
   copied: z.boolean(),
@@ -612,6 +614,12 @@ export const ApiEventFxSchema = z.object({
   created_at: z.number(),
 });
 export type ApiEventFx = z.infer<typeof ApiEventFxSchema>;
+
+/** Answer to one chunk of an event-only FX upload; the final one carries its place on the event. */
+export const ApiEventFxUploadChunkSchema = z.union([
+  z.object({ received: z.literal(true), complete: z.literal(false) }),
+  z.object({ received: z.literal(true), complete: z.literal(true), fx: ApiEventFxSchema }),
+]);
 
 export const ApiTeamSchema = z.object({
   id: z.string(),

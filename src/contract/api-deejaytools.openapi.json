@@ -4893,7 +4893,7 @@
           "fx"
         ],
         "summary": "Rename an FX category",
-        "description": "Renaming writes every event's files of its songs again, into a folder of the new name and tagged with it (queued Drive jobs). Requires deejaytools.fx-categories.write (admins).",
+        "description": "Renaming re-tags each of its songs' pool files with the new name (queued Drive jobs); events' copies stay as they are. Requires deejaytools.fx-categories.write (admins).",
         "operationId": "rename_category_v1_fx_categories__id__patch",
         "parameters": [
           {
@@ -5191,7 +5191,7 @@
           "fx"
         ],
         "summary": "Change a song in the FX pool",
-        "description": "Its title or category. Every event it was added to gets its file written again, tagged and named to match (queued Drive jobs). Only its uploader or an admin: anyone else is 403. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
+        "description": "Its title or category. Its tagged pool file is written again from the original (a queued Drive job); events' copies stay as they are. Only its uploader or an admin: anyone else is 403. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
         "operationId": "patch_song_v1_fx_songs__id__patch",
         "parameters": [
           {
@@ -5290,7 +5290,7 @@
           "fx"
         ],
         "summary": "Remove a song from the FX pool",
-        "description": "It leaves the pool and its stored file is trashed (a queued Drive job). Events it was added to keep their copies until it is removed from each. Only its uploader or an admin: anyone else is 403. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
+        "description": "It leaves the pool and its files are trashed (queued Drive jobs). Events it was added to keep their copies until it is removed from each. Only its uploader or an admin: anyone else is 403. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
         "operationId": "delete_song_v1_fx_songs__id__delete",
         "parameters": [
           {
@@ -5381,7 +5381,7 @@
           "fx"
         ],
         "summary": "An event's FX songs",
-        "description": "The pool songs added to the event, by category then title, each with whether its copy is in the event's Drive folder yet and the folder it is in. Requires deejaytools.fx.read on the event: its coordinators, DJs, event managers and admins.",
+        "description": "The pool songs added to the event and the songs uploaded for it only, by category then title, each with whether its copy is in the event's Drive folder yet and the folder it is in. Requires deejaytools.fx.read on the event: its coordinators, DJs, event managers and admins.",
         "operationId": "list_event_fx_v1_events__id__fx_get",
         "parameters": [
           {
@@ -5470,7 +5470,7 @@
           "fx"
         ],
         "summary": "Add an FX song to an event",
-        "description": "Adds a pool song to the event and queues writing it, tagged, into the event's Drive folder, <event>/FX/<category>/. Idempotent: a song already added is returned as it is. A song removed from the pool is 404. Requires deejaytools.fx.write on the event: its event managers and admins.",
+        "description": "Adds a pool song to the event and queues copying its tagged file into the event's Drive folder, <event>/FX/<category>/. Idempotent: a song already added is returned as it is. A song removed from the pool, or one uploaded for an event only, is 404. Requires deejaytools.fx.write on the event: its event managers and admins.",
         "operationId": "add_event_fx_v1_events__id__fx_post",
         "parameters": [
           {
@@ -5571,7 +5571,7 @@
           "fx"
         ],
         "summary": "Remove an FX song from an event",
-        "description": "Takes the song off the event and trashes its file in the event's Drive folder (a queued Drive job). Requires deejaytools.fx.write on the event: its event managers and admins.",
+        "description": "Takes the song off the event and trashes its copy in the event's Drive folder (a queued Drive job). A song uploaded for this event only is removed altogether, its files trashed too. Requires deejaytools.fx.write on the event: its event managers and admins.",
         "operationId": "remove_event_fx_v1_events__id__fx__event_fx_id__delete",
         "parameters": [
           {
@@ -5673,7 +5673,7 @@
           "fx"
         ],
         "summary": "Upload one chunk of an FX pool song",
-        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id. The final chunk is assembled (at most 100 MB), checked by its magic bytes (MP3, WAV, FLAC, M4A) and becomes a pool song, returned at once with ready false; it is stored in Drive in the background. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
+        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id. The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes a pool song, returned at once with ready false; it is stored and tagged in Drive in the background. Requires deejaytools.fx.write through a role (an admin's) or on any event.",
         "operationId": "upload_fx_chunk_v1_fx_songs_upload_chunk_post",
         "parameters": [
           {
@@ -5735,7 +5735,128 @@
             }
           },
           "404": {
-            "description": "No such category.",
+            "description": "No such category (or event).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Chunks missing (CHUNK_MISSING), or still assembling.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many uploads at once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chunks unreadable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/fx/upload/chunk": {
+      "post": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Upload one chunk of an FX song for this event only",
+        "description": "Chunked upload, multipart/form-data, as POST /v1/songs/upload/chunk: upload_id (a UUID), chunk_index, total_chunks (at most 30), chunk (at most 10 MB), optional total_bytes and original_filename; the final chunk also needs title (1-120 characters) and category_id. The final chunk is assembled (at most 100 MB) and checked by its magic bytes (MP3, WAV, FLAC, M4A). It becomes an FX song for this event only, never in the pool, added to the event at once and returned with copied false; it is stored, tagged and copied into the event's Drive folder, <event>/FX/<category>/, in the background. Removing it from the event removes it. Requires deejaytools.fx.write on the event: its event managers and admins.",
+        "operationId": "upload_event_fx_chunk_v1_events__id__fx_upload_chunk_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventFxChunkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field or the file is refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing token, or not synced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such category (or event).",
             "content": {
               "application/json": {
                 "schema": {
@@ -10999,6 +11120,57 @@
         "title": "EventData",
         "description": "An event as the API returns it. ``status`` is derived, never stored."
       },
+      "EventFxChunkReceived": {
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "title": "Received",
+            "description": "Always true.",
+            "default": true
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "Whether this was the final chunk."
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventFxData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The song on the event (final chunk only); copied false."
+          }
+        },
+        "type": "object",
+        "required": [
+          "complete"
+        ],
+        "title": "EventFxChunkReceived",
+        "description": "Answer to a chunk of an event-only upload: ``complete`` is true on the\nfinal one, with the song's place on the event."
+      },
+      "EventFxChunkResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EventFxChunkReceived",
+            "description": "Acknowledgement."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "EventFxChunkResponse",
+        "description": "Chunk acknowledgement envelope."
+      },
       "EventFxData": {
         "properties": {
           "id": {
@@ -11036,7 +11208,12 @@
           "in_pool": {
             "type": "boolean",
             "title": "In Pool",
-            "description": "False once the song has been removed from the pool."
+            "description": "False once the song has been removed from the pool, and for a song uploaded for this event only."
+          },
+          "event_only": {
+            "type": "boolean",
+            "title": "Event Only",
+            "description": "Uploaded for this event only, not from the pool."
           },
           "added_by_user_id": {
             "type": "string",
@@ -11051,7 +11228,7 @@
           "copied": {
             "type": "boolean",
             "title": "Copied",
-            "description": "Whether its file is in the event's Drive folder yet."
+            "description": "Whether its copy is in the event's Drive folder yet."
           },
           "folder_url": {
             "anyOf": [
@@ -11063,7 +11240,7 @@
               }
             ],
             "title": "Folder Url",
-            "description": "The category folder holding the file; null until written."
+            "description": "The category folder holding the copy; null until copied."
           },
           "created_at": {
             "type": "integer",
@@ -11079,6 +11256,7 @@
           "title",
           "category_name",
           "in_pool",
+          "event_only",
           "added_by_user_id",
           "added_by_name",
           "copied",
@@ -11478,7 +11656,7 @@
           "ready": {
             "type": "boolean",
             "title": "Ready",
-            "description": "Whether its file is stored yet (added to events after)."
+            "description": "Whether its tagged file is written yet (added to events after)."
           },
           "uploaded_by_user_id": {
             "type": "string",

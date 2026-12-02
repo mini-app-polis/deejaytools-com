@@ -1,4 +1,3 @@
-import { useAuth } from "@clerk/clerk-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -7,8 +6,8 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { queryKey } from "@/api/queryKeys";
 import AuthMeError from "@/components/AuthMeError";
+import FxUploadForm, { FX_SELECT_CLASS } from "@/components/FxUploadForm";
 import QueryError from "@/components/QueryError";
-import UploadProgress from "@/components/UploadProgress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,20 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
-import { useChunkedUpload } from "@/hooks/useChunkedUpload";
-import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import { FX_EDITOR_ROLES } from "@/lib/eventRoles";
 import { formatSize, groupByCategory } from "@/lib/fxMusic";
 import type { ApiFxCategory, ApiFxSong } from "@/schemas";
-
-const SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
-
-function isIOS(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua)) return true;
-  return ua.includes("Mac") && typeof document !== "undefined" && "ontouchend" in document;
-}
 
 /**
  * The shared FX pool: stingers, bumpers, walk-ons and other FX, by
@@ -86,7 +74,7 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
           {categories && categories.length > 0 && (
             <select
               aria-label="Filter by category"
-              className={`${SELECT_CLASS} max-w-56`}
+              className={`${FX_SELECT_CLASS} max-w-56`}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
@@ -125,113 +113,25 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
 }
 
 function UploadCard({ categories }: { categories: ApiFxCategory[] }) {
-  const { getToken } = useAuth();
   const client = useQueryClient();
-  const { progress, interrupted, upload, clearInterrupted } = useChunkedUpload();
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [inputKey, setInputKey] = useState(0);
-  const busy = progress.stage !== "idle";
-
-  const send = async (resume: UploadInterrupted | null = null) => {
-    if (!file) return toast.error("Choose a file");
-    if (file.size > MAX_FILE_BYTES) return toast.error("The file is over 100 MB");
-    if (!title.trim()) return toast.error("Give it a title");
-    if (!categoryId) return toast.error("Choose a category");
-    try {
-      await upload(
-        {
-          file,
-          getToken,
-          endpoint: endpoints.fx.uploadChunk,
-          buildFormFields: () => ({ title: title.trim(), category_id: categoryId }),
-        },
-        resume
-      );
-      toast.success(`Added "${title.trim()}" to the pool`);
-      setFile(null);
-      setTitle("");
-      setInputKey((k) => k + 1);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: queryKey(endpoints.fx.songs) }),
-        client.invalidateQueries({ queryKey: queryKey(endpoints.fx.categories) }),
-      ]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    }
-  };
-
   return (
     <Card>
       <CardHeader>
         <CardTitle>Add to the pool</CardTitle>
       </CardHeader>
       <CardContent>
-        {categories.length === 0 ? (
-          <p className="text-sm text-muted-foreground">There are no categories yet: an admin adds them.</p>
-        ) : (
-          <form
-            className="grid max-w-lg gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              clearInterrupted();
-              void send();
-            }}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="fx-file">Audio file</Label>
-              <Input
-                key={inputKey}
-                id="fx-file"
-                type="file"
-                accept={isIOS() ? undefined : "audio/*"}
-                className="cursor-pointer"
-                onChange={(e) => {
-                  const picked = e.target.files?.[0] ?? null;
-                  setFile(picked);
-                  if (picked && !title) setTitle(picked.name.replace(/\.[^.]+$/, ""));
-                }}
-              />
-              <p className="text-xs text-muted-foreground">MP3, WAV, FLAC, or M4A — max 100 MB</p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="fx-title">Title</Label>
-              <Input id="fx-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
-              <p className="text-xs text-muted-foreground">
-                Written into the file&apos;s tags and its name in each event&apos;s folder.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="fx-category">Category</Label>
-              <select
-                id="fx-category"
-                className={SELECT_CLASS}
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                <option value="">Choose a category</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Uploading…" : "Upload"}
-              </Button>
-            </div>
-            <UploadProgress
-              progress={progress}
-              fileSize={file?.size ?? null}
-              interrupted={interrupted}
-              onResume={() => void send(interrupted)}
-              resumeDisabled={busy}
-            />
-          </form>
-        )}
+        <FxUploadForm
+          categories={categories}
+          endpoint={endpoints.fx.uploadChunk}
+          idPrefix="fx"
+          onUploaded={async (title) => {
+            toast.success(`Added "${title}" to the pool`);
+            await Promise.all([
+              client.invalidateQueries({ queryKey: queryKey(endpoints.fx.songs) }),
+              client.invalidateQueries({ queryKey: queryKey(endpoints.fx.categories) }),
+            ]);
+          }}
+        />
       </CardContent>
     </Card>
   );
@@ -288,7 +188,7 @@ function SongRow({ song, categories }: { song: ApiFxSong; categories: ApiFxCateg
             <Label htmlFor={`fx-category-${song.id}`}>Category</Label>
             <select
               id={`fx-category-${song.id}`}
-              className={SELECT_CLASS}
+              className={FX_SELECT_CLASS}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >

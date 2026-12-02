@@ -631,6 +631,31 @@ describe("contract", () => {
     expect((await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).some((f) => f.id === added.id)).toBe(true);
     await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: added.id } });
 
+    // A song uploaded for the event only: on the event at once, never in the
+    // pool, and removed with its place on the event.
+    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
+    try {
+      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x66)]);
+      await uploadSongInChunks({
+        file: new File([bytes], "contract-event-fx.mp3", { type: "audio/mpeg" }),
+        getToken: () => session.token(),
+        endpoint: endpoints.events.uploadFxChunk,
+        params: { id: eventId },
+        buildFormFields: () => ({ title: `${RUN_PREFIX} walk-on`, category_id: category.id }),
+        retryDelayMs: 0,
+      });
+      ledger.mark(endpoints.events.uploadFxChunk);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const own = (await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).find(
+      (f) => f.title === `${RUN_PREFIX} walk-on`
+    );
+    expect(own).toMatchObject({ event_only: true, in_pool: false });
+    expect((await ledger.hit(endpoints.fx.songs)).some((s) => s.id === own!.fx_song_id)).toBe(false);
+    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: own!.id } });
+
     await ledger.hit(endpoints.fx.removeSong, { params: { id: song!.id } });
     state.fxSongId = undefined;
     await ledger.hit(endpoints.fx.removeCategory, { params: { id: category.id } });
