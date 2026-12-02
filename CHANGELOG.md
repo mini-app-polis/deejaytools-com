@@ -1,3 +1,10 @@
+# [2.61.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.60.0...v2.61.0) (2026-12-02)
+
+
+### Features
+
+* **fx:** upload FX for one event only from the event's FX music tab ([25a09d3](https://github.com/mini-app-polis/deejaytools-com/commit/25a09d32bd1a2d4e0b76bc2f40c2619ebd40bdc8))
+
 # [2.60.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.59.0...v2.60.0) (2026-12-02)
 
 
