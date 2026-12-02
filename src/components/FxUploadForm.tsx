@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import { toastFirstError } from "@/lib/formErrors";
+import { categoryChoices } from "@/lib/fxMusic";
 import type { ApiFxCategory } from "@/schemas";
 
 export const FX_SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -24,7 +25,10 @@ function isIOS(): boolean {
 }
 
 type Props = {
+  /** The shared categories (and sub-categories). */
   categories: ApiFxCategory[];
+  /** The event's own categories, for an event's own upload. */
+  eventCategories?: ApiFxCategory[];
   /** The chunk endpoint: the pool's, or an event's own (with `params`). */
   endpoint: Endpoint<void, FormData, unknown> | Endpoint<{ id: string }, FormData, unknown>;
   params?: { id: string };
@@ -49,7 +53,7 @@ type FxUploadValues = z.input<typeof fxUploadSchema>;
  * An FX song's upload: the file, its title and category, sent in chunks with
  * the routine upload's own loop (resumable when a chunk keeps failing).
  */
-export default function FxUploadForm({ categories, endpoint, params, idPrefix, onUploaded }: Props) {
+export default function FxUploadForm({ categories, eventCategories = [], endpoint, params, idPrefix, onUploaded }: Props) {
   const { getToken } = useAuth();
   const { progress, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const form = useForm<FxUploadValues>({
@@ -84,9 +88,11 @@ export default function FxUploadForm({ categories, endpoint, params, idPrefix, o
     }
   };
 
-  if (categories.length === 0) {
+  if (categories.length === 0 && eventCategories.length === 0) {
     return <p className="text-sm text-muted-foreground">There are no categories yet: an admin adds them.</p>;
   }
+  const shared = categoryChoices(categories);
+  const own = categoryChoices(eventCategories);
   return (
     <form
       className="grid max-w-lg gap-4"
@@ -122,11 +128,30 @@ export default function FxUploadForm({ categories, endpoint, params, idPrefix, o
         <Label htmlFor={`${idPrefix}-category`}>Category</Label>
         <select id={`${idPrefix}-category`} className={FX_SELECT_CLASS} {...register("categoryId")}>
           <option value="">Choose a category</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {own.length > 0 ? (
+            <>
+              <optgroup label="This event only">
+                {own.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Shared">
+                {shared.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            shared.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))
+          )}
         </select>
       </div>
       <div>

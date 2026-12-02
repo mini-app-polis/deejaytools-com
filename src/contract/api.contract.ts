@@ -656,6 +656,29 @@ describe("contract", () => {
     expect((await ledger.hit(endpoints.fx.songs)).some((s) => s.id === own!.fx_song_id)).toBe(false);
     await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: own!.id } });
 
+    // A shared sub-category, and the event's own category with one of its own.
+    const sub = await ledger.hit(endpoints.fx.createCategory, {
+      body: { name: `${RUN_PREFIX} judge`, parent_id: category.id },
+    });
+    expect(sub).toMatchObject({ parent_id: category.id, event_id: null });
+    await ledger.hit(endpoints.fx.removeCategory, { params: { id: sub.id } });
+    const jingle = await ledger.hit(endpoints.events.createFxCategory, {
+      params: { id: eventId },
+      body: { name: `${RUN_PREFIX} jingle` },
+    });
+    const option = await ledger.hit(endpoints.events.createFxCategory, {
+      params: { id: eventId },
+      body: { name: "Short", parent_id: jingle.id },
+    });
+    await ledger.hit(endpoints.events.renameFxCategory, {
+      params: { id: eventId, categoryId: option.id },
+      body: { name: "Shorter" },
+    });
+    const ownCategories = await ledger.hit(endpoints.events.fxCategories, { params: { id: eventId } });
+    expect(ownCategories.map((c) => c.id)).toEqual(expect.arrayContaining([jingle.id, option.id]));
+    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: option.id } });
+    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: jingle.id } });
+
     await ledger.hit(endpoints.fx.removeSong, { params: { id: song!.id } });
     state.fxSongId = undefined;
     await ledger.hit(endpoints.fx.removeCategory, { params: { id: category.id } });

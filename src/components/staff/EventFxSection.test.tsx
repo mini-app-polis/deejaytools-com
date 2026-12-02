@@ -4,15 +4,17 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
-const { apiGet, apiPost, apiDel, apiClient, toastError, toastSuccess, upload } = vi.hoisted(() => {
+const { apiGet, apiPost, apiPatch, apiDel, apiClient, toastError, toastSuccess, upload } = vi.hoisted(() => {
   const get = vi.fn();
   const post = vi.fn();
+  const patch = vi.fn();
   const del = vi.fn();
   return {
     apiGet: get,
     apiPost: post,
+    apiPatch: patch,
     apiDel: del,
-    apiClient: { get, post, patch: vi.fn(), put: vi.fn(), del, postForm: vi.fn() },
+    apiClient: { get, post, patch, put: vi.fn(), del, postForm: vi.fn() },
     toastError: vi.fn(),
     toastSuccess: vi.fn(),
     upload: vi.fn(),
@@ -66,18 +68,24 @@ function render() {
   );
 }
 
-function routes(eventFx: unknown = onEvent, songs: unknown = pool, cats: unknown = categories) {
+function routes(
+  eventFx: unknown = onEvent,
+  songs: unknown = pool,
+  cats: unknown = categories,
+  ownCats: unknown = []
+) {
   const answer = (v: unknown) => (v instanceof Error ? Promise.reject(v) : Promise.resolve(v));
   apiGet.mockImplementation((p: string) => {
     if (p === "/v1/events/ev-1/fx") return answer(eventFx);
     if (p === "/v1/fx/songs") return answer(songs);
     if (p === "/v1/fx/categories") return answer(cats);
+    if (p === "/v1/events/ev-1/fx/categories") return answer(ownCats);
     return Promise.resolve([]);
   });
 }
 
 beforeEach(() => {
-  for (const fn of [apiGet, apiPost, apiDel, toastError, toastSuccess, upload]) fn.mockReset();
+  for (const fn of [apiGet, apiPost, apiPatch, apiDel, toastError, toastSuccess, upload]) fn.mockReset();
   me.isAdmin = false;
   me.eventRoles = [{ event_id: "ev-1", role: "dj" }];
   routes();
@@ -184,6 +192,43 @@ describe("EventFxSection", () => {
       routes();
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(await screen.findByLabelText("Audio file")).toBeInTheDocument();
+    });
+
+    it("keeps the event's own categories, and offers them for its uploads", async () => {
+      const spotlight = fx.fxCategory({ id: "own-1", name: "Post spotlight jingle", event_id: "ev-1" });
+      const short = fx.fxCategory({ id: "own-2", name: "Short", parent_id: "own-1", event_id: "ev-1" });
+      routes(onEvent, pool, categories, [spotlight, short]);
+      apiPost.mockResolvedValue(fx.fxCategory({ id: "own-3", name: "Long", parent_id: "own-1", event_id: "ev-1" }));
+      apiPatch.mockResolvedValue(spotlight);
+      apiDel.mockResolvedValue({ deleted: true });
+      render();
+      expect(await screen.findByText("This event's categories")).toBeInTheDocument();
+      const category = screen.getByLabelText("Category");
+      expect(within(category).getByRole("group", { name: "This event only" })).toBeInTheDocument();
+      expect(within(category).getByRole("option", { name: "Post spotlight jingle › Short" })).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText("New category"), { target: { value: "Long" } });
+      fireEvent.change(screen.getByLabelText("Under"), { target: { value: "own-1" } });
+      const addCategory = () =>
+        fireEvent.click(within(screen.getByLabelText("New category").closest("form")!).getByRole("button", { name: "Add" }));
+      addCategory();
+      await waitFor(() =>
+        expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/fx/categories", { name: "Long", parent_id: "own-1" })
+      );
+      fireEvent.change(screen.getByLabelText("New category"), { target: { value: "Bow" } });
+      fireEvent.change(screen.getByLabelText("Under"), { target: { value: "" } });
+      addCategory();
+      await waitFor(() => expect(apiPost).toHaveBeenLastCalledWith("/v1/events/ev-1/fx/categories", { name: "Bow" }));
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Rename" })[0]);
+      fireEvent.change(screen.getByLabelText("New name for Post spotlight jingle"), { target: { value: "Jingle" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(apiPatch).toHaveBeenCalledWith("/v1/events/ev-1/fx/categories/own-1", { name: "Jingle" })
+      );
+      const deletes = screen.getAllByRole("button", { name: "Delete" });
+      fireEvent.click(deletes[deletes.length - 1]);
+      await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/events/ev-1/fx/categories/own-2"));
     });
 
     it("shows a pool load failure with a retry", async () => {

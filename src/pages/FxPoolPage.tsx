@@ -9,6 +9,7 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { queryKey } from "@/api/queryKeys";
 import AuthMeError from "@/components/AuthMeError";
+import FxCategoriesCard from "@/components/FxCategoriesCard";
 import FxUploadForm, { FX_SELECT_CLASS } from "@/components/FxUploadForm";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { FX_EDITOR_ROLES } from "@/lib/eventRoles";
 import { toastFirstError } from "@/lib/formErrors";
-import { formatSize, groupByCategory } from "@/lib/fxMusic";
+import { categoryChoices, formatSize, groupByCategory } from "@/lib/fxMusic";
 import type { ApiFxCategory, ApiFxSong } from "@/schemas";
 
 /**
@@ -58,7 +59,9 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
   const categories = categoriesQuery.data ?? null;
   const songs = songsQuery.data ?? null;
   const [filter, setFilter] = useState("");
-  const shown = songs && filter ? songs.filter((s) => s.category_id === filter) : songs;
+  // A top-level category takes in its sub-categories' songs.
+  const filterIds = new Set([filter, ...(categories ?? []).filter((c) => c.parent_id === filter).map((c) => c.id)]);
+  const shown = songs && filter ? songs.filter((s) => s.category_id !== null && filterIds.has(s.category_id)) : songs;
 
   return (
     <div className="space-y-6">
@@ -83,9 +86,9 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
               onChange={(e) => setFilter(e.target.value)}
             >
               <option value="">All categories</option>
-              {categories.map((c) => (
+              {categoryChoices(categories).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.song_count})
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -244,9 +247,9 @@ function SongEditForm({
       <div className="space-y-1">
         <Label htmlFor={`fx-category-${song.id}`}>Category</Label>
         <select id={`fx-category-${song.id}`} className={FX_SELECT_CLASS} {...register("categoryId")}>
-          {categories.map((c) => (
+          {categoryChoices(categories).map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {c.label}
             </option>
           ))}
         </select>
@@ -263,114 +266,20 @@ function SongEditForm({
   );
 }
 
-const categorySchema = z.object({ name: z.string().trim().min(1, "Give it a name").max(60) });
-type CategoryValues = z.input<typeof categorySchema>;
-
 function CategoriesCard({ categories }: { categories: ApiFxCategory[] }) {
   const invalidates = [endpoints.fx.categories, endpoints.fx.songs, endpoints.events.fx] as const;
   const create = useEndpointMutation(endpoints.fx.createCategory, { invalidates });
-  const remove = useEndpointMutation(endpoints.fx.removeCategory, { invalidates });
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const { register, handleSubmit, watch, reset } = useForm<CategoryValues>({
-    resolver: zodResolver(categorySchema),
-    defaultValues: { name: "" },
-  });
-  const name = watch("name");
-
-  const add = async (values: CategoryValues) => {
-    try {
-      await create.mutateAsync({ body: { name: values.name.trim() } });
-      reset({ name: "" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't add the category");
-    }
-  };
-
-  const drop = async (c: ApiFxCategory) => {
-    try {
-      await remove.mutateAsync({ params: { id: c.id } });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete the category");
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Categories <Badge variant="secondary">Admin</Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {categories.map((c) => (
-          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/[0.06] px-4 py-2 text-sm">
-            {renaming === c.id ? (
-              <RenameCategoryForm category={c} onDone={() => setRenaming(null)} />
-            ) : (
-              <>
-                <span>
-                  <span className="font-medium">{c.name}</span>{" "}
-                  <span className="text-muted-foreground">
-                    {c.song_count} song{c.song_count === 1 ? "" : "s"}
-                  </span>
-                </span>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => setRenaming(c.id)}>
-                    Rename
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive"
-                    disabled={c.song_count > 0 || remove.isPending}
-                    title={c.song_count > 0 ? "Move or remove its songs first" : undefined}
-                    onClick={() => void drop(c)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-        <form className="flex max-w-md gap-2" onSubmit={(e) => void handleSubmit(add, toastFirstError)(e)}>
-          <Input aria-label="New category" placeholder="New category" maxLength={60} {...register("name")} />
-          <Button type="submit" disabled={create.isPending || !name.trim()}>
-            Add
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}
-
-function RenameCategoryForm({ category, onDone }: { category: ApiFxCategory; onDone: () => void }) {
-  const invalidates = [endpoints.fx.categories, endpoints.fx.songs, endpoints.events.fx] as const;
   const rename = useEndpointMutation(endpoints.fx.renameCategory, { invalidates });
-  const { register, handleSubmit, watch } = useForm<CategoryValues>({
-    resolver: zodResolver(categorySchema),
-    defaultValues: { name: category.name },
-  });
-  const name = watch("name");
-
-  const save = async (values: CategoryValues) => {
-    try {
-      await rename.mutateAsync({ params: { id: category.id }, body: { name: values.name.trim() } });
-      onDone();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't rename the category");
-    }
-  };
-
+  const remove = useEndpointMutation(endpoints.fx.removeCategory, { invalidates });
   return (
-    <form className="flex flex-1 gap-2" onSubmit={(e) => void handleSubmit(save, toastFirstError)(e)}>
-      <Input aria-label={`New name for ${category.name}`} maxLength={60} {...register("name")} />
-      <Button type="submit" size="sm" disabled={rename.isPending || !name.trim()}>
-        Save
-      </Button>
-      <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-        Cancel
-      </Button>
-    </form>
+    <FxCategoriesCard
+      title="Categories"
+      badge="Admin"
+      intro="Shared with every event. A category can have sub-categories, such as Walk-on → Competitor, Judge."
+      categories={categories}
+      onCreate={(name, parentId) => create.mutateAsync({ body: parentId ? { name, parent_id: parentId } : { name } })}
+      onRename={(id, name) => rename.mutateAsync({ params: { id }, body: { name } })}
+      onDelete={(id) => remove.mutateAsync({ params: { id } })}
+    />
   );
 }

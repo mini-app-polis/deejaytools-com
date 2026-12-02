@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { queryKey } from "@/api/queryKeys";
+import FxCategoriesCard from "@/components/FxCategoriesCard";
 import FxUploadForm from "@/components/FxUploadForm";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
@@ -195,33 +196,62 @@ function AddFromPool({ event, onEvent }: { event: ApiEvent; onEvent: ApiEventFx[
 function UploadForEvent({ event }: { event: ApiEvent }) {
   const client = useQueryClient();
   const categoriesQuery = useEndpointQuery(endpoints.fx.categories);
+  const ownQuery = useEndpointQuery(endpoints.events.fxCategories, { params: { id: event.id } });
   const categories = categoriesQuery.data ?? null;
+  const own = ownQuery.data ?? null;
+  const error = categoriesQuery.error ?? ownQuery.error;
+  const invalidates = [endpoints.events.fxCategories, endpoints.events.fx] as const;
+  const create = useEndpointMutation(endpoints.events.createFxCategory, { invalidates });
+  const rename = useEndpointMutation(endpoints.events.renameFxCategory, { invalidates });
+  const remove = useEndpointMutation(endpoints.events.removeFxCategory, { invalidates });
+
+  if (error && (categories === null || own === null)) {
+    return (
+      <QueryError
+        what="the FX categories"
+        error={error}
+        onRetry={() => void Promise.all([categoriesQuery.refetch(), ownQuery.refetch()])}
+      />
+    );
+  }
+  if (categories === null || own === null) return <Skeleton className="h-24 w-full" />;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Upload for this event only</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <p className="text-muted-foreground">
-          Not added to the pool: only this event gets it. Removing it from the event deletes it.
-        </p>
-        {categoriesQuery.error && categories === null ? (
-          <QueryError what="the FX categories" error={categoriesQuery.error} onRetry={() => void categoriesQuery.refetch()} />
-        ) : categories === null ? (
-          <Skeleton className="h-24 w-full" />
-        ) : (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Upload for this event only</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <p className="text-muted-foreground">
+            Not added to the pool: only this event gets it. Removing it from the event deletes it. File it under a
+            shared category or one of this event&apos;s own.
+          </p>
           <FxUploadForm
             categories={categories}
+            eventCategories={own}
             endpoint={endpoints.events.uploadFxChunk}
             params={{ id: event.id }}
             idPrefix="event-fx"
             onUploaded={async (title) => {
               toast.success(`Added "${title}" to ${event.name}`);
-              await client.invalidateQueries({ queryKey: queryKey(endpoints.events.fx) });
+              await Promise.all([
+                client.invalidateQueries({ queryKey: queryKey(endpoints.events.fx) }),
+                client.invalidateQueries({ queryKey: queryKey(endpoints.events.fxCategories) }),
+              ]);
             }}
           />
-        )}
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+      <FxCategoriesCard
+        title="This event's categories"
+        intro="For this event's own uploads only, such as a post spotlight jingle with its options as sub-categories. The pool never sees them, and they go when the event is deleted."
+        categories={own}
+        onCreate={(name, parentId) =>
+          create.mutateAsync({ params: { id: event.id }, body: parentId ? { name, parent_id: parentId } : { name } })
+        }
+        onRename={(categoryId, name) => rename.mutateAsync({ params: { id: event.id, categoryId }, body: { name } })}
+        onDelete={(categoryId) => remove.mutateAsync({ params: { id: event.id, categoryId } })}
+      />
+    </>
   );
 }

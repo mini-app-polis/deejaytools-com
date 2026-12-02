@@ -293,6 +293,26 @@ export const endpoints = {
       id: "events.addFx", method: "POST", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/fx`, response: ApiEventFxSchema,
     }),
+    /** The event's own FX categories (and sub-categories), for its own uploads. */
+    fxCategories: endpoint<{ id: string }, void, z.infer<typeof ApiFxCategorySchema>[]>({
+      id: "events.fxCategories", method: "GET", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx/categories`, response: z.array(ApiFxCategorySchema),
+    }),
+    /** A category for this event only; with parent_id, a sub-category of one of the event's. */
+    createFxCategory: endpoint<{ id: string }, { name: string; parent_id?: string }, z.infer<typeof ApiFxCategorySchema>>({
+      id: "events.createFxCategory", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx/categories`, response: ApiFxCategorySchema,
+    }),
+    renameFxCategory: endpoint<{ id: string; categoryId: string }, { name: string }, z.infer<typeof ApiFxCategorySchema>>({
+      id: "events.renameFxCategory", method: "PATCH", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx/categories/${encodeURIComponent(p.categoryId)}`,
+      response: ApiFxCategorySchema,
+    }),
+    removeFxCategory: endpoint<{ id: string; categoryId: string }, void, { deleted: true }>({
+      id: "events.removeFxCategory", method: "DELETE", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx/categories/${encodeURIComponent(p.categoryId)}`,
+      response: ack("deleted"),
+    }),
     /**
      * One chunk of an FX song uploaded for this event only, as fx.uploadChunk:
      * never in the pool, added to the event at once. Its event managers and admins.
@@ -417,7 +437,8 @@ export const endpoints = {
       id: "fx.categories", method: "GET", access: "event-staff",
       path: () => "/v1/fx/categories", response: z.array(ApiFxCategorySchema),
     }),
-    createCategory: endpoint<void, { name: string }, z.infer<typeof ApiFxCategorySchema>>({
+    /** A shared category; with parent_id, a sub-category of a shared top-level one. */
+    createCategory: endpoint<void, { name: string; parent_id?: string }, z.infer<typeof ApiFxCategorySchema>>({
       id: "fx.createCategory", method: "POST", access: "admin",
       path: () => "/v1/fx/categories", response: ApiFxCategorySchema,
     }),
