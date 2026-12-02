@@ -1,76 +1,142 @@
 name: CI
 
-# Pushes to main and dev, plus pull requests into them. Other branches run
-# only through their pull request (in practice Dependabot's), so each commit
-# is tested once; the automerge workflow acts only on the pull request run.
+# The canonical pipeline, from mini-app-polis/.github at its current major
+# (that repository's README, "The canonical pipeline"), with this
+# repository's inputs: astro-site, the profile for a site the pipeline
+# builds and uploads to Cloudflare Pages. Its stages take whatever
+# package.json names (typecheck, lint, the unit script, build), so they fit
+# this Vite app as they fit an Astro site. Every stage is a job of this one
+# run, so the run's graph shows every stage of a commit with its result.
+#
+# On dev a commit is built for development and deployed to the dev site; on
+# main it is built for production, released, and deployed to production
+# behind the `production` environment. A pull request runs the stages up to
+# build and deploys nothing.
+#
+# After the pipeline, in the same run (its extension points):
+#   smoke        the site the push deployed serves this environment's
+#                bundle: the right Clerk key, API and Sentry DSN, and a deep
+#                link; read-only, so it runs against production too
+#   live-suites  on dev, the live contract suite against the development
+#                API, then the end-to-end suite against the dev site
+#                (live-suites.yml). contract.yml runs the same suites when
+#                api-deejaytools deploys its development API.
 on:
   push:
     branches: [main, dev]
   pull_request:
-    branches: [main, dev]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # SEC-002 through SEC-005. Delegates to the fleet's shared security
-  # workflow: gitleaks over full history, pnpm audit against the resolved
-  # dependency set, semgrep, and a CycloneDX SBOM retained as a build
-  # artifact. The steps live in mini-app-polis/.github so the pinned tool
-  # versions and the gating decisions are in one place; see that repo's
-  # README for the inputs.
-  security:
-    uses: mini-app-polis/.github/.github/workflows/security.yml@v3
-    with:
-      language: typescript
-      package-manager: pnpm
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: "pnpm"
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test:coverage
-      # The build compiles the app only with a Clerk publishable key: without
-      # one, main.tsx throws before rendering and the bundler drops every page
-      # as unreachable, so a page that fails to compile would still pass. The
-      # key is a placeholder development-instance key for clerk.example.com,
-      # built here rather than written out so secret scanners do not flag it;
-      # this bundle is never deployed.
-      - name: pnpm build
-        run: DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY="pk_test_$(printf 'clerk.example.com$' | base64)" pnpm build
-
-  release:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [test, security]
+  # The pipeline's stages ask for these, and GitHub checks a reusable
+  # workflow's permissions before any job's `if`; each stage is granted
+  # only its own.
+  pipeline:
     permissions:
       contents: write
       issues: write
       pull-requests: write
-    # VER-006: semantic-release and its plugins from the fleet's shared lockfile.
-    uses: mini-app-polis/.github/.github/workflows/release.yml@v3
+      id-token: write
+      packages: write
+      statuses: write
+    uses: mini-app-polis/.github/.github/workflows/pipeline.yml@v3
+    with:
+      profile: astro-site
+      # With coverage, as the unit stage's one script.
+      unit-script: test:coverage
+      pages-project: deejaytools-com
+      cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # The pages.dev addresses, outside deejaytools.com's bot protection,
+      # which turns GitHub's runners away with a 403.
+      url: ${{ vars.SITE_URL_PRODUCTION }}
+      url-development: ${{ vars.SITE_URL_DEVELOPMENT }}
+      # The values the build bakes into the bundle, per environment
+      # (vite.config.ts). All of them end up in public JavaScript. The
+      # repository variables are synced from Doppler by mini-app-polis/infra
+      # (doppler/github.tf).
+      site-build-env: |
+        DEEJAYTOOLS_ENVIRONMENT=production
+        DEEJAYTOOLS_API=${{ vars.API_URL_PRODUCTION }}
+        DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY=${{ vars.CLERK_PUBLISHABLE_KEY_PRODUCTION }}
+        SENTRY_DSN_DEEJAYTOOLS=${{ vars.SENTRY_DSN_DEEJAYTOOLS }}
+      site-build-env-development: |
+        DEEJAYTOOLS_ENVIRONMENT=development
+        DEEJAYTOOLS_API_DEV=${{ vars.API_URL_DEVELOPMENT }}
+        DEEJAYTOOLS_CLERK_PUBLISHABLE_KEY=${{ vars.CLERK_PUBLISHABLE_KEY_DEVELOPMENT }}
+        SENTRY_DSN_DEEJAYTOOLS=${{ vars.SENTRY_DSN_DEEJAYTOOLS }}
+    # The promote App's credentials for the release, the evaluation key, the
+    # errors channel's webhook and CLOUDFLARE_PAGES_API_TOKEN, which the
+    # pipeline passes to its stages.
+    secrets: inherit
 
-  # Conformance is graded on every push to main once CI passes, before the
-  # release (CD-031), so a promotion that cuts no release (docs or chore
-  # commits only) is graded too. Nothing waits for the answer: the job
-  # reports whether the request landed, never what was found.
-  evaluate:
-    needs: [test, security]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    uses: mini-app-polis/.github/.github/workflows/evaluate.yml@v3
+  # The pipeline's verify stage checks that the site answers and serves this
+  # commit's upload; this checks what is inside it. The values are baked in
+  # at build time, so a wrong key or API URL shows up here and nowhere else:
+  #   - the site serves the app, and a deep link (SPA fallback);
+  #   - the bundle carries this environment's Clerk key, pk_test_ on dev and
+  #     pk_live_ in production, never the other;
+  #   - it carries a Sentry DSN, checked by its shape, never printed;
+  #   - it calls this environment's API, and the API answers /health.
+  smoke:
+    needs: pipeline
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      SITE: ${{ github.ref == 'refs/heads/main' && vars.SITE_URL_PRODUCTION || vars.SITE_URL_DEVELOPMENT }}
+      API: ${{ github.ref == 'refs/heads/main' && vars.API_URL_PRODUCTION || vars.API_URL_DEVELOPMENT }}
+      CLERK_KEY: ${{ github.ref == 'refs/heads/main' && 'pk_live_' || 'pk_test_' }}
+      WRONG_CLERK_KEY: ${{ github.ref == 'refs/heads/main' && 'pk_test_' || 'pk_live_' }}
+    steps:
+      - name: Smoke-test the site
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ -n "$SITE" ] && [ -n "$API" ] \
+            || fail "SITE_URL_* or API_URL_* is unset: they are synced from Doppler by mini-app-polis/infra."
+          # Both are compared with their scheme and no trailing slash, as
+          # the bundle carries the API URL.
+          case "$SITE" in http://*|https://*) ;; *) SITE="https://$SITE" ;; esac
+          case "$API" in http://*|https://*) ;; *) API="https://$API" ;; esac
+          SITE="${SITE%/}"
+          API="${API%/}"
+
+          html=$(curl -fsSL --retry 3 "$SITE/") || fail "$SITE/ did not load."
+          asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" | head -n 1 || true)
+          [ -n "$asset" ] || fail "$SITE/ did not reference an app bundle."
+          js=$(curl -fsSL --retry 3 "$SITE$asset") || fail "$SITE$asset did not load."
+
+          # Match real keys (prefix plus the encoded instance), not the bare
+          # prefixes Clerk's own code carries for parsing keys.
+          keys=$(grep -oE 'pk_(test|live)_[A-Za-z0-9]{20,}' <<<"$js" | sort -u || true)
+          [ -n "$keys" ] || fail "No Clerk publishable key found in the site bundle."
+          if grep -q "^$WRONG_CLERK_KEY" <<<"$keys"; then fail "The site is built with a $WRONG_CLERK_KEY Clerk key; this environment needs $CLERK_KEY."; fi
+          grep -q "^$CLERK_KEY" <<<"$keys" || fail "The site is not built with a $CLERK_KEY Clerk key."
+          grep -qF "$API" <<<"$js" || fail "The site is not built to call $API."
+          # The DSN by its shape only (grep -q prints nothing), so its value
+          # never reaches the log.
+          grep -qE 'https://[0-9a-f]{32}@o[0-9]+\.ingest(\.[a-z]+)?\.sentry\.io/[0-9]+' <<<"$js" \
+            || fail "No Sentry DSN found in the site bundle: set the SENTRY_DSN_DEEJAYTOOLS repository variable (from Doppler)."
+
+          curl -fsS -o /dev/null --retry 3 "$SITE/events" || fail "A deep link ($SITE/events) did not load."
+          curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
+          echo "Site OK: $asset (calls $API)"
+
+  # On dev, once the pipeline has deployed and verified the dev site. Both
+  # suites write to the development API, so they share one concurrency group
+  # with contract.yml's run and never run at once; GitHub keeps one waiting
+  # and replaces it with any newer one, and never cancels one in progress.
+  live-suites:
+    needs: pipeline
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    concurrency:
+      group: contract-dev-api
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    uses: ./.github/workflows/live-suites.yml
     secrets:
-      api-key: ${{ secrets.CI_VALIDATOR_API_KEY }}
+      CONTRACT_CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}
