@@ -1,3 +1,15 @@
+# [2.60.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.59.0...v2.60.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** search every script the site loads for the Sentry DSN, not only the entry bundle ([266d97e](https://github.com/mini-app-polis/deejaytools-com/commit/266d97e67ae1a6c876ee1f63f99a0bc40765de6f))
+
+
+### Features
+
+* **fx:** add the FX pool page and each event's FX music section ([4c5b934](https://github.com/mini-app-polis/deejaytools-com/commit/4c5b93435d614ea6d2fb102934051b1e3e18061a))
+
 # [2.59.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.58.0...v2.59.0) (2026-12-02)
 
 
