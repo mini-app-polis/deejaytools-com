@@ -105,9 +105,16 @@ jobs:
           API="${API%/}"
 
           html=$(curl -fsSL --retry 3 "$SITE/") || fail "$SITE/ did not load."
-          asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" | head -n 1 || true)
-          [ -n "$asset" ] || fail "$SITE/ did not reference an app bundle."
-          js=$(curl -fsSL --retry 3 "$SITE$asset") || fail "$SITE$asset did not load."
+          grep -qE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" \
+            || fail "$SITE/ did not reference an app bundle."
+          # Every script the page loads up front (the entry and its preloaded
+          # chunks): the bundler puts app code shared by several pages, such
+          # as Sentry's setup, in a chunk of its own rather than the entry.
+          js=""
+          for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' <<<"$html" | sort -u); do
+            js+=$(curl -fsSL --retry 3 "$SITE$asset") || fail "$SITE$asset did not load."
+            js+=$'\n'
+          done
 
           # Match real keys (prefix plus the encoded instance), not the bare
           # prefixes Clerk's own code carries for parsing keys.

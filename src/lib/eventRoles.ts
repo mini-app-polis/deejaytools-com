@@ -76,6 +76,12 @@ export const SESSION_EDITOR_ROLES: readonly EventStaffRole[] = ["event-manager"]
 export const REGISTRATION_EDITOR_ROLES: readonly EventStaffRole[] = ["coordinator", "event-manager"];
 
 /**
+ * The staff roles that add FX songs to an event, and add to the shared FX
+ * pool (an event manager of any event). An admin does both everywhere.
+ */
+export const FX_EDITOR_ROLES: readonly EventStaffRole[] = ["event-manager"];
+
+/**
  * True when `roles` holds one of `wanted` on `eventId`. Unlike
  * holdsEventRole, a richer role does not stand in for a lesser one: a DJ is
  * richer than a coordinator but does not change the registration list.

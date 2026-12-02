@@ -1,6 +1,7 @@
 import CheckinForSection from "@/components/staff/CheckinForSection";
 import DriveFolderSection from "@/components/staff/DriveFolderSection";
 import EventDetailsSection from "@/components/staff/EventDetailsSection";
+import EventFxSection from "@/components/staff/EventFxSection";
 import EventSessionsSection from "@/components/staff/EventSessionsSection";
 import EventStaffSection from "@/components/staff/EventStaffSection";
 import EventSubmissionsSection from "@/components/staff/EventSubmissionsSection";
@@ -25,6 +26,8 @@ const RENDER: Record<string, PortalSection["render"]> = {
   "checkin-for": (event) => <CheckinForSection event={event} />,
   "upload-for": (event) => <UploadForSection event={event} />,
   drive: (event) => <DriveFolderSection event={event} />,
+  // The event's FX from the shared pool: its DJs read, its event managers change.
+  fx: (event) => <EventFxSection event={event} />,
   event: (event: ApiEvent, setEvent) => <EventDetailsSection event={event} onUpdated={setEvent} />,
   staff: (event) => <EventStaffSection event={event} />,
 };

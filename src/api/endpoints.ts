@@ -17,6 +17,10 @@ import {
   ApiEventSongSubmissionSchema,
   ApiListedEventSongSubmissionSchema,
   ApiEventStaffSchema,
+  ApiEventFxSchema,
+  ApiFxCategorySchema,
+  ApiFxSongSchema,
+  ApiFxUploadChunkSchema,
   ApiLeadingPairSchema,
   ApiManagedPartnershipSchema,
   ApiMyCheckinSchema,
@@ -60,9 +64,9 @@ import { checkResponse } from "./contract";
  * complete, checkable statement of what the app expects from the API —
  * and the list the live contract suite walks.
  *
- * `transport: "fetch"` marks the three calls that deliberately bypass the
- * client (auth sync runs before it is usable, the chunked upload owns its
- * retry loop, feedback is public). They validate with `checkEndpoint()`.
+ * `transport: "fetch"` marks the calls that deliberately bypass the client
+ * (auth sync runs before it is usable, the chunked uploads own their retry
+ * loop, feedback is public). They validate with `checkEndpoint()`.
  */
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -278,6 +282,21 @@ export const endpoints = {
       path: (p) => `/v1/events/${id(p)}/drive-folder/divisions`,
       response: z.array(ApiEventDriveDivisionSchema),
     }),
+    /** The pool's FX songs added to the event, for its staff. */
+    fx: endpoint<{ id: string }, void, z.infer<typeof ApiEventFxSchema>[]>({
+      id: "events.fx", method: "GET", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx`, response: z.array(ApiEventFxSchema),
+    }),
+    /** Add a pool song to the event: its event managers and admins. Copied into the event's Drive folder. */
+    addFx: endpoint<{ id: string }, { fx_song_id: string }, z.infer<typeof ApiEventFxSchema>>({
+      id: "events.addFx", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx`, response: ApiEventFxSchema,
+    }),
+    /** Take an FX song off the event; its Drive copy is trashed. */
+    removeFx: endpoint<{ id: string; eventFxId: string }, void, { deleted: true }>({
+      id: "events.removeFx", method: "DELETE", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/fx/${encodeURIComponent(p.eventFxId)}`, response: ack("deleted"),
+    }),
     /** One person by their exact email, for whoever may grant the event's staff roles. */
     personByEmail: endpoint<{ id: string; email: string }, void, z.infer<typeof ApiEventPersonSchema>>({
       id: "events.personByEmail", method: "GET", access: "event-staff",
@@ -376,6 +395,47 @@ export const endpoints = {
     withdraw: endpoint<{ id: string }, void, { withdrawn: true }>({
       id: "checkins.withdraw", method: "DELETE", access: "user",
       path: (p) => `/v1/checkins/${id(p)}`, response: ack("withdrawn"),
+    }),
+  },
+
+  /**
+   * The shared FX pool. Not about one event, but open only to event staff:
+   * anyone on any event's staff reads it, any event's managers add to it,
+   * and admins keep its categories. "event-staff" for that reason.
+   */
+  fx: {
+    categories: endpoint<void, void, z.infer<typeof ApiFxCategorySchema>[]>({
+      id: "fx.categories", method: "GET", access: "event-staff",
+      path: () => "/v1/fx/categories", response: z.array(ApiFxCategorySchema),
+    }),
+    createCategory: endpoint<void, { name: string }, z.infer<typeof ApiFxCategorySchema>>({
+      id: "fx.createCategory", method: "POST", access: "admin",
+      path: () => "/v1/fx/categories", response: ApiFxCategorySchema,
+    }),
+    renameCategory: endpoint<{ id: string }, { name: string }, z.infer<typeof ApiFxCategorySchema>>({
+      id: "fx.renameCategory", method: "PATCH", access: "admin",
+      path: (p) => `/v1/fx/categories/${id(p)}`, response: ApiFxCategorySchema,
+    }),
+    removeCategory: endpoint<{ id: string }, void, { deleted: true }>({
+      id: "fx.removeCategory", method: "DELETE", access: "admin",
+      path: (p) => `/v1/fx/categories/${id(p)}`, response: ack("deleted"),
+    }),
+    songs: endpoint<void, void, z.infer<typeof ApiFxSongSchema>[]>({
+      id: "fx.songs", method: "GET", access: "event-staff",
+      path: () => "/v1/fx/songs", response: z.array(ApiFxSongSchema),
+    }),
+    /** One chunk of a pool upload, as songs.uploadChunk; the final one needs title and category_id. */
+    uploadChunk: endpoint<void, FormData, z.infer<typeof ApiFxUploadChunkSchema>>({
+      id: "fx.uploadChunk", method: "POST", access: "event-staff", transport: "fetch",
+      path: () => "/v1/fx/songs/upload/chunk", response: ApiFxUploadChunkSchema,
+    }),
+    updateSong: endpoint<{ id: string }, { title?: string; category_id?: string }, z.infer<typeof ApiFxSongSchema>>({
+      id: "fx.updateSong", method: "PATCH", access: "event-staff",
+      path: (p) => `/v1/fx/songs/${id(p)}`, response: ApiFxSongSchema,
+    }),
+    removeSong: endpoint<{ id: string }, void, { deleted: true }>({
+      id: "fx.removeSong", method: "DELETE", access: "event-staff",
+      path: (p) => `/v1/fx/songs/${id(p)}`, response: ack("deleted"),
     }),
   },
 

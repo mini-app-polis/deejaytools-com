@@ -558,6 +558,61 @@ export const ApiEventDriveDivisionSchema = z.object({
   url: z.string(),
 });
 
+/** A category of the shared FX pool (GET /v1/fx/categories). */
+export const ApiFxCategorySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  song_count: z.number().int(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+export type ApiFxCategory = z.infer<typeof ApiFxCategorySchema>;
+
+/** A song in the shared FX pool (GET /v1/fx/songs). `editable`: the caller uploaded it, or is an admin. */
+export const ApiFxSongSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category_id: z.string().nullable(),
+  category_name: z.string().nullable(),
+  original_filename: z.string(),
+  mime_type: z.string(),
+  size_bytes: z.number().int(),
+  /** Whether its file is stored yet: the upload is stored in the background. */
+  ready: z.boolean(),
+  uploaded_by_user_id: z.string(),
+  uploaded_by_name: z.string(),
+  editable: z.boolean(),
+  event_count: z.number().int(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+export type ApiFxSong = z.infer<typeof ApiFxSongSchema>;
+
+/** Answer to one chunk of an FX upload; the final one carries the new pool song. */
+export const ApiFxUploadChunkSchema = z.union([
+  z.object({ received: z.literal(true), complete: z.literal(false) }),
+  z.object({ received: z.literal(true), complete: z.literal(true), song: ApiFxSongSchema }),
+]);
+
+/**
+ * A pool song added to an event (GET /v1/events/:id/fx). `copied` is false,
+ * and `folder_url` null, until its copy is in the event's Drive folder.
+ */
+export const ApiEventFxSchema = z.object({
+  id: z.string(),
+  event_id: z.string(),
+  fx_song_id: z.string(),
+  title: z.string(),
+  category_name: z.string().nullable(),
+  in_pool: z.boolean(),
+  added_by_user_id: z.string(),
+  added_by_name: z.string(),
+  copied: z.boolean(),
+  folder_url: z.string().nullable(),
+  created_at: z.number(),
+});
+export type ApiEventFx = z.infer<typeof ApiEventFxSchema>;
+
 export const ApiTeamSchema = z.object({
   id: z.string(),
   user_id: z.string(),

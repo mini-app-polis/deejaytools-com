@@ -23,6 +23,7 @@ const DJ: PortalSectionLink[] = [
   { slug: "upload-for", label: "Upload for" },
   ...COORDINATOR,
   { slug: "drive", label: "Drive folder" },
+  { slug: "fx", label: "FX music" },
 ];
 
 const EVENT_MANAGER: PortalSectionLink[] = [

@@ -41,6 +41,7 @@ const DjPortalPage = lazyPage(() => import("./DjPortalPage"));
 const EventManagerPortalPage = lazyPage(() => import("./EventManagerPortalPage"));
 const StaffSectionPage = lazyPage(() => import("./StaffSectionPage"));
 const GuidePage = lazyPage(() => import("./GuidePage"));
+const FxPoolPage = lazyPage(() => import("./FxPoolPage"));
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<RouteFallback />}>{children}</Suspense>;
@@ -178,6 +179,19 @@ export default function App() {
             }
           />
           <Route path="manager/guide" element={<Navigate to="/guide" replace />} />
+          {/* The shared FX pool, for anyone on any event's staff and admins;
+              the page sends everyone else home. Linked from the Event staff
+              and Admin bars. */}
+          <Route
+            path="fx"
+            element={
+              <RequireAuth>
+                <Lazy>
+                  <FxPoolPage />
+                </Lazy>
+              </RequireAuth>
+            }
+          />
           <Route
             path="staff/:section"
             element={
