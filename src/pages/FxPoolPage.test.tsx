@@ -233,17 +233,17 @@ describe("FxPoolPage upload", () => {
     render();
     const submit = await screen.findByRole("button", { name: "Upload" });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Choose a file");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Choose a file"));
     await pick(Object.defineProperty(new File([""], "huge.wav"), "size", { value: 200 * 1024 * 1024 }));
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("The file is over 100 MB");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("The file is over 100 MB"));
     await pick();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Give it a title");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Give it a title"));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Horn" } });
     fireEvent.click(submit);
-    expect(toastError).toHaveBeenLastCalledWith("Choose a category");
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith("Choose a category"));
     expect(upload).not.toHaveBeenCalled();
   });
 

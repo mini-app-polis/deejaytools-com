@@ -1,6 +1,9 @@
 import { useAuth } from "@clerk/clerk-react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import type { Endpoint } from "@/api/endpoints";
 import UploadProgress from "@/components/UploadProgress";
 import { Button } from "@/components/ui/button";
@@ -8,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
+import { toastFirstError } from "@/lib/formErrors";
 import type { ApiFxCategory } from "@/schemas";
 
 export const FX_SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -30,6 +34,17 @@ type Props = {
   onUploaded: (title: string) => void | Promise<void>;
 };
 
+/** The upload's fields; a refused submit toasts the first problem. */
+const fxUploadSchema = z.object({
+  file: z
+    .custom<File | null>()
+    .refine((f): f is File => f instanceof File, "Choose a file")
+    .refine((f) => !f || f.size <= MAX_FILE_BYTES, "The file is over 100 MB"),
+  title: z.string().trim().min(1, "Give it a title").max(120),
+  categoryId: z.string().min(1, "Choose a category"),
+});
+type FxUploadValues = z.input<typeof fxUploadSchema>;
+
 /**
  * An FX song's upload: the file, its title and category, sent in chunks with
  * the routine upload's own loop (resumable when a chunk keeps failing).
@@ -37,33 +52,33 @@ type Props = {
 export default function FxUploadForm({ categories, endpoint, params, idPrefix, onUploaded }: Props) {
   const { getToken } = useAuth();
   const { progress, interrupted, upload, clearInterrupted } = useChunkedUpload();
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const form = useForm<FxUploadValues>({
+    resolver: zodResolver(fxUploadSchema),
+    defaultValues: { file: null, title: "", categoryId: "" },
+  });
+  const { register, handleSubmit, setValue, getValues, watch, reset } = form;
+  const file = watch("file");
   const [inputKey, setInputKey] = useState(0);
   const busy = progress.stage !== "idle";
 
-  const send = async (resume: UploadInterrupted | null = null) => {
-    if (!file) return toast.error("Choose a file");
-    if (file.size > MAX_FILE_BYTES) return toast.error("The file is over 100 MB");
-    if (!title.trim()) return toast.error("Give it a title");
-    if (!categoryId) return toast.error("Choose a category");
+  const send = async (values: FxUploadValues, resume: UploadInterrupted | null = null) => {
+    // The schema has refused a submit without a file.
+    if (!values.file) return;
+    const title = values.title.trim();
     try {
       await upload(
         {
-          file,
+          file: values.file,
           getToken,
           endpoint,
           params,
-          buildFormFields: () => ({ title: title.trim(), category_id: categoryId }),
+          buildFormFields: () => ({ title, category_id: values.categoryId }),
         },
         resume
       );
-      const sent = title.trim();
-      setFile(null);
-      setTitle("");
+      reset({ file: null, title: "", categoryId: values.categoryId });
       setInputKey((k) => k + 1);
-      await onUploaded(sent);
+      await onUploaded(title);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
     }
@@ -76,9 +91,8 @@ export default function FxUploadForm({ categories, endpoint, params, idPrefix, o
     <form
       className="grid max-w-lg gap-4"
       onSubmit={(e) => {
-        e.preventDefault();
         clearInterrupted();
-        void send();
+        void handleSubmit((values) => send(values), toastFirstError)(e);
       }}
     >
       <div className="space-y-1">
@@ -91,27 +105,22 @@ export default function FxUploadForm({ categories, endpoint, params, idPrefix, o
           className="cursor-pointer"
           onChange={(e) => {
             const picked = e.target.files?.[0] ?? null;
-            setFile(picked);
-            if (picked && !title) setTitle(picked.name.replace(/\.[^.]+$/, ""));
+            setValue("file", picked);
+            if (picked && !getValues("title")) setValue("title", picked.name.replace(/\.[^.]+$/, ""));
           }}
         />
         <p className="text-xs text-muted-foreground">MP3, WAV, FLAC, or M4A — max 100 MB</p>
       </div>
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-title`}>Title</Label>
-        <Input id={`${idPrefix}-title`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        <Input id={`${idPrefix}-title`} maxLength={120} {...register("title")} />
         <p className="text-xs text-muted-foreground">
           Written into the file&apos;s tags and its name in the event&apos;s folder.
         </p>
       </div>
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-category`}>Category</Label>
-        <select
-          id={`${idPrefix}-category`}
-          className={FX_SELECT_CLASS}
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-        >
+        <select id={`${idPrefix}-category`} className={FX_SELECT_CLASS} {...register("categoryId")}>
           <option value="">Choose a category</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -129,7 +138,7 @@ export default function FxUploadForm({ categories, endpoint, params, idPrefix, o
         progress={progress}
         fileSize={file?.size ?? null}
         interrupted={interrupted}
-        onResume={() => void send(interrupted)}
+        onResume={() => void handleSubmit((values) => send(values, interrupted), toastFirstError)()}
         resumeDisabled={busy}
       />
     </form>
