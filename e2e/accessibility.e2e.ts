@@ -85,12 +85,17 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await staff?.end();
   if (!api) return;
+  // The injected entries leave stub dancers behind; this removes them. Only
+  // this session's, found by their check-ins, so before the event goes: the
+  // contract suite runs beside this one and injects its own.
+  if (sessionId) {
+    await api
+      .call("DELETE", `/v1/admin/checkins/test?session_id=${encodeURIComponent(sessionId)}`)
+      .catch(() => undefined);
+  }
   // Deleting the event takes its session, check-ins, queue entries and staff
-  // roles. The
-  // injected entries leave stub dancers behind; this removes them. It clears
-  // every injection, which is safe because the suites run one at a time.
+  // roles.
   if (eventId) await api.call("DELETE", `/v1/events/${eventId}`).catch(() => undefined);
-  await api.call("DELETE", "/v1/admin/checkins/test").catch(() => undefined);
   await api.end();
 });
 

@@ -10246,8 +10246,8 @@
         "tags": [
           "admin"
         ],
-        "summary": "Delete all test injections",
-        "description": "Requires deejaytools.testdata.write. Hard-deletes every row tied to a synthetic user, in foreign-key order: queue events, queue entries, runs, check-ins, pairs, partners, songs, users. deleted is the number of synthetic users removed.",
+        "summary": "Delete test injections",
+        "description": "Requires deejaytools.testdata.write. Hard-deletes every row tied to a synthetic user, in foreign-key order: queue events, queue entries, runs, check-ins, pairs, partners, songs, users. With session_id, only the synthetic users with a check-in in that session, so callers working on different sessions do not delete each other's. deleted is the number of synthetic users removed.",
         "operationId": "delete_test_injections_v1_admin_checkins_test_delete",
         "parameters": [
           {
@@ -10265,6 +10265,25 @@
               ],
               "title": "Authorization"
             }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Session Id"
+            },
+            "description": "Only the injections checked in to this session. Without it, every injection."
           }
         ],
         "responses": {
