@@ -10,7 +10,7 @@ import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
  * An automated accessibility scan (axe-core, WCAG 2.1 A and AA rules) of the
  * site's pages: the public pages and the help, a dancer's pages, every
  * manager and admin section, and, as the staff test user
- * (CONTRACT_STAFF_USER_ID) made the event's manager, My events and the
+ * (E2E_STAFF_USER_ID) made the event's manager, My events and the
  * coordinator, DJ and event-manager portals. Axe catches what can be checked mechanically —
  * missing labels and names, contrast, ARIA misuse, landmark and list
  * structure — not everything a person with a screen reader would meet.

@@ -6,15 +6,20 @@ name: live-suites
 #             against the development API and validated against the schemas
 #             the app relies on;
 #   e2e       the end-to-end suite (e2e/, Playwright) in a real browser
-#             against the dev site, signed in as the same test users through
-#             Clerk's development instance. It runs whether or not the
-#             contract suite passed.
+#             against the dev site, signed in through Clerk's development
+#             instance as its own test users, never the contract suite's.
+#             Its global setup finds or makes them (e2e/provision.ts), so
+#             they need no configuration.
 #
-# Both write to the development API, and only ever with a development Clerk
-# key (src/contract/harness.ts and e2e/env.ts hold the guards), so each
-# caller runs this in the `contract-dev-api` concurrency group:
-#   - ci.yml, after the pipeline has deployed and verified a push to dev;
-#   - contract.yml, when api-deejaytools has deployed its development API.
+# `suites` picks one of them, or both. Both write to the development API,
+# and only ever with a development Clerk key (src/contract/harness.ts and
+# e2e/env.ts hold the guards). Each writes as its own users, so the two run
+# side by side; a suite's runs never overlap each other, through its job's
+# concurrency group. The callers:
+#   - ci.yml: each suite as its own job, once the pipeline has deployed and
+#     verified a push to dev;
+#   - contract.yml: both, when api-deejaytools has deployed its development
+#     API.
 # The static half of the contract, the catalog against api-deejaytools'
 # committed OpenAPI document, runs with the unit tests
 # (src/contract/apiSnapshot.test.ts).
@@ -43,6 +48,10 @@ on:
         description: "The ref to check out and test. Empty: the caller's commit."
         type: string
         default: ""
+      suites:
+        description: "Which suites to run: contract, e2e or both."
+        type: string
+        default: both
     secrets:
       CONTRACT_CLERK_SECRET_KEY:
         description: "The development Clerk instance's secret key (sk_test_…)."
@@ -53,6 +62,12 @@ permissions:
 
 jobs:
   contract:
+    if: inputs.suites == 'contract' || inputs.suites == 'both'
+    # One contract run at a time against the dev API; a newer one waits, and
+    # replaces any already waiting. A run in progress is never cancelled.
+    concurrency:
+      group: contract-dev-api
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Up to 15 minutes waiting for the API deploy, then the suite.
     timeout-minutes: 30
@@ -94,8 +109,12 @@ jobs:
       - run: pnpm test:contract
 
   e2e:
-    needs: contract
-    if: ${{ !cancelled() }}
+    if: inputs.suites == 'e2e' || inputs.suites == 'both'
+    # As the contract job, in a group of its own: the two suites write as
+    # different users, so they run side by side.
+    concurrency:
+      group: e2e-dev-api
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -104,9 +123,9 @@ jobs:
       E2E_BASE_URL: ${{ vars.SITE_URL_DEVELOPMENT }}
       CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}
       CONTRACT_API_URL: ${{ vars.CONTRACT_API_URL }}
+      # Only to make the suite's own admin an admin, the first time: one
+      # call as the contract suite's admin (e2e/provision.ts).
       CONTRACT_USER_ID: ${{ vars.CONTRACT_USER_ID }}
-      CONTRACT_DANCER_USER_ID: ${{ vars.CONTRACT_DANCER_USER_ID }}
-      CONTRACT_STAFF_USER_ID: ${{ vars.CONTRACT_STAFF_USER_ID }}
     steps:
       - name: Resolve the dev site URL
         run: |

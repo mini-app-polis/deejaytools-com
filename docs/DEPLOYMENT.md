@@ -60,8 +60,8 @@ The nav bar's version text comes from `NavBar.tsx` importing `package.json` dire
 
 | File | Runs on | What it does |
 |------|---------|--------------|
-| `ci.yml` | Pushes to `main`/`dev`, pull requests | The canonical pipeline, then `smoke` on pushes and `live-suites` on pushes to `dev` |
-| `live-suites.yml` | Called by `ci.yml` and `contract.yml` | Live contract suite against the development API, then the e2e suite against the dev site |
+| `ci.yml` | Pushes to `main`/`dev`, pull requests | The canonical pipeline, then `smoke` on pushes and the `contract` and `e2e` live suites, side by side, on pushes to `dev` |
+| `live-suites.yml` | Called by `ci.yml` and `contract.yml` | Live contract suite against the development API and the e2e suite against the dev site, side by side, or one of them |
 | `contract.yml` | `dev-api-deployed` dispatch, manual | `live-suites.yml`, when api-deejaytools has deployed its development API |
 | `promote.yml` | Pushes to `dev` | Keeps a `dev` → `main` pull request open while `dev` has something to release |
 | `automerge.yml` | A finished `CI` run on another branch | Merges a pull request into `dev` once every check on it has passed |
@@ -82,15 +82,15 @@ It needs the repository variables in the table above, `CLOUDFLARE_ACCOUNT_ID`, `
 
 **`smoke` job** runs after the pipeline on every push. It loads the site the push deployed (production's or development's pages.dev address, outside deejaytools.com's bot protection) and checks that the site and a deep link (`/events`) load, that the bundle carries the right Clerk key for the environment (`pk_test_` on `dev`, `pk_live_` on `main`, never the other), the right API URL and a Sentry DSN (by its shape, never printed), and that the API answers `/health`. All read-only, so it is safe against production.
 
-**`live-suites` job** runs after the pipeline on pushes to `dev`, once the dev site serves the push, and calls `live-suites.yml`.
+**`contract` and `e2e` jobs** run after the pipeline on pushes to `dev`, once the dev site serves the push, each calling `live-suites.yml` for one suite. The two run at the same time.
 
 ### `live-suites.yml`
 
 **`contract` job** runs `pnpm test:contract` against the development API, after waiting for it to serve api-deejaytools' latest `dev` commit (`scripts/wait-for-api-deploy.sh`). Fails when its configuration is missing. Configuration: secret `CONTRACT_CLERK_SECRET_KEY` (`sk_test_…`), variables `CONTRACT_API_URL`, `CONTRACT_USER_ID` (the admin test user), `CONTRACT_DANCER_USER_ID` and `CONTRACT_STAFF_USER_ID` (two plain test users). See [ADR-0002](decisions/ADR-0002-api-contract.md).
 
-**`e2e` job** runs after the `contract` job, whether or not it passed: it reads the Clerk publishable key from the dev site's bundle, runs `pnpm test:e2e` (Playwright, Chromium) against the dev site (`SITE_URL_DEVELOPMENT`) signed in as the same test users, and uploads the Playwright report on failure. It uses the same five settings plus `SITE_URL_DEVELOPMENT`.
+**`e2e` job** reads the Clerk publishable key from the dev site's bundle, runs `pnpm test:e2e` (Playwright, Chromium) against the dev site (`SITE_URL_DEVELOPMENT`) signed in as its own test users, and uploads the Playwright report on failure. Its three test users are its own, never the contract suite's, and need no configuration: the suite's global setup (`e2e/provision.ts`) finds them in Clerk's development instance by their `+clerk_test` emails or creates them, syncs them with the API, makes the admin an admin (one call as `CONTRACT_USER_ID`, the first time), and gives the admin a partner with the dancer's email, which the API links to the dancer's account. Configuration: the secret `CONTRACT_CLERK_SECRET_KEY`, and the variables `CONTRACT_API_URL`, `CONTRACT_USER_ID` and `SITE_URL_DEVELOPMENT`.
 
-Both suites write to the dev API, so each caller runs them in the `contract-dev-api` concurrency group without cancelling a run in progress. GitHub keeps one run waiting per group and replaces it with any newer one, so the run that survives a burst of pushes and API deploys tests the latest of each.
+The `suites` input picks `contract`, `e2e` or `both` (the default). Both suites write to the dev API, each as its own users, so they run side by side; each run of one suite waits for the last run of the same suite, in its own concurrency group (`contract-dev-api`, `e2e-dev-api`), without cancelling a run in progress. GitHub keeps one run waiting per group and replaces it with any newer one, so the run that survives a burst of pushes and API deploys tests the latest of each.
 
 ### `contract.yml`
 
@@ -99,6 +99,8 @@ Runs `live-suites.yml` when api-deejaytools sends the `dev-api-deployed` dispatc
 #### Linked partner for the test suites
 
 Both suites check what a linked partner sees (songs, submissions and check-ins shared with them, which they may not withdraw), as the dancer test user. That needs a partner row in the admin test user's address book whose `linked_user_id` is the dancer test user, and no endpoint sets `linked_user_id`. So the row is made once, by hand, in the development database, and the suites only ever look it up (as the admin, `GET /v1/partners`, by `linked_user_id`): they never create, rename or delete it, and fail at once, naming this section, when it is missing.
+
+This is the contract suite's pair. The end-to-end suite has its own, which its global setup links itself (`e2e/provision.ts`).
 
 Both users need a `users` row first (the foreign keys), so let each sign in to the dev site once, or run either suite once — it syncs them before it looks for the row. Then, with the two Clerk user ids in the environment as the suites have them:
 

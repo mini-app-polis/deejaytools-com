@@ -11,9 +11,11 @@ import { defineConfig, devices } from "@playwright/test";
  *   CLERK_PUBLISHABLE_KEY      that site's Clerk key (pk_test_…)
  *   CLERK_SECRET_KEY           the development instance's secret key
  *   CONTRACT_API_URL           the dev API the site calls
- *   CONTRACT_USER_ID           the test user (an admin in dev)
- *   CONTRACT_DANCER_USER_ID    a plain user, linked as the admin's partner
- *   CONTRACT_STAFF_USER_ID     a plain user the suite grants event staff roles to
+ *   CONTRACT_USER_ID           the contract suite's admin, used once to make
+ *                              this suite's admin an admin
+ * Its three test users are its own, not the contract suite's, so the two
+ * suites can run at the same time; the global setup finds or makes them
+ * (e2e/provision.ts).
  */
 export default defineConfig({
   testDir: "e2e",
