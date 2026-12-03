@@ -1,6 +1,7 @@
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import NavTopicMenu, { type NavTopic } from "@/components/NavTopicMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ADMIN_SECTION_LABELS, ADMIN_SECTIONS } from "@/lib/adminSections";
@@ -34,8 +35,8 @@ const SIGNED_IN_ITEMS: NavItem[] = [
   { to: "/my-profile", label: "My Profile" },
 ];
 
-// The shared FX pool: in the Event staff bar for every staff role, and in
-// the Admin bar, where admins keep its categories.
+// The shared FX pool: under FX in the Event staff bar for every staff role,
+// and in the Admin bar, where admins keep its categories.
 const FX_POOL_ITEM: NavItem = { to: "/fx", label: "FX pool" };
 
 // Every admin page, admin then manager sections, in the Admin bar: admins only.
@@ -46,10 +47,29 @@ const ADMIN_ITEMS: NavItem[] = [
 ];
 
 // First in the Event staff bar: every event the caller is on the staff of.
+// Greyed out for an admin, who reaches every event from the Admin bar.
 const MY_EVENTS_ITEM: NavItem = { to: "/my-events", label: "My events" };
 
 // Last in the Event staff bar, for every staff role: the operations guide.
 const GUIDE_ITEM: NavItem = { to: "/guide", label: "Guide" };
+
+/**
+ * The Event staff bar's topics for `role`, each a menu of its pages, so the
+ * bar keeps one entry per topic however many pages a topic gains. Floor
+ * Trials holds the role's portal sections; Music Reporting has no pages yet
+ * and shows as still to come.
+ */
+function staffTopics(role: EventStaffRole): NavTopic[] {
+  return [
+    {
+      key: "floor-trials",
+      label: "Floor Trials",
+      items: staffPagesForRole(role).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+    },
+    { key: "fx", label: "FX", items: [FX_POOL_ITEM] },
+    { key: "music-reporting", label: "Music Reporting", items: [] },
+  ];
+}
 
 // Stamped at build time by vite.config.ts. Empty when the sha could not be
 // resolved (no git), in which case we show the version.
@@ -58,22 +78,17 @@ const buildSha = import.meta.env.VITE_COMMIT_SHA ?? "";
 export default function NavBar() {
   const { isAdmin, eventRoles, realIsAdmin, viewAs } = useAuthMe();
   // The Event staff bar, for anyone holding a staff role on any event: a
-  // User choice and the roles held, one of them selected, and the staff
-  // pages the selected role opens (none for User). Each page picks one of
-  // the caller's events, as admin pages do. Staff start on User; an admin
-  // starts on their richest role, and an admin viewing as a role is on it.
+  // User choice and the roles held, one of them selected, and the topics
+  // of the staff pages the selected role opens (none for User). Each page
+  // picks one of the caller's events, as admin pages do. Staff start on
+  // User; an admin starts on their richest role, and an admin viewing as a
+  // role is on it.
   const heldRoles = rolesHeld(eventRoles);
   const [chosenRole, chooseRole] = useStaffBarChoice();
   const staffRole = viewAs
     ? staffBarRole(eventRoles, null, heldRoles.at(-1) ?? null)
     : staffBarRole(eventRoles, chosenRole, realIsAdmin ? (heldRoles.at(-1) ?? null) : null);
-  const staffLinks: NavItem[] = staffRole
-    ? [
-        ...staffPagesForRole(staffRole).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
-        FX_POOL_ITEM,
-        GUIDE_ITEM,
-      ]
-    : [];
+  const topics: NavTopic[] = staffRole ? staffTopics(staffRole) : [];
   const showStaffBar = heldRoles.length > 0;
   // While viewing as a role, the bar shows only that role: the view-as row
   // is where it is switched.
@@ -262,15 +277,16 @@ export default function NavBar() {
                 className="mr-2"
               />
               {staffRole && (
-                <NavLink to={MY_EVENTS_ITEM.to} end className={subBarLinkClass}>
-                  {MY_EVENTS_ITEM.label}
+                <MyEventsEntry disabled={isAdmin} className={subBarLinkClass} disabledClassName="rounded-full px-3 py-1" />
+              )}
+              {topics.map((topic) => (
+                <NavTopicMenu key={topic.key} topic={topic} variant="dropdown" />
+              ))}
+              {staffRole && (
+                <NavLink to={GUIDE_ITEM.to} className={subBarLinkClass}>
+                  {GUIDE_ITEM.label}
                 </NavLink>
               )}
-              {staffLinks.map((item) => (
-                <NavLink key={item.to} to={item.to} className={subBarLinkClass}>
-                  {item.label}
-                </NavLink>
-              ))}
             </div>
           </nav>
         )}
@@ -330,15 +346,26 @@ export default function NavBar() {
                   className="px-4 pb-1"
                 />
                 {staffRole && (
-                  <NavLink to={MY_EVENTS_ITEM.to} end onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
-                    {MY_EVENTS_ITEM.label}
+                  <MyEventsEntry
+                    disabled={isAdmin}
+                    className={mobileLinkClass}
+                    disabledClassName="px-4 py-3"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                )}
+                {topics.map((topic) => (
+                  <NavTopicMenu
+                    key={topic.key}
+                    topic={topic}
+                    variant="inline"
+                    onNavigate={() => setMenuOpen(false)}
+                  />
+                ))}
+                {staffRole && (
+                  <NavLink to={GUIDE_ITEM.to} onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
+                    {GUIDE_ITEM.label}
                   </NavLink>
                 )}
-                {staffLinks.map((item) => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
-                    {item.label}
-                  </NavLink>
-                ))}
               </>
             )}
             {isAdmin && (
@@ -357,6 +384,39 @@ export default function NavBar() {
         </div>
       </nav>
     </header>
+  );
+}
+
+/**
+ * My events: a link for staff; for an admin, shown greyed out and not
+ * followed, since the Admin bar reaches every event.
+ */
+function MyEventsEntry({
+  disabled,
+  className,
+  disabledClassName,
+  onClick,
+}: {
+  disabled: boolean;
+  className: (state: { isActive: boolean }) => string;
+  disabledClassName: string;
+  onClick?: () => void;
+}) {
+  if (disabled) {
+    return (
+      <span
+        aria-disabled="true"
+        title="Admins reach every event from the Admin bar"
+        className={cn("text-sm whitespace-nowrap text-muted-foreground/50 cursor-not-allowed", disabledClassName)}
+      >
+        {MY_EVENTS_ITEM.label}
+      </span>
+    );
+  }
+  return (
+    <NavLink to={MY_EVENTS_ITEM.to} end onClick={onClick} className={className}>
+      {MY_EVENTS_ITEM.label}
+    </NavLink>
   );
 }
 
