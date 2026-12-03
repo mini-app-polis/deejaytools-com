@@ -109,15 +109,19 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!api) return;
+  // The injected entry leaves stub dancers behind; this removes them. Only
+  // this session's, found by their check-ins, so before the event goes: the
+  // contract suite runs beside this one and injects its own.
+  if (session) {
+    await api
+      .call("DELETE", `/v1/admin/checkins/test?session_id=${encodeURIComponent(session.id)}`)
+      .catch(() => undefined);
+  }
   // As in the dancer suite: the event takes its session, check-ins, queue
   // entries and the submission; then the song, then the partner.
   if (eventId) await api.call("DELETE", `/v1/events/${eventId}`).catch(() => undefined);
   if (songId) await api.call("DELETE", `/v1/songs/${songId}`).catch(() => undefined);
   if (partnerId) await api.call("DELETE", `/v1/partners/${partnerId}`).catch(() => undefined);
-  // The injected entry leaves stub dancers behind; this removes them. It
-  // clears every injection, which is safe only because the suites that
-  // inject never run at once (they share a concurrency group).
-  await api.call("DELETE", "/v1/admin/checkins/test").catch(() => undefined);
   await api.end();
 });
 

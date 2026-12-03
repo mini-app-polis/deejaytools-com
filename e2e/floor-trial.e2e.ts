@@ -54,12 +54,16 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!api) return;
+  // Injected check-ins leave stub dancers behind; this removes them. Only
+  // this session's, found by their check-ins, so before the event goes: the
+  // contract suite runs beside this one and injects its own.
+  if (session) {
+    await api
+      .call("DELETE", `/v1/admin/checkins/test?session_id=${encodeURIComponent(session.id)}`)
+      .catch(() => undefined);
+  }
   // Deleting the event takes its session, check-ins and queue entries.
   if (eventId) await api.call("DELETE", `/v1/events/${eventId}`).catch(() => undefined);
-  // Injected check-ins leave stub dancers behind; this removes them. It
-  // clears every injection, which is safe only because this suite and the
-  // contract suite never run at once (they share a concurrency group).
-  await api.call("DELETE", "/v1/admin/checkins/test").catch(() => undefined);
   await api.end();
 });
 

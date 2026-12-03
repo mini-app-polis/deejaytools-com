@@ -366,7 +366,13 @@ afterAll(async () => {
       "songs.remove (shared)",
       async () => state.sharedSongId && ledger.hit(endpoints.songs.remove, { params: { id: state.sharedSongId } }),
     ],
-    ["admin.clearTestCheckins", () => ledger.hit(endpoints.admin.clearTestCheckins)],
+    // Only this run's session: the end-to-end suite runs beside this one and
+    // injects check-ins of its own.
+    [
+      "admin.clearTestCheckins",
+      async () =>
+        state.sessionId && ledger.hit(endpoints.admin.clearTestCheckins, { params: { session_id: state.sessionId } }),
+    ],
     ["sessions.remove", async () => state.sessionId && ledger.hit(endpoints.sessions.remove, { params: { id: state.sessionId } })],
     ["fx.removeSong", async () => state.fxSongId && ledger.hit(endpoints.fx.removeSong, { params: { id: state.fxSongId } })],
     [

@@ -696,9 +696,14 @@ export const endpoints = {
       id: "admin.testCheckins", method: "GET", access: "admin",
       path: () => "/v1/admin/checkins/test", response: z.array(ApiTestInjectionSchema),
     }),
-    clearTestCheckins: endpoint<void, void, { deleted: number }>({
+    /** Every injection, or with `session_id` only that session's. */
+    clearTestCheckins: endpoint<{ session_id?: string } | void, void, { deleted: number }>({
       id: "admin.clearTestCheckins", method: "DELETE", access: "admin",
-      path: () => "/v1/admin/checkins/test", response: z.object({ deleted: z.number() }),
+      path: (p) =>
+        p && p.session_id
+          ? `/v1/admin/checkins/test?session_id=${encodeURIComponent(p.session_id)}`
+          : "/v1/admin/checkins/test",
+      response: z.object({ deleted: z.number() }),
     }),
   },
 } as const;
