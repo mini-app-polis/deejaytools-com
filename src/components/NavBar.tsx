@@ -1,7 +1,7 @@
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import NavTopicMenu, { type NavTopic } from "@/components/NavTopicMenu";
+import NavTopicMenu, { NavTopicBar, type NavTopic } from "@/components/NavTopicMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ADMIN_SECTION_LABELS, ADMIN_SECTIONS } from "@/lib/adminSections";
@@ -39,15 +39,38 @@ const SIGNED_IN_ITEMS: NavItem[] = [
 // and in the Admin bar, where admins keep its categories.
 const FX_POOL_ITEM: NavItem = { to: "/fx", label: "FX pool" };
 
-// Every admin page, admin then manager sections, in the Admin bar: admins only.
-const ADMIN_ITEMS: NavItem[] = [
-  ...ADMIN_SECTIONS.map((s) => ({ to: `/admin/${s}`, label: ADMIN_SECTION_LABELS[s] })),
-  ...MANAGER_SECTIONS.map((s) => ({ to: `/manager/${s}`, label: MANAGER_SECTION_LABELS[s] })),
-  FX_POOL_ITEM,
+const adminPage = (s: (typeof ADMIN_SECTIONS)[number]): NavItem => ({
+  to: `/admin/${s}`,
+  label: ADMIN_SECTION_LABELS[s],
+});
+const managerPage = (s: (typeof MANAGER_SECTIONS)[number]): NavItem => ({
+  to: `/manager/${s}`,
+  label: MANAGER_SECTION_LABELS[s],
+});
+
+// The Admin bar's topics, the Event staff bar's with an admin's pages: every
+// admin and manager page in Floor Trials, but the site-wide ones (Users,
+// Songs) in a topic of their own.
+const SITE_ADMIN_SECTIONS = ["users", "songs"] as const;
+const ADMIN_TOPICS: NavTopic[] = [
+  {
+    key: "floor-trials",
+    label: "Floor Trials",
+    items: [
+      ...ADMIN_SECTIONS.filter((s) => !(SITE_ADMIN_SECTIONS as readonly string[]).includes(s) && s !== "test-checkin").map(
+        adminPage
+      ),
+      ...MANAGER_SECTIONS.map(managerPage),
+      adminPage("test-checkin"),
+    ],
+  },
+  { key: "fx", label: "FX", items: [FX_POOL_ITEM] },
+  { key: "music-reporting", label: "Music Reporting", items: [] },
+  { key: "admin", label: "Admin", items: SITE_ADMIN_SECTIONS.map(adminPage) },
 ];
 
 // First in the Event staff bar: every event the caller is on the staff of.
-// Greyed out for an admin, who reaches every event from the Admin bar.
+// Greyed out in the Admin bar: an admin reaches every event from its pages.
 const MY_EVENTS_ITEM: NavItem = { to: "/my-events", label: "My events" };
 
 // Last in the Event staff bar, for every staff role: the operations guide.
@@ -89,7 +112,9 @@ export default function NavBar() {
     ? staffBarRole(eventRoles, null, heldRoles.at(-1) ?? null)
     : staffBarRole(eventRoles, chosenRole, realIsAdmin ? (heldRoles.at(-1) ?? null) : null);
   const topics: NavTopic[] = staffRole ? staffTopics(staffRole) : [];
-  const showStaffBar = heldRoles.length > 0;
+  // An admin has the Admin bar, the same topics with every page; the
+  // Event staff bar is for staff, and for an admin viewing as one.
+  const showStaffBar = heldRoles.length > 0 && !isAdmin;
   // While viewing as a role, the bar shows only that role: the view-as row
   // is where it is switched.
   const offerUser = !viewAs;
@@ -264,50 +289,58 @@ export default function NavBar() {
         </div>
       </div>
 
-      {/* Event staff bar — desktop: the roles the caller holds, and the staff pages they open */}
+      {/* Event staff bar — desktop: the roles the caller holds, then the
+          topics of the selected role's pages, each opening a bar of them */}
       <SignedIn>
         {showStaffBar && (
-          <nav aria-label="Event staff" className="hidden sm:block border-t border-white/[0.07] bg-black/30">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 min-h-11 py-1.5 flex flex-wrap items-center gap-1">
-              <StaffRolePicker
-                held={heldRoles}
-                selected={staffRole}
-                offerUser={offerUser}
-                onSelect={chooseRole}
-                className="mr-2"
-              />
-              {staffRole && (
-                <MyEventsEntry disabled={isAdmin} className={subBarLinkClass} disabledClassName="rounded-full px-3 py-1" />
-              )}
-              {topics.map((topic) => (
-                <NavTopicMenu key={topic.key} topic={topic} variant="dropdown" />
-              ))}
-              {staffRole && (
+          <NavTopicBar
+            label="Event staff"
+            topics={topics}
+            leading={
+              <>
+                <StaffRolePicker
+                  held={heldRoles}
+                  selected={staffRole}
+                  offerUser={offerUser}
+                  onSelect={chooseRole}
+                  className="mr-2"
+                />
+                {staffRole && (
+                  <MyEventsEntry disabled={false} className={subBarLinkClass} disabledClassName="rounded-full px-3 py-1" />
+                )}
+              </>
+            }
+            trailing={
+              staffRole && (
                 <NavLink to={GUIDE_ITEM.to} className={subBarLinkClass}>
                   {GUIDE_ITEM.label}
                 </NavLink>
-              )}
-            </div>
-          </nav>
+              )
+            }
+          />
         )}
       </SignedIn>
 
-      {/* Admin bar — desktop, admins only: every admin page */}
+      {/* Admin bar — desktop, admins only: the staff bar's topics, with every admin page */}
       <SignedIn>
         {isAdmin && (
-          <nav aria-label="Admin" className="hidden sm:block border-t border-white/[0.07] bg-black/20">
-            {/* Wraps rather than scrolls, so no admin page is hidden off the edge. */}
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 min-h-11 py-1.5 flex flex-wrap items-center gap-1">
-              <Badge variant="secondary" className="mr-2 shrink-0">
-                Admin
-              </Badge>
-              {ADMIN_ITEMS.map((item) => (
-                <NavLink key={item.to} to={item.to} className={subBarLinkClass}>
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
+          <NavTopicBar
+            label="Admin"
+            topics={ADMIN_TOPICS}
+            leading={
+              <>
+                <Badge variant="secondary" className="mr-2 shrink-0">
+                  Admin
+                </Badge>
+                <MyEventsEntry disabled className={subBarLinkClass} disabledClassName="rounded-full px-3 py-1" />
+              </>
+            }
+            trailing={
+              <NavLink to={GUIDE_ITEM.to} className={subBarLinkClass}>
+                {GUIDE_ITEM.label}
+              </NavLink>
+            }
+          />
         )}
       </SignedIn>
 
@@ -347,7 +380,7 @@ export default function NavBar() {
                 />
                 {staffRole && (
                   <MyEventsEntry
-                    disabled={isAdmin}
+                    disabled={false}
                     className={mobileLinkClass}
                     disabledClassName="px-4 py-3"
                     onClick={() => setMenuOpen(false)}
@@ -357,7 +390,6 @@ export default function NavBar() {
                   <NavTopicMenu
                     key={topic.key}
                     topic={topic}
-                    variant="inline"
                     onNavigate={() => setMenuOpen(false)}
                   />
                 ))}
@@ -373,11 +405,17 @@ export default function NavBar() {
                 <div className="px-4 pt-3 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                   Admin
                 </div>
-                {ADMIN_ITEMS.map((item) => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
-                    {item.label}
-                  </NavLink>
+                <MyEventsEntry disabled className={mobileLinkClass} disabledClassName="px-4 py-3" />
+                {ADMIN_TOPICS.map((topic) => (
+                  <NavTopicMenu
+                    key={topic.key}
+                    topic={topic}
+                    onNavigate={() => setMenuOpen(false)}
+                  />
                 ))}
+                <NavLink to={GUIDE_ITEM.to} onClick={() => setMenuOpen(false)} className={mobileLinkClass}>
+                  {GUIDE_ITEM.label}
+                </NavLink>
               </>
             )}
           </SignedIn>
