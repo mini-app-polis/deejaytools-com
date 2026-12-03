@@ -1,3 +1,10 @@
+## [2.66.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.0...v2.66.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **test:** clear only each suite's own test injections ([dcf30e1](https://github.com/mini-app-polis/deejaytools-com/commit/dcf30e172b605e37a59e3ef844325f45a2479e8c))
+
 # [2.66.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.65.0...v2.66.0) (2026-12-03)
 
 
