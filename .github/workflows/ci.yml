@@ -17,10 +17,12 @@ name: CI
 #   smoke        the site the push deployed serves this environment's
 #                bundle: the right Clerk key, API and Sentry DSN, and a deep
 #                link; read-only, so it runs against production too
-#   live-suites  on dev, the live contract suite against the development
-#                API, then the end-to-end suite against the dev site
-#                (live-suites.yml). contract.yml runs the same suites when
-#                api-deejaytools deploys its development API.
+#   contract     on dev, the live contract suite against the development
+#                API (live-suites.yml)
+#   e2e          on dev, the end-to-end suite against the dev site
+#                (live-suites.yml), at the same time as the contract suite:
+#                each writes as its own test users. contract.yml runs both
+#                when api-deejaytools deploys its development API.
 on:
   push:
     branches: [main, dev]
@@ -132,18 +134,28 @@ jobs:
           curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
           echo "Site OK: $asset (calls $API)"
 
-  # On dev, once the pipeline has deployed and verified the dev site. Both
-  # suites write to the development API, so they share one concurrency group
-  # with contract.yml's run and never run at once; GitHub keeps one waiting
-  # and replaces it with any newer one, and never cancels one in progress.
-  live-suites:
+  # On dev, once the pipeline has deployed and verified the dev site, the
+  # two live suites side by side: each writes to the development API as its
+  # own test users. Each suite's runs, here and in contract.yml, take turns
+  # through its job's concurrency group in live-suites.yml.
+  contract:
     needs: pipeline
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    concurrency:
-      group: contract-dev-api
-      cancel-in-progress: false
     permissions:
       contents: read
     uses: ./.github/workflows/live-suites.yml
+    with:
+      suites: contract
+    secrets:
+      CONTRACT_CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}
+
+  e2e:
+    needs: pipeline
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/live-suites.yml
+    with:
+      suites: e2e
     secrets:
       CONTRACT_CLERK_SECRET_KEY: ${{ secrets.CONTRACT_CLERK_SECRET_KEY }}

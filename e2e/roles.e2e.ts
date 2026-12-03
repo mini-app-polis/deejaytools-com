@@ -16,13 +16,13 @@ import {
  * The site as people other than an admin see it. Two plain users sign in
  * beside the admin test user:
  *
- *   - the dancer (CONTRACT_DANCER_USER_ID), linked to a partner row in the
- *     admin's address book. That row is made once by hand — no endpoint sets
- *     a partner's link — and kept: see "Linked partner for the test suites"
- *     in docs/DEPLOYMENT.md. The dancer is refused the admin pages, and sees
+ *   - the dancer (E2E_DANCER_USER_ID), linked to a partner row in the
+ *     admin's address book. The global setup makes that row once, with the
+ *     dancer's email, which the API links to the dancer's account
+ *     (e2e/provision.ts), and it is kept. The dancer is refused the admin pages, and sees
  *     the admin's song, its submission and its check-in as shared with them,
  *     without the controls only the owner has;
- *   - the staff member (CONTRACT_STAFF_USER_ID), granted coordinator, then
+ *   - the staff member (E2E_STAFF_USER_ID), granted coordinator, then
  *     DJ, then event manager on an event, who finds it on My events and
  *     opens each portal, and is still refused the admin pages.
  *
@@ -92,7 +92,7 @@ test.beforeAll(async () => {
   if (!linked) {
     throw new Error(
       `No partner in ${adminMe.email}'s address book is linked to ${dancerMe.email} (${dancerMe.id}). ` +
-        'Create it once in the dev database: see "Linked partner for the test suites" in docs/DEPLOYMENT.md.'
+        "The global setup (e2e/provision.ts) makes it: check that it ran."
     );
   }
   linkedPartnerId = linked.id;

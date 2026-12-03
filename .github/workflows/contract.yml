@@ -9,11 +9,12 @@ name: Contract
 # dev's suites explicitly: it is dev's suite that should meet dev's API. A
 # manual run tests the ref it was started on.
 #
-# Both suites write to the development API, so this run shares ci.yml's
-# `contract-dev-api` concurrency group and never runs beside it. GitHub
-# keeps one run waiting per group and replaces it with any newer one, so a
-# burst of pushes and API deploys runs the suites once more, against the
-# latest of each side. A run in progress is never cancelled.
+# Both suites write to the development API, each as its own test users, so
+# they run side by side. Each suite's job in live-suites.yml has its own
+# concurrency group, shared with ci.yml's run of it: GitHub keeps one run
+# waiting per group and replaces it with any newer one, so a burst of
+# pushes and API deploys runs each suite once more, against the latest of
+# each side. A run in progress is never cancelled.
 
 on:
   repository_dispatch:
@@ -25,9 +26,6 @@ permissions:
 
 jobs:
   live-suites:
-    concurrency:
-      group: contract-dev-api
-      cancel-in-progress: false
     permissions:
       contents: read
     uses: ./.github/workflows/live-suites.yml
