@@ -1,3 +1,10 @@
+## [2.66.2](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.1...v2.66.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **nav:** close the topic bar off-topic, put Music under FX, style the admin bar as a role's ([54f7ab6](https://github.com/mini-app-polis/deejaytools-com/commit/54f7ab660e70e0cfb96180bbacf1847887e3a4f1))
+
 ## [2.66.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.0...v2.66.1) (2026-12-03)
 
 
