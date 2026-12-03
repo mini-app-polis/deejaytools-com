@@ -43,9 +43,10 @@ const pageLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 /**
  * The desktop form: a bar of topics, and under it a second bar with the
- * pages of the one open. The topic of the current page is open on arrival;
- * pressing another opens that one in its place, and pressing the open one
- * closes it. Following a page keeps its topic open.
+ * pages of the one open. The topic of the current page is open on arrival,
+ * and none on a page in no topic; pressing another opens that one in its
+ * place, and pressing the open one closes it. Following a page keeps its
+ * topic open.
  *
  * `leading` and `trailing` sit in the topic bar before and after the topics
  * (the role, My events, Guide).
@@ -66,9 +67,10 @@ export function NavTopicBar({
   const [open, setOpen] = useState<string | null>(() => topicOf(topics, pathname));
   const rowId = useId();
   const current = topicOf(topics, pathname);
-  // Arriving on another page opens its topic, as on first arrival.
+  // Arriving on another page opens its topic, as on first arrival, and a
+  // page in no topic (My events, Guide) closes the one open.
   useEffect(() => {
-    if (current) setOpen(current);
+    setOpen(current);
   }, [pathname, current]);
   const openTopic = topics.find((t) => t.key === open && t.items.length > 0) ?? null;
 

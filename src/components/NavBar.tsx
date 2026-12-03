@@ -39,6 +39,10 @@ const SIGNED_IN_ITEMS: NavItem[] = [
 // and in the Admin bar, where admins keep its categories.
 const FX_POOL_ITEM: NavItem = { to: "/fx", label: "FX pool" };
 
+// The event's music (its Drive folder and its FX), a staff page under FX.
+const MUSIC_SLUG = "music";
+const MUSIC_ITEM: NavItem = { to: staffPagePath(MUSIC_SLUG), label: "Music" };
+
 const adminPage = (s: (typeof ADMIN_SECTIONS)[number]): NavItem => ({
   to: `/admin/${s}`,
   label: ADMIN_SECTION_LABELS[s],
@@ -64,7 +68,7 @@ const ADMIN_TOPICS: NavTopic[] = [
       adminPage("test-checkin"),
     ],
   },
-  { key: "fx", label: "FX", items: [FX_POOL_ITEM] },
+  { key: "fx", label: "FX", items: [FX_POOL_ITEM, MUSIC_ITEM] },
   { key: "music-reporting", label: "Music Reporting", items: [] },
   { key: "admin", label: "Admin", items: SITE_ADMIN_SECTIONS.map(adminPage) },
 ];
@@ -77,19 +81,25 @@ const MY_EVENTS_ITEM: NavItem = { to: "/my-events", label: "My events" };
 const GUIDE_ITEM: NavItem = { to: "/guide", label: "Guide" };
 
 /**
- * The Event staff bar's topics for `role`, each a menu of its pages, so the
- * bar keeps one entry per topic however many pages a topic gains. Floor
- * Trials holds the role's portal sections; Music Reporting has no pages yet
- * and shows as still to come.
+ * The Event staff bar's topics for `role`, each opening a bar of its pages,
+ * so the bar keeps one entry per topic however many pages a topic gains.
+ * Floor Trials holds the role's portal sections but Music, which is under
+ * FX with the FX pool; Music Reporting has no pages yet and shows as still
+ * to come.
  */
 function staffTopics(role: EventStaffRole): NavTopic[] {
+  const pages = staffPagesForRole(role);
   return [
     {
       key: "floor-trials",
       label: "Floor Trials",
-      items: staffPagesForRole(role).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+      items: pages.filter((p) => p.slug !== MUSIC_SLUG).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
     },
-    { key: "fx", label: "FX", items: [FX_POOL_ITEM] },
+    {
+      key: "fx",
+      label: "FX",
+      items: [FX_POOL_ITEM, ...(pages.some((p) => p.slug === MUSIC_SLUG) ? [MUSIC_ITEM] : [])],
+    },
     { key: "music-reporting", label: "Music Reporting", items: [] },
   ];
 }
@@ -329,9 +339,12 @@ export default function NavBar() {
             topics={ADMIN_TOPICS}
             leading={
               <>
-                <Badge variant="secondary" className="mr-2 shrink-0">
-                  Admin
-                </Badge>
+                {/* Styled as the staff bar's role, so the bars look the same. */}
+                <div className="mr-2">
+                  <Badge variant="outline" className="shrink-0 border-primary/40 text-primary">
+                    Admin
+                  </Badge>
+                </div>
                 <MyEventsEntry disabled className={subBarLinkClass} disabledClassName="rounded-full px-3 py-1" />
               </>
             }
