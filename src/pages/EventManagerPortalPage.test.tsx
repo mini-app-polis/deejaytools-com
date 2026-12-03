@@ -66,7 +66,7 @@ describe("EventManagerPortalPage", () => {
     expect(await screen.findByText("Winter Ball", { selector: "h1" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Event manager sections" });
     for (const label of [
-      "Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Submissions", "Drive folder", "Event", "Staff",
+      "Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Submissions", "Music", "Event", "Staff",
     ]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
@@ -172,7 +172,7 @@ describe("EventManagerPortalPage", () => {
     apiGet.mockImplementation((path: string) =>
       path === "/v1/events/ev-1/drive-folder" ? Promise.resolve({ folder_id: "folder_em", url }) : fallback(path)
     );
-    renderAt("drive");
+    renderAt("music");
     expect(await screen.findByRole("link", { name: /Open the event's folder/ })).toHaveAttribute("href", url);
   });
 });

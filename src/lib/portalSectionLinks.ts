@@ -22,8 +22,8 @@ const DJ: PortalSectionLink[] = [
   { slug: "checkin-for", label: "Check in for" },
   { slug: "upload-for", label: "Upload for" },
   ...COORDINATOR,
-  { slug: "drive", label: "Drive folder" },
-  { slug: "fx", label: "FX music" },
+  // The event's Drive folder and its FX music, in one section.
+  { slug: "music", label: "Music" },
 ];
 
 const EVENT_MANAGER: PortalSectionLink[] = [
@@ -31,6 +31,15 @@ const EVENT_MANAGER: PortalSectionLink[] = [
   { slug: "event", label: "Event" },
   { slug: "staff", label: "Staff" },
 ];
+
+/**
+ * Sections since folded into another, by their old slug: a link or bookmark
+ * to one lands on the section it is part of now.
+ */
+export const MOVED_SECTIONS: Readonly<Record<string, string>> = {
+  drive: "music",
+  fx: "music",
+};
 
 export const PORTAL_SECTION_LINKS: Record<EventStaffRole, readonly PortalSectionLink[]> = {
   coordinator: COORDINATOR,

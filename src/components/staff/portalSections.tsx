@@ -25,9 +25,14 @@ const RENDER: Record<string, PortalSection["render"]> = {
   runs: (event) => <RunHistorySection event={event} />,
   "checkin-for": (event) => <CheckinForSection event={event} />,
   "upload-for": (event) => <UploadForSection event={event} />,
-  drive: (event) => <DriveFolderSection event={event} />,
-  // The event's FX from the shared pool: its DJs read, its event managers change.
-  fx: (event) => <EventFxSection event={event} />,
+  // Where the event's music is in Drive, then its FX from the shared pool:
+  // its DJs read the FX, its event managers change them.
+  music: (event) => (
+    <div className="space-y-4">
+      <DriveFolderSection event={event} />
+      <EventFxSection event={event} />
+    </div>
+  ),
   event: (event: ApiEvent, setEvent) => <EventDetailsSection event={event} onUpdated={setEvent} />,
   staff: (event) => <EventStaffSection event={event} />,
 };
