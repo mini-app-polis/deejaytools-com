@@ -1,3 +1,10 @@
+# [2.66.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.65.0...v2.66.0) (2026-12-03)
+
+
+### Features
+
+* **nav:** open a topic's pages in a second bar, and give admins the same topics ([e86c840](https://github.com/mini-app-polis/deejaytools-com/commit/e86c840c7cc5c8a0795648671a1966f1edfef440))
+
 # [2.65.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.64.0...v2.65.0) (2026-12-03)
 
 
