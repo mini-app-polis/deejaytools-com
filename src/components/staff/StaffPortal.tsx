@@ -8,6 +8,7 @@ import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatEventDateRange } from "@/lib/eventDates";
+import { MOVED_SECTIONS } from "@/lib/portalSectionLinks";
 import { cn } from "@/lib/utils";
 import type { ApiEvent } from "@/schemas";
 
@@ -46,6 +47,11 @@ export default function StaffPortal({
 
   const base = `/events/${encodeURIComponent(eventId)}/${portalSegment}`;
   const current = sections.find((s) => s.slug === rawSection);
+  // A section folded into another keeps its old URL working.
+  const movedTo = rawSection ? MOVED_SECTIONS[rawSection] : undefined;
+  if (!current && movedTo && sections.some((s) => s.slug === movedTo)) {
+    return <Navigate to={`${base}/${movedTo}`} replace />;
+  }
   // A portal with several sections gives each its own URL; the bare portal
   // URL, or an unknown slug, lands on the first.
   if (sections.length > 1 && !current) {

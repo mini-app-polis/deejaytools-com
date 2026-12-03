@@ -90,7 +90,7 @@ describe("DjPortalPage", () => {
     );
     expect(await screen.findByText("Fall Fling")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "DJ sections" });
-    for (const label of ["Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Submissions", "Drive folder"]) {
+    for (const label of ["Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Submissions", "Music"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
     // The DJ portal has no event editing or staff list.
@@ -175,12 +175,23 @@ describe("DjPortalPage", () => {
     expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
   });
 
+  it.each(["drive", "fx"])("sends the old %s section to Music, with the Drive folder and the FX", async (old) => {
+    apiGet.mockImplementation((path: string) =>
+      path === "/v1/events/ev-1/fx" ? Promise.resolve([]) : routeGet(path)
+    );
+    renderAt(old);
+    expect(await screen.findByText("Event music in Google Drive")).toBeInTheDocument();
+    expect(await screen.findByText("No FX on this event yet.")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "DJ sections" });
+    expect(within(nav).getByRole("link", { name: "Music" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("links straight to the event's Drive folder once it is shared", async () => {
     const url = "https://drive.google.com/drive/folders/folder_1";
     apiGet.mockImplementation((path: string) =>
       path === "/v1/events/ev-1/drive-folder" ? Promise.resolve({ folder_id: "folder_1", url }) : routeGet(path)
     );
-    renderAt("drive");
+    renderAt("music");
     expect(await screen.findByRole("link", { name: /Open the event's folder/ })).toHaveAttribute("href", url);
     expect(screen.queryByRole("link", { name: /Open Shared with me/ })).toBeNull();
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/drive-folder");
@@ -200,7 +211,7 @@ describe("DjPortalPage", () => {
       }
       return routeGet(path);
     });
-    renderAt("drive");
+    renderAt("music");
     expect(await screen.findByRole("link", { name: /Classic/ })).toHaveAttribute(
       "href",
       "https://drive.google.com/drive/folders/f_c"
@@ -216,7 +227,7 @@ describe("DjPortalPage", () => {
       if (path === "/v1/events/ev-1/drive-folder/divisions") return Promise.reject(new Error("Google Drive did not answer"));
       return routeGet(path);
     });
-    renderAt("drive");
+    renderAt("music");
     expect(await screen.findByText(/Couldn.t list the division folders just now/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open the event's folder/ })).toHaveAttribute("href", url);
   });
@@ -225,7 +236,7 @@ describe("DjPortalPage", () => {
     apiGet.mockImplementation((path: string) =>
       path === "/v1/events/ev-1/drive-folder" ? Promise.resolve({ folder_id: null, url: null }) : routeGet(path)
     );
-    renderAt("drive");
+    renderAt("music");
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/drive-folder"));
     expect(await screen.findByRole("link", { name: /Open Shared with me/ })).toHaveAttribute(
       "href",
@@ -236,7 +247,7 @@ describe("DjPortalPage", () => {
   });
 
   it("points to Shared with me when the folder cannot be read", async () => {
-    renderAt("drive");
+    renderAt("music");
     // routeGet refuses the drive-folder path, as a denied or failed call would.
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/drive-folder"));
     expect(await screen.findByRole("link", { name: /Open Shared with me/ })).toHaveAttribute(

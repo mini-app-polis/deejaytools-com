@@ -22,8 +22,7 @@ describe("staffPages", () => {
       "upload-for",
       "registrations",
       "submissions",
-      "drive",
-      "fx",
+      "music",
     ]);
     expect(staffPagesFor([])).toEqual([]);
   });

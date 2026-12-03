@@ -70,7 +70,7 @@ pnpm test:e2e       # Playwright end-to-end suite against a deployed dev site (s
 | `/events/:slug` | Event detail (`:slug` is name and year, e.g. `the-open-2026`; an id still works) | public read; entity roster signed-in only |
 | `/my-events` | The events the caller is on the staff of, each linking to its portal | RequireAuth |
 | `/events/:eventId/coordinator`, `/events/:eventId/coordinator/:section` | Coordinator portal: the event's registration list (import, add, remove, link, mark handled or scratched; who is still missing music) and its submissions, read-only | EventRoleGuard (coordinator or richer, or an admin) |
-| `/events/:eventId/dj`, `/events/:eventId/dj/:section` | DJ portal: live queue, sessions, run history, check in and upload for a dancer, registrations, submissions, Drive folder | EventRoleGuard (DJ or richer, or an admin) |
+| `/events/:eventId/dj`, `/events/:eventId/dj/:section` | DJ portal: live queue, sessions, run history, check in and upload for a dancer, registrations, submissions, Music (the event's Drive folder and its FX music) | EventRoleGuard (DJ or richer, or an admin) |
 | `/events/:eventId/manage`, `/events/:eventId/manage/:section` | Event manager portal: the DJ sections plus the event's details and staff | EventRoleGuard (event manager, or an admin) |
 | `/admin` | Redirects to `/admin/events` | — |
 | `/admin/:section` | Admin dashboard (events, sessions, run history, songs, users, test checkin, …) | AdminGuard |

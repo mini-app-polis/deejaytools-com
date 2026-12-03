@@ -29,7 +29,7 @@ import type { ApiFxCategory, ApiFxSong } from "@/schemas";
  * category, for event staff only. Anyone on any event's staff browses it;
  * any event's managers (and admins) add to it, and change or remove what
  * they added; admins keep its categories. Event managers add pool songs to
- * their event from the event's FX music page, which is how DJs get them.
+ * their event from the event's Music page, which is how DJs get them.
  */
 export default function FxPoolPage() {
   const { me, loading, error, reload, isAdmin, eventRoles } = useAuthMe();
@@ -68,8 +68,8 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
       <div className="space-y-1">
         <h1 className="page-title text-2xl">FX pool</h1>
         <p className="text-sm text-muted-foreground">
-          Shared FX for every event: stingers, bumpers, walk-ons. An event manager adds them to an event from its FX
-          music page, and the event&apos;s DJs get them, tagged, in the event&apos;s Drive folder.
+          Shared FX for every event: stingers, bumpers, walk-ons. An event manager adds them to an event from its
+          Music page, and the event&apos;s DJs get them, tagged, in the event&apos;s Drive folder.
         </p>
       </div>
 
