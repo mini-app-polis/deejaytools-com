@@ -1,3 +1,10 @@
+# [2.64.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.63.0...v2.64.0) (2026-12-03)
+
+
+### Features
+
+* **staff:** fold Drive folder and FX music into one Music section ([f4f10c3](https://github.com/mini-app-polis/deejaytools-com/commit/f4f10c3295ca677adf3f8a54b707e7a48c9b4fe4))
+
 # [2.63.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.62.0...v2.63.0) (2026-12-02)
 
 
