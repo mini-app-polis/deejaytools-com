@@ -1,3 +1,10 @@
+# [2.65.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.64.0...v2.65.0) (2026-12-03)
+
+
+### Features
+
+* **nav:** group the Event staff bar's pages into topic menus ([0530b83](https://github.com/mini-app-polis/deejaytools-com/commit/0530b8369752a1a02579d5fab3f37fab23a3f26d))
+
 # [2.64.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.63.0...v2.64.0) (2026-12-03)
 
 
