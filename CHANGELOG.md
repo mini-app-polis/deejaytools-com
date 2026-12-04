@@ -1,3 +1,16 @@
+# [2.67.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.2...v2.67.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dj-songs:** send a blank level and contest type as empty, not null ([8a9e19c](https://github.com/mini-app-polis/deejaytools-com/commit/8a9e19cf2916a34f1798b9767f69cea654df1327))
+
+
+### Features
+
+* **dj-songs:** Music Reporting pages for DJ song lists ([8bdcb13](https://github.com/mini-app-polis/deejaytools-com/commit/8bdcb1361229767b7962b042f5b4dba3fa42ff09))
+* **registrations:** review a replace import before applying it ([2c4479b](https://github.com/mini-app-polis/deejaytools-com/commit/2c4479bf75db3ec513c3bf9f90a92ebef0bd1deb))
+
 ## [2.66.2](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.1...v2.66.2) (2026-12-03)
 
 
