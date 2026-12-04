@@ -269,8 +269,9 @@ function ImportCard({
 
   const body = (nextSplit: ReadonlySet<string>) => ({
     division: division.trim(),
-    level: level.trim() || null,
-    contest_type: contestType.trim() || null,
+    // Blank, not null: the API takes an empty level or contest type as none.
+    level: level.trim(),
+    contest_type: contestType.trim(),
     entries,
     split: [...nextSplit],
   });

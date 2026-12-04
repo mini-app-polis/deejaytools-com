@@ -1027,7 +1027,8 @@ export const ApiParsedDjSongsSchema = z.object({
 });
 export type ApiParsedDjSongs = z.infer<typeof ApiParsedDjSongsSchema>;
 
-const djSongTag = z.string().trim().max(100).nullable().optional();
+/** Level or contest type: optional, never null (the API refuses null); blank means none. */
+const djSongTag = z.string().trim().max(100).optional();
 
 /** One song of an import, as the person reviewed it. */
 export const djSongImportEntrySchema = z.object({

@@ -139,6 +139,27 @@ describe("DjSongsSection", () => {
     expect(await screen.findByRole("button", { name: "Read songs" })).toBeInTheDocument();
   });
 
+  it("sends a blank level and contest type as empty, never null", async () => {
+    apiPost.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1/dj-songs/parse") return Promise.resolve(PARSED);
+      if (path === "/v1/events/ev-1/dj-songs/import/preview") return Promise.resolve(PLAN);
+      return Promise.reject(new Error(path));
+    });
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    await screen.findByText("Juno Park - Neon Harbor");
+    fireEvent.change(screen.getAllByLabelText("Division")[0], { target: { value: "ProAm Routines" } });
+    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review changes" }));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith(
+        "/v1/events/ev-1/dj-songs/import/preview",
+        expect.objectContaining({ division: "ProAm Routines", level: "", contest_type: "" })
+      )
+    );
+    expect(await screen.findByRole("button", { name: "Apply changes" })).toBeInTheDocument();
+  });
+
   it("swaps title and artist for the whole list", async () => {
     apiPost.mockResolvedValue(PARSED);
     renderWithQueryClient(<DjSongsSection event={EVENT} />);

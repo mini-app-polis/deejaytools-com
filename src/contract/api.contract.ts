@@ -1139,6 +1139,9 @@ describe("contract", () => {
         ...ev,
         body: {
           division: "Contract Other Division",
+          // Blank, as the page sends a level and contest type left empty.
+          level: "",
+          contest_type: "",
           entries: [{ title: "contract anthem", artist: "CONTRACT BAND", remix: "Radio Edit" }],
         },
       });
