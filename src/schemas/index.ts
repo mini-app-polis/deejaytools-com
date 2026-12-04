@@ -816,7 +816,12 @@ export const ApiRegistrationReminderSchema = z.object({
 });
 export type ApiRegistrationReminder = z.infer<typeof ApiRegistrationReminderSchema>;
 
-/** PUT /v1/admin/events/:id/registrations: the whole list, in order. */
+/**
+ * PUT /v1/admin/events/:id/registrations: the whole list, in order, and the
+ * body of its preview. `fingerprint` (from the preview) refuses an import
+ * onto a list that changed since (409); `split` names entries the preview
+ * proposed as renamed that are to be removed and added instead.
+ */
 export const putEventRegistrationsBodySchema = z.object({
   entries: z
     .array(
@@ -827,7 +832,46 @@ export const putEventRegistrationsBodySchema = z.object({
       })
     )
     .max(2000),
+  fingerprint: z.string().trim().max(128).nullable().optional(),
+  split: z.array(z.string().trim().min(1).max(64)).max(2000).optional(),
 });
+
+/** An entry's division and dancers in a registration import plan. */
+const PlanNamesSchema = z.object({
+  division: z.string(),
+  dancer_1: z.string(),
+  dancer_2: z.string().nullable(),
+});
+
+/**
+ * POST /v1/events/:id/registrations/preview: what replacing the list would
+ * do, changing nothing. Renamed entries keep their id and marks.
+ */
+export const ApiRegistrationPlanSchema = z.object({
+  fingerprint: z.string(),
+  counts: z.object({ kept: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
+  renamed: z.array(
+    z.object({
+      id: z.string(),
+      position: z.number(),
+      from: PlanNamesSchema,
+      to: PlanNamesSchema,
+      /** Another entry was as close a match: worth a look. */
+      ambiguous: z.boolean(),
+    })
+  ),
+  added: z.array(PlanNamesSchema.extend({ position: z.number() })),
+  removed: z.array(
+    PlanNamesSchema.extend({
+      id: z.string(),
+      linked_label: z.string().nullable(),
+      handled: z.boolean(),
+      scratched: z.boolean(),
+      hidden_submission_count: z.number(),
+    })
+  ),
+});
+export type ApiRegistrationPlan = z.infer<typeof ApiRegistrationPlanSchema>;
 
 /** POST /v1/events/:id/registrations: one entry added at the end of the list. */
 /** POST /v1/events/:id/registrations/append: how many pasted entries were new. */
@@ -952,3 +996,128 @@ export const ApiSongUploadChunkSchema = z.union([
   }),
 ]);
 export type ApiSongUploadChunk = z.infer<typeof ApiSongUploadChunkSchema>;
+
+// ---------------------------------------------------------------------------
+// DJ song lists (api-deejaytools ADR-0016)
+// ---------------------------------------------------------------------------
+
+/** POST /v1/events/:id/dj-songs/parse: an export or paste to read. Saves nothing. */
+export const parseDjSongsBodySchema = z.object({
+  text: z.string().trim().min(1).max(2_000_000),
+  filename: z.string().trim().max(300).nullable().optional(),
+  format: z.string().trim().max(20).nullable().optional(),
+});
+
+/** POST /v1/events/:id/dj-songs/parse: the songs read, in order, and the lines that were not. */
+export const ApiParsedDjSongsSchema = z.object({
+  format: z.string(),
+  entries: z.array(
+    z.object({
+      line: z.number(),
+      raw: z.string(),
+      title: z.string(),
+      artist: z.string(),
+      remix: z.string(),
+      path: z.string(),
+    })
+  ),
+  unreadable: z.array(z.object({ line: z.number(), text: z.string(), reason: z.string() })),
+  skipped: z.number(),
+  notes: z.array(z.string()),
+});
+export type ApiParsedDjSongs = z.infer<typeof ApiParsedDjSongsSchema>;
+
+/** Level or contest type: optional, never null (the API refuses null); blank means none. */
+const djSongTag = z.string().trim().max(100).optional();
+
+/** One song of an import, as the person reviewed it. */
+export const djSongImportEntrySchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  artist: z.string().trim().max(300).optional(),
+  remix: z.string().trim().max(200).optional(),
+  raw: z.string().trim().max(4000).optional(),
+  path: z.string().trim().max(1000).optional(),
+});
+export type DjSongImportEntry = z.infer<typeof djSongImportEntrySchema>;
+
+/** PUT /v1/events/:id/dj-songs/import and its preview: the caller's whole list for one division. */
+export const importDjSongsBodySchema = z.object({
+  division: z.string().trim().min(1).max(200),
+  level: djSongTag,
+  contest_type: djSongTag,
+  entries: z.array(djSongImportEntrySchema).max(2000),
+  fingerprint: z.string().trim().max(128).nullable().optional(),
+  split: z.array(z.string().trim().min(1).max(64)).max(2000).optional(),
+});
+
+/** POST /v1/events/:id/dj-songs: one song added by hand. */
+export const addDjSongBodySchema = z.object({
+  division: z.string().trim().min(1).max(200),
+  level: djSongTag,
+  contest_type: djSongTag,
+  title: z.string().trim().min(1).max(300),
+  artist: z.string().trim().max(300).optional(),
+  remix: z.string().trim().max(200).optional(),
+});
+
+/** PATCH /v1/events/:id/dj-songs/:entryId: fields not sent stay; an empty level or contest type clears it. */
+export const patchDjSongBodySchema = addDjSongBodySchema.partial();
+
+/** How sure a match between two people's songs is. */
+export const DjSongMatchLevelSchema = z.enum(["exact", "likely", "possible"]);
+export type DjSongMatchLevel = z.infer<typeof DjSongMatchLevelSchema>;
+
+/**
+ * GET /v1/events/:id/dj-songs/mine: one of the caller's songs, with other
+ * people's songs at the event that may be the same: only their text and the
+ * match level, never whose they are or their division.
+ */
+export const ApiMyDjSongSchema = z.object({
+  id: z.string(),
+  event_id: z.string(),
+  division: z.string(),
+  level: z.string().nullable(),
+  contest_type: z.string().nullable(),
+  position: z.number(),
+  title: z.string(),
+  artist: z.string(),
+  remix: z.string(),
+  matches: z.array(z.object({ level: DjSongMatchLevelSchema, text: z.string() })),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+export type ApiMyDjSong = z.infer<typeof ApiMyDjSongSchema>;
+
+const PlanSongSchema = z.object({ title: z.string(), artist: z.string(), remix: z.string() });
+
+/** POST /v1/events/:id/dj-songs/import/preview: what importing a division's list would do. */
+export const ApiDjSongImportPlanSchema = z.object({
+  fingerprint: z.string(),
+  counts: z.object({ kept: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
+  renamed: z.array(
+    z.object({ id: z.string(), position: z.number(), from: PlanSongSchema, to: PlanSongSchema, ambiguous: z.boolean() })
+  ),
+  added: z.array(PlanSongSchema.extend({ position: z.number() })),
+  removed: z.array(PlanSongSchema.extend({ id: z.string() })),
+});
+export type ApiDjSongImportPlan = z.infer<typeof ApiDjSongImportPlanSchema>;
+
+/** GET /v1/events/:id/dj-songs: every list at the event, for its managers, and the matches across them. */
+export const ApiEventDjSongsSchema = z.object({
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      dj: z.object({ id: z.string(), name: z.string() }),
+      division: z.string(),
+      level: z.string().nullable(),
+      contest_type: z.string().nullable(),
+      position: z.number(),
+      title: z.string(),
+      artist: z.string(),
+      remix: z.string(),
+      updated_at: z.number(),
+    })
+  ),
+  matches: z.array(z.object({ level: DjSongMatchLevelSchema, a: z.string(), b: z.string() })),
+});
+export type ApiEventDjSongs = z.infer<typeof ApiEventDjSongsSchema>;

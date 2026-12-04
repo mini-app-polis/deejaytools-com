@@ -11,6 +11,7 @@ import { isProdHost } from "@/lib/env";
 import { useApiVersion } from "@/hooks/useApiVersion";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { EVENT_ROLE_LABELS } from "@/lib/eventRoles";
+import { MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
 import { viewAsDestination } from "@/lib/adminViewAs";
 import { setViewAs, VIEW_AS_ROLES, type ViewAs, type ViewAsRole } from "@/lib/viewAs";
 import {
@@ -43,6 +44,12 @@ const FX_POOL_ITEM: NavItem = { to: "/fx", label: "FX pool" };
 const MUSIC_SLUG = "music";
 const MUSIC_ITEM: NavItem = { to: staffPagePath(MUSIC_SLUG), label: "Music" };
 
+// Music Reporting's staff pages: one's own planned songs, and every DJ's.
+const MUSIC_REPORTING_ITEMS: NavItem[] = [
+  { to: staffPagePath("dj-songs"), label: "My DJ songs" },
+  { to: staffPagePath("all-dj-songs"), label: "All DJ songs" },
+];
+
 const adminPage = (s: (typeof ADMIN_SECTIONS)[number]): NavItem => ({
   to: `/admin/${s}`,
   label: ADMIN_SECTION_LABELS[s],
@@ -69,7 +76,7 @@ const ADMIN_TOPICS: NavTopic[] = [
     ],
   },
   { key: "fx", label: "FX", items: [FX_POOL_ITEM, MUSIC_ITEM] },
-  { key: "music-reporting", label: "Music Reporting", items: [] },
+  { key: "music-reporting", label: "Music Reporting", items: MUSIC_REPORTING_ITEMS },
   { key: "admin", label: "Admin", items: SITE_ADMIN_SECTIONS.map(adminPage) },
 ];
 
@@ -84,8 +91,8 @@ const GUIDE_ITEM: NavItem = { to: "/guide", label: "Guide" };
  * The Event staff bar's topics for `role`, each opening a bar of its pages,
  * so the bar keeps one entry per topic however many pages a topic gains.
  * Floor Trials holds the role's portal sections but Music, which is under
- * FX with the FX pool; Music Reporting has no pages yet and shows as still
- * to come.
+ * FX with the FX pool, and the Music Reporting pages, under their own topic
+ * (none for a coordinator, where it shows as not available).
  */
 function staffTopics(role: EventStaffRole): NavTopic[] {
   const pages = staffPagesForRole(role);
@@ -93,14 +100,22 @@ function staffTopics(role: EventStaffRole): NavTopic[] {
     {
       key: "floor-trials",
       label: "Floor Trials",
-      items: pages.filter((p) => p.slug !== MUSIC_SLUG).map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+      items: pages
+        .filter((p) => p.slug !== MUSIC_SLUG && !MUSIC_REPORTING_SLUGS.includes(p.slug))
+        .map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
     },
     {
       key: "fx",
       label: "FX",
       items: [FX_POOL_ITEM, ...(pages.some((p) => p.slug === MUSIC_SLUG) ? [MUSIC_ITEM] : [])],
     },
-    { key: "music-reporting", label: "Music Reporting", items: [] },
+    {
+      key: "music-reporting",
+      label: "Music Reporting",
+      items: pages
+        .filter((p) => MUSIC_REPORTING_SLUGS.includes(p.slug))
+        .map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+    },
   ];
 }
 

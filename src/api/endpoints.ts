@@ -29,6 +29,11 @@ import {
   ApiPartnerAssociationsSchema,
   ApiPartnerSchema,
   ApiQueueEntrySchema,
+  ApiDjSongImportPlanSchema,
+  ApiEventDjSongsSchema,
+  ApiMyDjSongSchema,
+  ApiParsedDjSongsSchema,
+  ApiRegistrationPlanSchema,
   ApiRegistrationReminderSchema,
   ApiRegistrationSongsOnFileSchema,
   ApiRunSchema,
@@ -51,6 +56,10 @@ import {
   addEventRegistrationBodySchema,
   patchEventRegistrationBodySchema,
   putEventRegistrationsBodySchema,
+  addDjSongBodySchema,
+  importDjSongsBodySchema,
+  parseDjSongsBodySchema,
+  patchDjSongBodySchema,
   type EventStaffRole,
   type SessionStatusSchema,
 } from "@/schemas";
@@ -199,6 +208,17 @@ export const endpoints = {
       request: putEventRegistrationsBodySchema,
       response: z.array(ApiEventRegistrationSchema),
     }),
+    /** What replacing the event's registration list with the paste would do: kept, renamed, added, removed. Changes nothing. */
+    previewRegistrations: endpoint<
+      { id: string },
+      z.input<typeof putEventRegistrationsBodySchema>,
+      z.infer<typeof ApiRegistrationPlanSchema>
+    >({
+      id: "events.previewRegistrations", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/registrations/preview`,
+      request: putEventRegistrationsBodySchema,
+      response: ApiRegistrationPlanSchema,
+    }),
     /** Add the pasted entries not already on the event's registration list; nothing is removed or changed. */
     appendRegistrations: endpoint<
       { id: string },
@@ -330,6 +350,66 @@ export const endpoints = {
     removeFx: endpoint<{ id: string; eventFxId: string }, void, { deleted: true }>({
       id: "events.removeFx", method: "DELETE", access: "event-staff",
       path: (p) => `/v1/events/${id(p)}/fx/${encodeURIComponent(p.eventFxId)}`, response: ack("deleted"),
+    }),
+    /** Read a song list exported or pasted from DJ software into songs; saves nothing. */
+    parseDjSongs: endpoint<{ id: string }, z.input<typeof parseDjSongsBodySchema>, z.infer<typeof ApiParsedDjSongsSchema>>({
+      id: "events.parseDjSongs", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/parse`,
+      request: parseDjSongsBodySchema,
+      response: ApiParsedDjSongsSchema,
+    }),
+    /** The caller's DJ songs at the event, each with other people's songs that may be the same (text only). */
+    myDjSongs: endpoint<{ id: string }, void, z.infer<typeof ApiMyDjSongSchema>[]>({
+      id: "events.myDjSongs", method: "GET", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/mine`,
+      response: z.array(ApiMyDjSongSchema),
+    }),
+    /** What importing the caller's list for one division would do; changes nothing. */
+    previewDjSongsImport: endpoint<
+      { id: string },
+      z.input<typeof importDjSongsBodySchema>,
+      z.infer<typeof ApiDjSongImportPlanSchema>
+    >({
+      id: "events.previewDjSongsImport", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/import/preview`,
+      request: importDjSongsBodySchema,
+      response: ApiDjSongImportPlanSchema,
+    }),
+    /** Import the caller's whole list for one division, reconciled with what is there. */
+    importDjSongs: endpoint<{ id: string }, z.input<typeof importDjSongsBodySchema>, z.infer<typeof ApiMyDjSongSchema>[]>({
+      id: "events.importDjSongs", method: "PUT", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/import`,
+      request: importDjSongsBodySchema,
+      response: z.array(ApiMyDjSongSchema),
+    }),
+    /** Add one song by hand to the caller's list. */
+    addDjSong: endpoint<{ id: string }, z.input<typeof addDjSongBodySchema>, z.infer<typeof ApiMyDjSongSchema>>({
+      id: "events.addDjSong", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs`,
+      request: addDjSongBodySchema,
+      response: ApiMyDjSongSchema,
+    }),
+    /** Edit one of the caller's own songs. */
+    updateDjSong: endpoint<
+      { id: string; entryId: string },
+      z.input<typeof patchDjSongBodySchema>,
+      z.infer<typeof ApiMyDjSongSchema>
+    >({
+      id: "events.updateDjSong", method: "PATCH", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`,
+      request: patchDjSongBodySchema,
+      response: ApiMyDjSongSchema,
+    }),
+    /** Remove one of the caller's own songs. */
+    removeDjSong: endpoint<{ id: string; entryId: string }, void, { deleted: true }>({
+      id: "events.removeDjSong", method: "DELETE", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`, response: ack("deleted"),
+    }),
+    /** Every DJ's songs at the event and the matches across them, for its managers. */
+    allDjSongs: endpoint<{ id: string }, void, z.infer<typeof ApiEventDjSongsSchema>>({
+      id: "events.allDjSongs", method: "GET", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/dj-songs`,
+      response: ApiEventDjSongsSchema,
     }),
     /** One person by their exact email, for whoever may grant the event's staff roles. */
     personByEmail: endpoint<{ id: string; email: string }, void, z.infer<typeof ApiEventPersonSchema>>({

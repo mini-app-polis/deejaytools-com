@@ -1,0 +1,141 @@
+import { useMemo, useState } from "react";
+import { endpoints } from "@/api/endpoints";
+import { useEndpointQuery } from "@/api/queries";
+import QueryError from "@/components/QueryError";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MATCH_LEVEL_LABELS, divisionsOf, djsOf, matchRows, songText } from "@/lib/djSongs";
+import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
+
+const ALL = "__all__";
+
+type Entry = ApiEventDjSongs["entries"][number];
+
+/**
+ * All DJ songs (Music Reporting, event managers and admins): every DJ's
+ * planned songs at the event, filterable by DJ and division, and the songs
+ * more than one DJ has, with who has each and for which division. Read only:
+ * each person changes only their own list (My DJ songs).
+ */
+export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
+  const query = useEndpointQuery(endpoints.events.allDjSongs, { params: { id: event.id } });
+  const [dj, setDj] = useState(ALL);
+  const [division, setDivision] = useState(ALL);
+  const data = query.data;
+  const djs = useMemo(() => (data ? djsOf(data) : []), [data]);
+  const divisions = useMemo(() => (data ? divisionsOf(data.entries) : []), [data]);
+
+  if (query.error && !data) {
+    return <QueryError what="the DJ songs" error={query.error} onRetry={() => void query.refetch()} />;
+  }
+  if (!data) return <Skeleton className="h-40 w-full" />;
+
+  const keep = (e: Entry) =>
+    (dj === ALL || e.dj.id === dj) && (division === ALL || e.division.toLocaleLowerCase() === division.toLocaleLowerCase());
+  const entries = data.entries.filter(keep);
+  const matches = matchRows(data, keep);
+  const where = (e: Entry) => `${e.dj.name} · ${e.division}`;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-4">
+        <div className="w-60 space-y-1">
+          <Label htmlFor="all-dj-songs-dj">DJ</Label>
+          <Select value={dj} onValueChange={setDj}>
+            <SelectTrigger id="all-dj-songs-dj">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Every DJ</SelectItem>
+              {djs.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="w-60 space-y-1">
+          <Label htmlFor="all-dj-songs-division">Division</Label>
+          <Select value={division} onValueChange={setDivision}>
+            <SelectTrigger id="all-dj-songs-division">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Every division</SelectItem>
+              {divisions.map((d) => (
+                <SelectItem key={d} value={d}>
+                  {d}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Songs more than one DJ has ({matches.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {matches.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No songs in common.</p>
+          ) : (
+            <ul className="divide-y rounded-md border text-sm" aria-label="Matches across DJs">
+              {matches.map((m) => (
+                <li key={`${m.a.id}-${m.b.id}`} className="space-y-1 p-2">
+                  <Badge variant={m.level === "exact" ? "destructive" : "outline"}>{MATCH_LEVEL_LABELS[m.level]}</Badge>
+                  <div>
+                    {songText(m.a)} <span className="text-muted-foreground">— {where(m.a)}</span>
+                  </div>
+                  <div>
+                    {songText(m.b)} <span className="text-muted-foreground">— {where(m.b)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Every song ({entries.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {entries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No DJ has added songs for this event yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="p-1">DJ</th>
+                    <th className="p-1">Division</th>
+                    <th className="p-1">Level</th>
+                    <th className="p-1">Contest</th>
+                    <th className="p-1">Song</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((e) => (
+                    <tr key={e.id} className="border-b">
+                      <td className="p-1">{e.dj.name}</td>
+                      <td className="p-1">{e.division}</td>
+                      <td className="p-1">{e.level ?? ""}</td>
+                      <td className="p-1">{e.contest_type ?? ""}</td>
+                      <td className="p-1">{songText(e)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

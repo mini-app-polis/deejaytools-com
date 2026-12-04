@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fx } from "@/test/fixtures";
+
+const { apiGet, apiClient } = vi.hoisted(() => {
+  const get = vi.fn();
+  return { apiGet: get, apiClient: { get, post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn(), postForm: vi.fn() } };
+});
+vi.mock("@/api/client", () => ({ useApiClient: () => apiClient }));
+
+import AllDjSongsSection from "./AllDjSongsSection";
+import { renderWithQueryClient } from "@/test/render";
+
+const EVENT = fx.event({ id: "ev-1", name: "Spring Swing" });
+
+function entry(id: string, dj: string, division: string, title: string) {
+  return {
+    id,
+    dj: { id: dj, name: `DJ ${dj}` },
+    division,
+    level: "Novice",
+    contest_type: "Jack & Jill",
+    position: 0,
+    title,
+    artist: "Juno Park",
+    remix: "",
+    updated_at: 0,
+  };
+}
+
+beforeEach(() => {
+  apiGet.mockReset();
+});
+
+describe("AllDjSongsSection", () => {
+  it("shows every DJ's songs and the songs more than one DJ has, with who and which division", async () => {
+    apiGet.mockResolvedValue({
+      entries: [
+        entry("1", "ann", "Novice JnJ", "Neon Harbor"),
+        entry("2", "bob", "Masters", "Neon Harbor (Club Mix)"),
+        entry("3", "bob", "Masters", "Fade"),
+      ],
+      matches: [{ level: "likely", a: "1", b: "2" }],
+    });
+    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    expect(await screen.findByText("Songs more than one DJ has (1)")).toBeInTheDocument();
+    expect(screen.getByText("Likely the same")).toBeInTheDocument();
+    expect(screen.getByText("— DJ ann · Novice JnJ")).toBeInTheDocument();
+    expect(screen.getByText("— DJ bob · Masters")).toBeInTheDocument();
+    expect(screen.getByText("Every song (3)")).toBeInTheDocument();
+    expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs");
+  });
+
+  it("says when there is nothing yet", async () => {
+    apiGet.mockResolvedValue({ entries: [], matches: [] });
+    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    expect(await screen.findByText("No songs in common.")).toBeInTheDocument();
+    expect(screen.getByText("No DJ has added songs for this event yet.")).toBeInTheDocument();
+  });
+});

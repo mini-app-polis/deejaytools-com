@@ -23,6 +23,7 @@ describe("staffPages", () => {
       "registrations",
       "submissions",
       "music",
+      "dj-songs",
     ]);
     expect(staffPagesFor([])).toEqual([]);
   });
