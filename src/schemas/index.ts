@@ -816,7 +816,12 @@ export const ApiRegistrationReminderSchema = z.object({
 });
 export type ApiRegistrationReminder = z.infer<typeof ApiRegistrationReminderSchema>;
 
-/** PUT /v1/admin/events/:id/registrations: the whole list, in order. */
+/**
+ * PUT /v1/admin/events/:id/registrations: the whole list, in order, and the
+ * body of its preview. `fingerprint` (from the preview) refuses an import
+ * onto a list that changed since (409); `split` names entries the preview
+ * proposed as renamed that are to be removed and added instead.
+ */
 export const putEventRegistrationsBodySchema = z.object({
   entries: z
     .array(
@@ -827,7 +832,46 @@ export const putEventRegistrationsBodySchema = z.object({
       })
     )
     .max(2000),
+  fingerprint: z.string().trim().max(128).nullable().optional(),
+  split: z.array(z.string().trim().min(1).max(64)).max(2000).optional(),
 });
+
+/** An entry's division and dancers in a registration import plan. */
+const PlanNamesSchema = z.object({
+  division: z.string(),
+  dancer_1: z.string(),
+  dancer_2: z.string().nullable(),
+});
+
+/**
+ * POST /v1/events/:id/registrations/preview: what replacing the list would
+ * do, changing nothing. Renamed entries keep their id and marks.
+ */
+export const ApiRegistrationPlanSchema = z.object({
+  fingerprint: z.string(),
+  counts: z.object({ kept: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
+  renamed: z.array(
+    z.object({
+      id: z.string(),
+      position: z.number(),
+      from: PlanNamesSchema,
+      to: PlanNamesSchema,
+      /** Another entry was as close a match: worth a look. */
+      ambiguous: z.boolean(),
+    })
+  ),
+  added: z.array(PlanNamesSchema.extend({ position: z.number() })),
+  removed: z.array(
+    PlanNamesSchema.extend({
+      id: z.string(),
+      linked_label: z.string().nullable(),
+      handled: z.boolean(),
+      scratched: z.boolean(),
+      hidden_submission_count: z.number(),
+    })
+  ),
+});
+export type ApiRegistrationPlan = z.infer<typeof ApiRegistrationPlanSchema>;
 
 /** POST /v1/events/:id/registrations: one entry added at the end of the list. */
 /** POST /v1/events/:id/registrations/append: how many pasted entries were new. */

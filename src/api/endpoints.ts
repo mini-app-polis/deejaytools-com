@@ -29,6 +29,7 @@ import {
   ApiPartnerAssociationsSchema,
   ApiPartnerSchema,
   ApiQueueEntrySchema,
+  ApiRegistrationPlanSchema,
   ApiRegistrationReminderSchema,
   ApiRegistrationSongsOnFileSchema,
   ApiRunSchema,
@@ -198,6 +199,17 @@ export const endpoints = {
       path: (p) => `/v1/events/${id(p)}/registrations`,
       request: putEventRegistrationsBodySchema,
       response: z.array(ApiEventRegistrationSchema),
+    }),
+    /** What replacing the event's registration list with the paste would do: kept, renamed, added, removed. Changes nothing. */
+    previewRegistrations: endpoint<
+      { id: string },
+      z.input<typeof putEventRegistrationsBodySchema>,
+      z.infer<typeof ApiRegistrationPlanSchema>
+    >({
+      id: "events.previewRegistrations", method: "POST", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/registrations/preview`,
+      request: putEventRegistrationsBodySchema,
+      response: ApiRegistrationPlanSchema,
     }),
     /** Add the pasted entries not already on the event's registration list; nothing is removed or changed. */
     appendRegistrations: endpoint<

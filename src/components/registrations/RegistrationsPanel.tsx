@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
+import { ReconcilePlanView } from "@/components/import/ReconcilePlanView";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,13 @@ import { REGISTRATION_EDITOR_ROLES } from "@/lib/eventRoles";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { cn } from "@/lib/utils";
-import { isOpenEvent, type ApiAdminEventSongSubmission, type ApiEvent, type ApiSongOnFile } from "@/schemas";
+import {
+  isOpenEvent,
+  type ApiAdminEventSongSubmission,
+  type ApiEvent,
+  type ApiRegistrationPlan,
+  type ApiSongOnFile,
+} from "@/schemas";
 
 const NO_LINK = "__none__";
 
@@ -404,6 +411,9 @@ function ImportDialog({
   // With a list in place, adding is the default: replacing deletes the
   // entries the paste leaves out, and their marks with them.
   const [mode, setMode] = useState<ImportMode>(hasList ? "add" : "replace");
+  // Replacing a list is reviewed first: the plan the API would carry out.
+  const [plan, setPlan] = useState<ApiRegistrationPlan | null>(null);
+  const [split, setSplit] = useState<ReadonlySet<string>>(new Set());
   const parsed = useMemo(() => parseRegistrationPaste(text), [text]);
   const divisionCount = useMemo(() => new Set(parsed.entries.map((e) => e.division)).size, [parsed]);
   const importList = useEndpointMutation(endpoints.events.importRegistrations, {
@@ -412,26 +422,65 @@ function ImportDialog({
   const appendList = useEndpointMutation(endpoints.events.appendRegistrations, {
     invalidates: [endpoints.events.registrations],
   });
-  const pending = importList.isPending || appendList.isPending;
+  const previewList = useEndpointMutation(endpoints.events.previewRegistrations);
+  const pending = importList.isPending || appendList.isPending || previewList.isPending;
   const n = parsed.entries.length;
+  const reviews = mode === "replace" && hasList;
+
+  const review = async (nextSplit: ReadonlySet<string>) => {
+    try {
+      const next = await previewList.mutateAsync({
+        params: { id: event.id },
+        body: { entries: parsed.entries, split: [...nextSplit] },
+      });
+      setSplit(nextSplit);
+      setPlan(next);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not check the changes");
+    }
+  };
+
+  const toggleSplit = (id: string) => {
+    const next = new Set(split);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    void review(next);
+  };
 
   const submit = async () => {
     try {
-      const body = { entries: parsed.entries };
       if (mode === "add") {
-        const { added, skipped } = await appendList.mutateAsync({ params: { id: event.id }, body });
+        const { added, skipped } = await appendList.mutateAsync({
+          params: { id: event.id },
+          body: { entries: parsed.entries },
+        });
         toast.success(
           `Added ${added} entr${added === 1 ? "y" : "ies"} to ${event.name}` +
             (skipped > 0 ? ` · ${skipped} already on the list` : "")
         );
       } else {
+        const body = plan
+          ? { entries: parsed.entries, fingerprint: plan.fingerprint, split: [...split] }
+          : { entries: parsed.entries };
         const rows = await importList.mutateAsync({ params: { id: event.id }, body });
         toast.success(`Imported ${rows.length} entries for ${event.name}`);
       }
       onClose();
     } catch (err) {
+      if ((err as { status?: number } | null)?.status === 409) {
+        // Someone changed the list since the review: show the plan again.
+        toast.error("The list changed since you reviewed it. Here are the changes as they are now.");
+        await review(split);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Import failed");
     }
+  };
+
+  const changeText = (value: string) => {
+    setText(value);
+    setPlan(null);
+    setSplit(new Set());
   };
 
   return (
@@ -444,52 +493,112 @@ function ImportDialog({
             without a division and a first dancer are skipped; other columns are ignored.
           </DialogDescription>
         </DialogHeader>
-        {hasList && (
-          <div className="space-y-2">
-            <ChoiceGroup<ImportMode>
-              ariaLabel="Import as"
-              options={[
-                { value: "add", label: "Add to list" },
-                { value: "replace", label: "Replace list" },
-              ]}
-              value={mode}
-              onChange={setMode}
+        {plan ? (
+          <div className="max-h-[60vh] overflow-y-auto">
+            <ReconcilePlanView
+              counts={plan.counts}
+              renamed={plan.renamed.map((r) => ({
+                id: r.id,
+                from: { text: registrationText(r.from) },
+                to: { text: registrationText(r.to) },
+                ambiguous: r.ambiguous,
+              }))}
+              added={plan.added.map((a) => ({ text: registrationText(a) }))}
+              removed={plan.removed.map((r) => ({
+                id: r.id,
+                text: registrationText(r),
+                detail: removedMarks(r),
+              }))}
+              split={split}
+              onToggleSplit={toggleSplit}
+              disabled={pending}
             />
-            <p className="text-sm text-muted-foreground">
-              {mode === "add"
-                ? "Adds the entries not already on the list at its end, in the paste's order. Nothing on the list is removed or changed."
-                : `Replaces the current list: entries the paste leaves out are removed with their marks. Entries that are unchanged keep their links and their handled and scratched marks${showNotes ? ", and notes" : ""}.`}
-            </p>
           </div>
+        ) : (
+          <>
+            {hasList && (
+              <div className="space-y-2">
+                <ChoiceGroup<ImportMode>
+                  ariaLabel="Import as"
+                  options={[
+                    { value: "add", label: "Add to list" },
+                    { value: "replace", label: "Replace list" },
+                  ]}
+                  value={mode}
+                  onChange={setMode}
+                />
+                <p className="text-sm text-muted-foreground">
+                  {mode === "add"
+                    ? "Adds the entries not already on the list at its end, in the paste's order. Nothing on the list is removed or changed."
+                    : `Replaces the current list with the paste. You'll see what changes before anything is saved: entries left out are removed, corrected names are renamed and keep their links, handled and scratched marks${showNotes ? " and notes" : ""}.`}
+                </p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <label htmlFor="registrations-paste" className={FIELD_LABEL_CLASS}>
+                Registration rows
+              </label>
+              <textarea
+                id="registrations-paste"
+                className={cn(FIELD_INPUT_CLASS, "h-64 font-mono text-xs")}
+                value={text}
+                onChange={(e) => changeText(e.target.value)}
+                spellCheck={false}
+              />
+              <p className="text-sm text-muted-foreground">
+                {parsed.entries.length} entr{parsed.entries.length === 1 ? "y" : "ies"} in {divisionCount} division
+                {divisionCount === 1 ? "" : "s"}
+                {parsed.skipped > 0 && ` · ${parsed.skipped} other line${parsed.skipped === 1 ? "" : "s"} skipped`}
+              </p>
+            </div>
+          </>
         )}
-        <div className="space-y-2">
-          <label htmlFor="registrations-paste" className={FIELD_LABEL_CLASS}>
-            Registration rows
-          </label>
-          <textarea
-            id="registrations-paste"
-            className={cn(FIELD_INPUT_CLASS, "h-64 font-mono text-xs")}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            spellCheck={false}
-          />
-          <p className="text-sm text-muted-foreground">
-            {parsed.entries.length} entr{parsed.entries.length === 1 ? "y" : "ies"} in {divisionCount} division
-            {divisionCount === 1 ? "" : "s"}
-            {parsed.skipped > 0 && ` · ${parsed.skipped} other line${parsed.skipped === 1 ? "" : "s"} skipped`}
-          </p>
-        </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={n === 0 || pending} onClick={() => void submit()}>
-            {pending ? "Importing…" : mode === "add" ? `Add ${n}` : hasList ? `Replace with ${n}` : `Import ${n}`}
-          </Button>
+          {plan ? (
+            <Button variant="outline" disabled={pending} onClick={() => setPlan(null)}>
+              Back
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          )}
+          {reviews && !plan ? (
+            <Button disabled={n === 0 || pending} onClick={() => void review(split)}>
+              {previewList.isPending ? "Checking…" : "Review changes"}
+            </Button>
+          ) : (
+            <Button disabled={n === 0 || pending} onClick={() => void submit()}>
+              {pending
+                ? "Importing…"
+                : mode === "add"
+                  ? `Add ${n}`
+                  : plan
+                    ? "Apply changes"
+                    : `Import ${n}`}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** An entry as one line: "Ada Lovelace & Bob Jones (Classic)". */
+export function registrationText(e: { division: string; dancer_1: string; dancer_2: string | null }): string {
+  return `${e.dancer_1}${e.dancer_2 ? ` & ${e.dancer_2}` : ""} (${e.division})`;
+}
+
+/** What goes with a removed entry: its link, marks and hidden songs. */
+export function removedMarks(e: ApiRegistrationPlan["removed"][number]): string | undefined {
+  const parts: string[] = [];
+  if (e.linked_label) parts.push(`linked to ${e.linked_label}`);
+  if (e.handled) parts.push("handled");
+  if (e.scratched) parts.push("scratched");
+  if (e.hidden_submission_count > 0) {
+    parts.push(`${e.hidden_submission_count} hidden song${e.hidden_submission_count === 1 ? "" : "s"} shown again`);
+  }
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 function EditDialog({

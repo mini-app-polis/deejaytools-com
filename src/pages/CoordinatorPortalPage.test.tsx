@@ -27,6 +27,32 @@ vi.mock("@/hooks/useAuthMe", () => ({
 import CoordinatorPortalPage from "./CoordinatorPortalPage";
 import { renderWithQueryClient } from "@/test/render";
 
+const REMOVED = {
+  id: "r1",
+  division: "Masters",
+  dancer_1: "Ada",
+  dancer_2: "Bob",
+  linked_label: null,
+  handled: false,
+  scratched: false,
+  hidden_submission_count: 0,
+};
+const PLAN_WITH_RENAME = {
+  fingerprint: "fp-1",
+  counts: { kept: 0, renamed: 1, added: 0, removed: 1 },
+  renamed: [
+    {
+      id: "r2",
+      position: 0,
+      from: { division: "Classic", dancer_1: "Fay", dancer_2: "Gus" },
+      to: { division: "Classic", dancer_1: "Fay", dancer_2: "Guss" },
+      ambiguous: false,
+    },
+  ],
+  added: [],
+  removed: [REMOVED],
+};
+
 function renderPortal(path = "/events/ev-1/coordinator/submissions") {
   return renderWithQueryClient(
     <MemoryRouter initialEntries={[path]}>
@@ -146,7 +172,17 @@ describe("CoordinatorPortalPage", () => {
     expect(apiPut).not.toHaveBeenCalled();
   });
 
-  it("replaces the list only when Replace list is chosen", async () => {
+  it("replaces the list only when Replace list is chosen, after reviewing the changes", async () => {
+    apiPost.mockResolvedValue({
+      fingerprint: "fp-1",
+      counts: { kept: 0, renamed: 0, added: 1, removed: 2 },
+      renamed: [],
+      added: [{ position: 0, division: "Masters", dancer_1: "Hal", dancer_2: "Ivy" }],
+      removed: [
+        { ...REMOVED, id: "r1", division: "Showcase", dancer_1: "Cy", dancer_2: "Di" },
+        { ...REMOVED, id: "r2", division: "Classic", dancer_1: "Fay", dancer_2: "Gus", handled: true },
+      ],
+    });
     apiPut.mockResolvedValue([registration({ id: "r3", position: 0, dancer_1: "Hal", dancer_2: "Ivy" })]);
     renderPortal("/events/ev-1/coordinator/registrations");
     await screen.findByText("Fay & Gus");
@@ -155,13 +191,79 @@ describe("CoordinatorPortalPage", () => {
     fireEvent.change(screen.getByLabelText("Registration rows"), {
       target: { value: "Division\tDancer 1\t\t\t\tDancer 2\nMasters\tHal\t\t\t\tIvy" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Replace with 1" }));
+    // Replacing is reviewed first: the plan the API would carry out.
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/registrations/preview", {
+        entries: [{ division: "Masters", dancer_1: "Hal", dancer_2: "Ivy" }],
+        split: [],
+      })
+    );
+    expect(await screen.findByText("Hal & Ivy (Masters)")).toBeInTheDocument();
+    expect(screen.getByText(/Fay & Gus \(Classic\)/)).toBeInTheDocument();
+    expect(apiPut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
       expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/registrations", {
         entries: [{ division: "Masters", dancer_1: "Hal", dancer_2: "Ivy" }],
+        fingerprint: "fp-1",
+        split: [],
       })
     );
-    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it("turns a proposed rename into a remove and an add, and re-plans", async () => {
+    apiPost
+      .mockResolvedValueOnce(PLAN_WITH_RENAME)
+      .mockResolvedValueOnce({
+        ...PLAN_WITH_RENAME,
+        fingerprint: "fp-2",
+        counts: { kept: 0, renamed: 0, added: 1, removed: 2 },
+        renamed: [],
+        added: [{ position: 0, division: "Classic", dancer_1: "Fay", dancer_2: "Guss" }],
+        removed: [...PLAN_WITH_RENAME.removed, { ...REMOVED, id: "r2", dancer_1: "Fay", dancer_2: "Gus" }],
+      });
+    apiPut.mockResolvedValue([]);
+    renderPortal("/events/ev-1/coordinator/registrations");
+    await screen.findByText("Fay & Gus");
+    fireEvent.click(screen.getByRole("button", { name: "Import entries" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Replace list" }));
+    fireEvent.change(screen.getByLabelText("Registration rows"), {
+      target: { value: "Division\tDancer 1\t\t\t\tDancer 2\nClassic\tFay\t\t\t\tGuss" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not the same" }));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenLastCalledWith("/v1/events/ev-1/registrations/preview", {
+        entries: [{ division: "Classic", dancer_1: "Fay", dancer_2: "Guss" }],
+        split: ["r2"],
+      })
+    );
+    expect(await screen.findByRole("button", { name: "Same after all" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    await waitFor(() =>
+      expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/registrations", {
+        entries: [{ division: "Classic", dancer_1: "Fay", dancer_2: "Guss" }],
+        fingerprint: "fp-2",
+        split: ["r2"],
+      })
+    );
+  });
+
+  it("re-plans when the list changed since the review", async () => {
+    apiPost.mockResolvedValue(PLAN_WITH_RENAME);
+    apiPut.mockRejectedValueOnce(Object.assign(new Error("changed"), { status: 409 }));
+    renderPortal("/events/ev-1/coordinator/registrations");
+    await screen.findByText("Fay & Gus");
+    fireEvent.click(screen.getByRole("button", { name: "Import entries" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Replace list" }));
+    fireEvent.change(screen.getByLabelText("Registration rows"), {
+      target: { value: "Division\tDancer 1\t\t\t\tDancer 2\nClassic\tFay\t\t\t\tGuss" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("removes an entry from the list, after a confirming click", async () => {

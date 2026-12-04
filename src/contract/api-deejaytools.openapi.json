@@ -114,7 +114,7 @@
           "auth"
         ],
         "summary": "Create or refresh the caller's user record",
-        "description": "Upserts the caller's users row and provisions their principal (deejaytools-dancer) in one transaction. The email stored is the session token's email claim; the body's email is used only when the token carries none. On conflict only email and updated_at change; names are user-managed after creation. Unlinked partner rows in other users' books whose email is the caller's are linked to the caller's account. Authenticated-only: a verified credential, no scope.",
+        "description": "Upserts the caller's users row and provisions their principal (deejaytools-dancer) in one transaction. The email stored is the session token's email claim; the body's email is used only when the token carries none. On conflict only email and updated_at change; names are user-managed after creation. Unlinked partner rows in other users' books whose email is the caller's are linked to the caller's account. When the stored email changes, a Drive job moves the caller's event-folder and song-file access from the old address to the new one. Authenticated-only: a verified credential, no scope.",
         "operationId": "sync_v1_auth_sync_post",
         "parameters": [
           {
@@ -1564,7 +1564,7 @@
           "event-entries"
         ],
         "summary": "Replace an event's registration list, for its staff",
-        "description": "As PUT /v1/admin/events/{id}/registrations: replaces the list with entries, in order, keeping the marks on entries already there. note is null in the answer for every caller but an admin. Requires deejaytools.registrations.write on the event.",
+        "description": "As PUT /v1/admin/events/{id}/registrations: replaces the list with entries, in order, keeping the marks on entries kept or renamed; a preview's fingerprint refuses a list changed since (409). note is null in the answer for every caller but an admin. Requires deejaytools.registrations.write on the event.",
         "operationId": "import_event_registrations_v1_events__id__registrations_put",
         "parameters": [
           {
@@ -1648,6 +1648,16 @@
           },
           "404": {
             "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "List changed since the preview.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1772,6 +1782,117 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AddRegistrationBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/registrations/preview": {
+      "post": {
+        "tags": [
+          "event-entries"
+        ],
+        "summary": "Preview replacing an event's registration list, for its staff",
+        "description": "As POST /v1/admin/events/{id}/registrations/preview: what replacing the list with entries would do, without changing anything. Requires deejaytools.registrations.write on the event.",
+        "operationId": "preview_event_registrations_v1_events__id__registrations_preview_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationPlanResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on this event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRegistrationsBody"
               }
             }
           }
@@ -7894,7 +8015,7 @@
           "admin-event-registrations"
         ],
         "summary": "Replace an event's registrations",
-        "description": "Replaces the event's list with entries, in order. An entry whose division and dancers match one already there (case, accents and spacing ignored) keeps its id and its marks; the rest are new, and entries not sent are removed. Requires deejaytools.registrations.write.",
+        "description": "Replaces the event's list with entries, in order, as the preview plans it. An entry whose division and dancers match one already there (case, accents and spacing ignored), or that renames one (same division, names exact or close), keeps its id and its marks; the rest are new, and entries not sent are removed. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Requires deejaytools.registrations.write.",
         "operationId": "put_registrations_v1_admin_events__id__registrations_put",
         "parameters": [
           {
@@ -7932,6 +8053,127 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RegistrationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "List changed since the preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRegistrationsBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/events/{id}/registrations/preview": {
+      "post": {
+        "tags": [
+          "admin-event-registrations"
+        ],
+        "summary": "Preview replacing an event's registrations",
+        "description": "What PUT /v1/admin/events/{id}/registrations would do with the same body, without changing anything: entries kept, renamed (a corrected name keeps the entry's id and marks), added and removed, and the fingerprint to send with the import. Requires deejaytools.registrations.write.",
+        "operationId": "preview_put_registrations_v1_admin_events__id__registrations_preview_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationPlanResponse"
                 }
               }
             }
@@ -13206,6 +13448,217 @@
         "title": "PartnershipResponse",
         "description": "One managed partnership."
       },
+      "PlanAdd": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "dancer_1": {
+            "type": "string",
+            "title": "Dancer 1",
+            "description": "First dancer (or team name)."
+          },
+          "dancer_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dancer 2",
+            "description": "Second dancer, if any."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import, from 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division",
+          "dancer_1",
+          "position"
+        ],
+        "title": "PlanAdd",
+        "description": "An entry the import adds."
+      },
+      "PlanCounts": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "Unchanged."
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "description": "Renamed, keeping id and marks."
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "New."
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "Removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kept",
+          "renamed",
+          "added",
+          "removed"
+        ],
+        "title": "PlanCounts",
+        "description": "How many entries of each kind."
+      },
+      "PlanNames": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "dancer_1": {
+            "type": "string",
+            "title": "Dancer 1",
+            "description": "First dancer (or team name)."
+          },
+          "dancer_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dancer 2",
+            "description": "Second dancer, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division",
+          "dancer_1"
+        ],
+        "title": "PlanNames",
+        "description": "An entry's division and dancers."
+      },
+      "PlanRemove": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "dancer_1": {
+            "type": "string",
+            "title": "Dancer 1",
+            "description": "First dancer (or team name)."
+          },
+          "dancer_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dancer 2",
+            "description": "Second dancer, if any."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "linked_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Label",
+            "description": "Its hand-made link."
+          },
+          "handled": {
+            "type": "boolean",
+            "title": "Handled",
+            "description": "Marked as needing no submission."
+          },
+          "scratched": {
+            "type": "boolean",
+            "title": "Scratched",
+            "description": "Marked as withdrawn."
+          },
+          "hidden_submission_count": {
+            "type": "integer",
+            "title": "Hidden Submission Count",
+            "description": "Submissions it hides, shown again once it is removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division",
+          "dancer_1",
+          "id",
+          "handled",
+          "scratched",
+          "hidden_submission_count"
+        ],
+        "title": "PlanRemove",
+        "description": "An entry the import removes, with the marks that go with it."
+      },
+      "PlanRename": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import, from 0."
+          },
+          "from": {
+            "$ref": "#/components/schemas/PlanNames",
+            "description": "As on the list now."
+          },
+          "to": {
+            "$ref": "#/components/schemas/PlanNames",
+            "description": "As the import names it."
+          },
+          "ambiguous": {
+            "type": "boolean",
+            "title": "Ambiguous",
+            "description": "Another entry was as close a match: worth a look."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "from",
+          "to",
+          "ambiguous"
+        ],
+        "title": "PlanRename",
+        "description": "An entry on the list that the import renames: it keeps its id and marks."
+      },
       "QueueDepth": {
         "properties": {
           "priority": {
@@ -13527,6 +13980,72 @@
         ],
         "title": "RegistrationListResponse",
         "description": "An event's registration list, in imported order."
+      },
+      "RegistrationPlanData": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Send back with the import to refuse it if the list changed."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PlanCounts",
+            "description": "How many of each kind."
+          },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRename"
+            },
+            "type": "array",
+            "title": "Renamed",
+            "description": "Renamed entries."
+          },
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/PlanAdd"
+            },
+            "type": "array",
+            "title": "Added",
+            "description": "New entries."
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRemove"
+            },
+            "type": "array",
+            "title": "Removed",
+            "description": "Removed entries."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fingerprint",
+          "counts",
+          "renamed",
+          "added",
+          "removed"
+        ],
+        "title": "RegistrationPlanData",
+        "description": "What an import would do to the list."
+      },
+      "RegistrationPlanResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RegistrationPlanData",
+            "description": "The plan."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RegistrationPlanResponse",
+        "description": "A registration import's reconcile plan."
       },
       "RegistrationReminderData": {
         "properties": {
@@ -16151,7 +16670,7 @@
         "type": "object"
       },
       "PutRegistrationsBody": {
-        "description": "Body of ``PUT /v1/admin/events/{id}/registrations``.",
+        "description": "Body of ``PUT /v1/admin/events/{id}/registrations``, and of its preview.",
         "properties": {
           "entries": {
             "description": "The whole list, in order. An empty list clears it.",
@@ -16160,6 +16679,28 @@
             },
             "maxItems": 2000,
             "title": "Entries",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The preview's fingerprint. When sent, the import is refused (409) if the list changed since that preview.",
+            "title": "Fingerprint"
+          },
+          "split": {
+            "description": "Ids of entries the preview proposed as renamed that are to be removed instead, with the incoming entry added as new.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Split",
             "type": "array"
           }
         },
