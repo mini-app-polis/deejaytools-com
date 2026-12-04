@@ -156,7 +156,9 @@ describe("NavBar — signed in (admin)", () => {
     await openTopic(user, "FX", bar);
     expect(within(bar).getByRole("link", { name: "FX pool" })).toHaveAttribute("href", "/fx");
     expect(within(bar).getByRole("link", { name: "Music" })).toHaveAttribute("href", "/staff/music");
-    expect(within(bar).getByText("Music Reporting").closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+    await openTopic(user, "Music Reporting", bar);
+    expect(within(bar).getByRole("link", { name: "My DJ songs" })).toHaveAttribute("href", "/staff/dj-songs");
+    expect(within(bar).getByRole("link", { name: "All DJ songs" })).toHaveAttribute("href", "/staff/all-dj-songs");
     expect(within(bar).getByRole("link", { name: "Guide" })).toHaveAttribute("href", "/guide");
     expect(screen.queryByRole("navigation", { name: "Manager" })).toBeNull();
     expect(screen.queryByText("Superuser")).toBeNull();
@@ -627,7 +629,7 @@ describe("NavBar — event staff", () => {
     expect(within(bar).queryByRole("link", { name: "My events" })).toBeNull();
     expect(within(bar).getByText("My events")).toHaveAttribute("aria-disabled", "true");
   });
-  it("groups the pages by topic: Floor Trials, FX, and Music Reporting still to come", async () => {
+  it("groups the pages by topic: Floor Trials, FX, and Music Reporting", async () => {
     localStorage.setItem("deejaytools.staffBarRole", "dj");
     signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
     const user = userEvent.setup();
@@ -649,9 +651,11 @@ describe("NavBar — event staff", () => {
     // Opening one closes the other.
     expect(within(bar).queryByRole("link", { name: "FX pool" })).toBeNull();
 
-    // Music Reporting has no pages yet: shown, disabled.
-    expect(within(bar).queryByRole("button", { name: /Music Reporting/ })).toBeNull();
-    expect(within(bar).getByText("Music Reporting").closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+    // Music Reporting: a DJ's own planned songs, never every DJ's.
+    expect(within(bar).queryByRole("link", { name: "My DJ songs" })).toBeNull();
+    await openTopic(user, "Music Reporting");
+    expect(within(bar).getByRole("link", { name: "My DJ songs" })).toHaveAttribute("href", "/staff/dj-songs");
+    expect(within(bar).queryByRole("link", { name: "All DJ songs" })).toBeNull();
   });
 
   it("opens a topic's pages in a second bar, and closes it when pressed again", async () => {

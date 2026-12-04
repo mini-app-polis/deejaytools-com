@@ -24,10 +24,14 @@ const DJ: PortalSectionLink[] = [
   ...COORDINATOR,
   // The event's Drive folder and its FX music, in one section.
   { slug: "music", label: "Music" },
+  // Music Reporting: the songs this person plans to play (api ADR-0016).
+  { slug: "dj-songs", label: "My DJ songs" },
 ];
 
 const EVENT_MANAGER: PortalSectionLink[] = [
   ...DJ,
+  // Music Reporting: every DJ's planned songs and the matches across them.
+  { slug: "all-dj-songs", label: "All DJ songs" },
   { slug: "event", label: "Event" },
   { slug: "staff", label: "Staff" },
 ];
@@ -40,6 +44,9 @@ export const MOVED_SECTIONS: Readonly<Record<string, string>> = {
   drive: "music",
   fx: "music",
 };
+
+/** The Music Reporting sections: under their own topic in the navbar, not Floor Trials. */
+export const MUSIC_REPORTING_SLUGS: readonly string[] = ["dj-songs", "all-dj-songs"];
 
 export const PORTAL_SECTION_LINKS: Record<EventStaffRole, readonly PortalSectionLink[]> = {
   coordinator: COORDINATOR,

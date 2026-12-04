@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
@@ -13,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { defaultEventId, formatEventDateRange } from "@/lib/eventDates";
 import { EVENT_ROLE_LABELS, richestEventRole } from "@/lib/eventRoles";
+import { MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
 import { eventsForStaffPage } from "@/lib/staffPages";
 import type { ApiEvent } from "@/schemas";
 
@@ -39,7 +41,10 @@ export default function StaffSectionPage() {
   // Found by slug among the known sections, never looked up by a name from the URL.
   const page = EVENT_MANAGER_SECTIONS.find((p) => p.slug === section);
   const allowed = isAdmin ? allEvents.map((e) => e.id) : eventsForStaffPage(eventRoles, section);
-  const events = allEvents.filter((e) => allowed.includes(e.id));
+  // Music Reporting is for planning: past events are left out unless asked for.
+  const [showPast, setShowPast] = useState(false);
+  const currentOnly = MUSIC_REPORTING_SLUGS.includes(section) && !showPast;
+  const events = allEvents.filter((e) => allowed.includes(e.id) && !(currentOnly && e.status === "completed"));
   const asked = search.get("event") ?? "";
   const eventId = events.some((e) => e.id === asked) ? asked : defaultEventId(events);
   const event = events.find((e) => e.id === eventId) ?? null;
@@ -91,6 +96,12 @@ export default function StaffSectionPage() {
               ))}
           </SelectContent>
         </Select>
+        {MUSIC_REPORTING_SLUGS.includes(section) && (
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
+            Show past events
+          </label>
+        )}
       </div>
 
       {eventsQuery.error && allEvents.length === 0 ? (

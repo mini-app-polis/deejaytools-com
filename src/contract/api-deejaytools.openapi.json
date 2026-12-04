@@ -6562,6 +6562,892 @@
         }
       }
     },
+    "/v1/events/{id}/dj-songs/parse": {
+      "post": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Read a song list exported or pasted from DJ software",
+        "description": "Reads a VirtualDJ .m3u or .csv export, another .m3u, a CSV with title and artist columns, rows pasted from DJ software or plain 'Artist - Title' lines into songs, and lists the lines it could not read. Saves nothing. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "parse_dj_songs_v1_events__id__dj_songs_parse_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParsedListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/dj-songs/mine": {
+      "get": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "The caller's song list at an event, with what may match",
+        "description": "The caller's entries at the event, by division then position, each with the other people's entries at the event that may be the same song: only that entry's song text and the match level (exact, likely or possible), never whose it is or its division. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "my_dj_songs_v1_events__id__dj_songs_mine_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySongListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/dj-songs/import/preview": {
+      "post": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Preview importing the caller's list for one division",
+        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for the division kept, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "preview_dj_songs_import_v1_events__id__dj_songs_import_preview_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPlanResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/dj-songs/import": {
+      "put": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Import the caller's list for one division",
+        "description": "Replaces the caller's list for the division with entries, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for that division are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "import_dj_songs_v1_events__id__dj_songs_import_put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySongListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "List changed since the preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/dj-songs": {
+      "post": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Add one song to the caller's list by hand",
+        "description": "Adds a song at the end of the caller's list for the division. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "add_dj_song_v1_events__id__dj_songs_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySongResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBody"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Every DJ's song list at an event, and the matches across them",
+        "description": "Every entry at the event, with whose list it is on, by person, division and position, and every pair of entries by different people that may be the same song (exact, likely or possible), strongest first. Matching is across the whole event. Requires deejaytools.dj-songs.read on the event: its event managers and admins.",
+        "operationId": "event_dj_songs_v1_events__id__dj_songs_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSongsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}/dj-songs/{entry_id}": {
+      "patch": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Edit one of the caller's songs",
+        "description": "Changes the fields sent; the rest stay. An empty level or contest type clears it. Only the song's owner may change it (403 for anyone else's). Its identity across re-imports is unchanged, so a hand edit survives importing the list again. Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "patch_dj_song_v1_events__id__dj_songs__entry_id__patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "DJ song entry id.",
+              "title": "Entry Id"
+            },
+            "description": "DJ song entry id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySongResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchBody"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Remove one of the caller's songs",
+        "description": "Only the song's owner may remove it (403 for anyone else's). Requires deejaytools.dj-songs.write on the event.",
+        "operationId": "delete_dj_song_v1_events__id__dj_songs__entry_id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "DJ song entry id.",
+              "title": "Entry Id"
+            },
+            "description": "DJ song entry id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__DeletedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/songs/upload/chunk": {
       "post": {
         "tags": [
@@ -11355,21 +12241,6 @@
         "title": "DeletedCountResponse",
         "description": "How many synthetic users were removed."
       },
-      "DeletedData": {
-        "properties": {
-          "deleted": {
-            "type": "boolean",
-            "title": "Deleted",
-            "description": "Always true."
-          }
-        },
-        "type": "object",
-        "required": [
-          "deleted"
-        ],
-        "title": "DeletedData",
-        "description": "Confirmation of a delete."
-      },
       "DivisionData": {
         "properties": {
           "id": {
@@ -11481,6 +12352,27 @@
         ],
         "title": "DivisionsResponse",
         "description": "The division list."
+      },
+      "DjRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "User id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name, else first and last name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DjRef",
+        "description": "Whose list an entry is on."
       },
       "DriveDivisionData": {
         "properties": {
@@ -12148,6 +13040,33 @@
         "title": "EventListResponse",
         "description": "Every event, newest start date first."
       },
+      "EventMatchData": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "exact, likely or possible."
+          },
+          "a": {
+            "type": "string",
+            "title": "A",
+            "description": "One entry's id."
+          },
+          "b": {
+            "type": "string",
+            "title": "B",
+            "description": "The other's id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "a",
+          "b"
+        ],
+        "title": "EventMatchData",
+        "description": "Two entries by different people that may be the same song."
+      },
       "EventPeopleResponse": {
         "properties": {
           "data": {
@@ -12267,6 +13186,132 @@
         ],
         "title": "EventRoleData",
         "description": "One staff role the caller holds on one event (ADR-0012)."
+      },
+      "EventSongData": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Entry id."
+          },
+          "dj": {
+            "$ref": "#/components/schemas/DjRef",
+            "description": "Whose list it is on."
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Level."
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contest Type",
+            "description": "Contest type."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Order within that list's division."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix or version."
+          },
+          "updated_at": {
+            "type": "integer",
+            "title": "Updated At",
+            "description": "Last changed, epoch ms."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dj",
+          "division",
+          "position",
+          "title",
+          "artist",
+          "remix",
+          "updated_at"
+        ],
+        "title": "EventSongData",
+        "description": "One entry on any list at the event, for its managers."
+      },
+      "EventSongsData": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EventSongData"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Every entry, by DJ, division, position."
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/EventMatchData"
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "Matches, strongest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries",
+          "matches"
+        ],
+        "title": "EventSongsData",
+        "description": "Every list at the event, and the matches across them."
+      },
+      "EventSongsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EventSongsData",
+            "description": "The lists."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "EventSongsResponse",
+        "description": "Every list at the event."
       },
       "FeedbackResponse": {
         "properties": {
@@ -12619,6 +13664,71 @@
         "type": "object",
         "title": "HealthResponse",
         "description": "Liveness answer. Not wrapped in the envelope."
+      },
+      "ImportPlanData": {
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Send back with the import."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanCounts"
+          },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanRename"
+            },
+            "type": "array",
+            "title": "Renamed",
+            "description": "Renamed entries."
+          },
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanAdd"
+            },
+            "type": "array",
+            "title": "Added",
+            "description": "New entries."
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanRemove"
+            },
+            "type": "array",
+            "title": "Removed",
+            "description": "Removed entries."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fingerprint",
+          "counts",
+          "renamed",
+          "added",
+          "removed"
+        ],
+        "title": "ImportPlanData",
+        "description": "What importing a division's list would do."
+      },
+      "ImportPlanResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ImportPlanData",
+            "description": "The plan."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ImportPlanResponse",
+        "description": "An import plan."
       },
       "InjectedData": {
         "properties": {
@@ -13192,6 +14302,165 @@
         "title": "MyCheckinsResponse",
         "description": "The caller's live check-ins, and their linked partners' pairs' check-ins,\nnewest first."
       },
+      "MySongData": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Entry id."
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id",
+            "description": "Event id."
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Level."
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contest Type",
+            "description": "Contest type."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Order within the division's list, from 0."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix or version."
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/OtherMatch"
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "Other people's entries at the event that may be the same song."
+          },
+          "created_at": {
+            "type": "integer",
+            "title": "Created At",
+            "description": "Added, epoch ms."
+          },
+          "updated_at": {
+            "type": "integer",
+            "title": "Updated At",
+            "description": "Last changed, epoch ms."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "division",
+          "position",
+          "title",
+          "artist",
+          "remix",
+          "matches",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MySongData",
+        "description": "One of the caller's entries, with what may match it."
+      },
+      "MySongListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MySongData"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The entries."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "MySongListResponse",
+        "description": "The caller's entries, by division then position."
+      },
+      "MySongResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MySongData",
+            "description": "The entry."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "MySongResponse",
+        "description": "One entry."
+      },
+      "OtherMatch": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "exact, likely or possible."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The other entry's song text, as entered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "text"
+        ],
+        "title": "OtherMatch",
+        "description": "Another person's entry that may be the same song: only its text."
+      },
       "PairIdData": {
         "properties": {
           "id": {
@@ -13225,6 +14494,118 @@
         ],
         "title": "PairIdResponse",
         "description": "The pair found or created."
+      },
+      "ParsedListData": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "The format read: vdj_m3u, m3u, csv, tsv, text."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ParsedSong"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "The songs, in order."
+          },
+          "unreadable": {
+            "items": {
+              "$ref": "#/components/schemas/UnreadableData"
+            },
+            "type": "array",
+            "title": "Unreadable",
+            "description": "Lines it could not read."
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Placeholders left out (silence, dash rows)."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "Remarks, such as a guessed column order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "entries",
+          "unreadable",
+          "skipped",
+          "notes"
+        ],
+        "title": "ParsedListData",
+        "description": "What a list held: its songs, in order, and the rest."
+      },
+      "ParsedListResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ParsedListData",
+            "description": "The list."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ParsedListResponse",
+        "description": "A parsed list."
+      },
+      "ParsedSong": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "1-based line it starts on."
+          },
+          "raw": {
+            "type": "string",
+            "title": "Raw",
+            "description": "The line as the DJ software wrote it."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist; empty when none."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix or version; empty when none."
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Song file path; empty when the list has none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "raw",
+          "title",
+          "artist",
+          "remix",
+          "path"
+        ],
+        "title": "ParsedSong",
+        "description": "One song read from a list."
       },
       "PartnerData": {
         "properties": {
@@ -13448,78 +14829,6 @@
         "title": "PartnershipResponse",
         "description": "One managed partnership."
       },
-      "PlanAdd": {
-        "properties": {
-          "division": {
-            "type": "string",
-            "title": "Division",
-            "description": "Division."
-          },
-          "dancer_1": {
-            "type": "string",
-            "title": "Dancer 1",
-            "description": "First dancer (or team name)."
-          },
-          "dancer_2": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dancer 2",
-            "description": "Second dancer, if any."
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position",
-            "description": "Its position in the import, from 0."
-          }
-        },
-        "type": "object",
-        "required": [
-          "division",
-          "dancer_1",
-          "position"
-        ],
-        "title": "PlanAdd",
-        "description": "An entry the import adds."
-      },
-      "PlanCounts": {
-        "properties": {
-          "kept": {
-            "type": "integer",
-            "title": "Kept",
-            "description": "Unchanged."
-          },
-          "renamed": {
-            "type": "integer",
-            "title": "Renamed",
-            "description": "Renamed, keeping id and marks."
-          },
-          "added": {
-            "type": "integer",
-            "title": "Added",
-            "description": "New."
-          },
-          "removed": {
-            "type": "integer",
-            "title": "Removed",
-            "description": "Removed."
-          }
-        },
-        "type": "object",
-        "required": [
-          "kept",
-          "renamed",
-          "added",
-          "removed"
-        ],
-        "title": "PlanCounts",
-        "description": "How many entries of each kind."
-      },
       "PlanNames": {
         "properties": {
           "division": {
@@ -13553,111 +14862,32 @@
         "title": "PlanNames",
         "description": "An entry's division and dancers."
       },
-      "PlanRemove": {
+      "PlanSong": {
         "properties": {
-          "division": {
+          "title": {
             "type": "string",
-            "title": "Division",
-            "description": "Division."
+            "title": "Title",
+            "description": "Title."
           },
-          "dancer_1": {
+          "artist": {
             "type": "string",
-            "title": "Dancer 1",
-            "description": "First dancer (or team name)."
+            "title": "Artist",
+            "description": "Artist."
           },
-          "dancer_2": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dancer 2",
-            "description": "Second dancer, if any."
-          },
-          "id": {
+          "remix": {
             "type": "string",
-            "title": "Id",
-            "description": "The entry's id."
-          },
-          "linked_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Label",
-            "description": "Its hand-made link."
-          },
-          "handled": {
-            "type": "boolean",
-            "title": "Handled",
-            "description": "Marked as needing no submission."
-          },
-          "scratched": {
-            "type": "boolean",
-            "title": "Scratched",
-            "description": "Marked as withdrawn."
-          },
-          "hidden_submission_count": {
-            "type": "integer",
-            "title": "Hidden Submission Count",
-            "description": "Submissions it hides, shown again once it is removed."
+            "title": "Remix",
+            "description": "Remix."
           }
         },
         "type": "object",
         "required": [
-          "division",
-          "dancer_1",
-          "id",
-          "handled",
-          "scratched",
-          "hidden_submission_count"
+          "title",
+          "artist",
+          "remix"
         ],
-        "title": "PlanRemove",
-        "description": "An entry the import removes, with the marks that go with it."
-      },
-      "PlanRename": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "The entry's id."
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position",
-            "description": "Its position in the import, from 0."
-          },
-          "from": {
-            "$ref": "#/components/schemas/PlanNames",
-            "description": "As on the list now."
-          },
-          "to": {
-            "$ref": "#/components/schemas/PlanNames",
-            "description": "As the import names it."
-          },
-          "ambiguous": {
-            "type": "boolean",
-            "title": "Ambiguous",
-            "description": "Another entry was as close a match: worth a look."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "position",
-          "from",
-          "to",
-          "ambiguous"
-        ],
-        "title": "PlanRename",
-        "description": "An entry on the list that the import renames: it keeps its id and marks."
+        "title": "PlanSong",
+        "description": "A song in an import plan."
       },
       "QueueDepth": {
         "properties": {
@@ -13989,12 +15219,12 @@
             "description": "Send back with the import to refuse it if the list changed."
           },
           "counts": {
-            "$ref": "#/components/schemas/PlanCounts",
+            "$ref": "#/components/schemas/api_deejaytools__routers__admin_event_registrations__PlanCounts",
             "description": "How many of each kind."
           },
           "renamed": {
             "items": {
-              "$ref": "#/components/schemas/PlanRename"
+              "$ref": "#/components/schemas/api_deejaytools__routers__admin_event_registrations__PlanRename"
             },
             "type": "array",
             "title": "Renamed",
@@ -14002,7 +15232,7 @@
           },
           "added": {
             "items": {
-              "$ref": "#/components/schemas/PlanAdd"
+              "$ref": "#/components/schemas/api_deejaytools__routers__admin_event_registrations__PlanAdd"
             },
             "type": "array",
             "title": "Added",
@@ -14010,7 +15240,7 @@
           },
           "removed": {
             "items": {
-              "$ref": "#/components/schemas/PlanRemove"
+              "$ref": "#/components/schemas/api_deejaytools__routers__admin_event_registrations__PlanRemove"
             },
             "type": "array",
             "title": "Removed",
@@ -16010,6 +17240,33 @@
         "title": "TimelineEvent",
         "description": "One event's submissions by day."
       },
+      "UnreadableData": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "1-based line."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The line."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Why it could not be read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "text",
+          "reason"
+        ],
+        "title": "UnreadableData",
+        "description": "A line that looked like a song but gave no title."
+      },
       "UserData": {
         "properties": {
           "id": {
@@ -16355,10 +17612,373 @@
         "title": "WithdrawnResponse",
         "description": "Withdraw confirmation."
       },
+      "api_deejaytools__routers__admin_event_registrations__PlanAdd": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "dancer_1": {
+            "type": "string",
+            "title": "Dancer 1",
+            "description": "First dancer (or team name)."
+          },
+          "dancer_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dancer 2",
+            "description": "Second dancer, if any."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import, from 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division",
+          "dancer_1",
+          "position"
+        ],
+        "title": "PlanAdd",
+        "description": "An entry the import adds."
+      },
+      "api_deejaytools__routers__admin_event_registrations__PlanCounts": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "Unchanged."
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "description": "Renamed, keeping id and marks."
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "New."
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "Removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kept",
+          "renamed",
+          "added",
+          "removed"
+        ],
+        "title": "PlanCounts",
+        "description": "How many entries of each kind."
+      },
+      "api_deejaytools__routers__admin_event_registrations__PlanRemove": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "dancer_1": {
+            "type": "string",
+            "title": "Dancer 1",
+            "description": "First dancer (or team name)."
+          },
+          "dancer_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dancer 2",
+            "description": "Second dancer, if any."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "linked_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Label",
+            "description": "Its hand-made link."
+          },
+          "handled": {
+            "type": "boolean",
+            "title": "Handled",
+            "description": "Marked as needing no submission."
+          },
+          "scratched": {
+            "type": "boolean",
+            "title": "Scratched",
+            "description": "Marked as withdrawn."
+          },
+          "hidden_submission_count": {
+            "type": "integer",
+            "title": "Hidden Submission Count",
+            "description": "Submissions it hides, shown again once it is removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division",
+          "dancer_1",
+          "id",
+          "handled",
+          "scratched",
+          "hidden_submission_count"
+        ],
+        "title": "PlanRemove",
+        "description": "An entry the import removes, with the marks that go with it."
+      },
+      "api_deejaytools__routers__admin_event_registrations__PlanRename": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import, from 0."
+          },
+          "from": {
+            "$ref": "#/components/schemas/PlanNames",
+            "description": "As on the list now."
+          },
+          "to": {
+            "$ref": "#/components/schemas/PlanNames",
+            "description": "As the import names it."
+          },
+          "ambiguous": {
+            "type": "boolean",
+            "title": "Ambiguous",
+            "description": "Another entry was as close a match: worth a look."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "from",
+          "to",
+          "ambiguous"
+        ],
+        "title": "PlanRename",
+        "description": "An entry on the list that the import renames: it keeps its id and marks."
+      },
+      "api_deejaytools__routers__dj_songs__DeletedData": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "description": "Always true."
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "DeletedData",
+        "description": "A delete's answer."
+      },
+      "api_deejaytools__routers__dj_songs__DeletedResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__DeletedData",
+            "description": "Deleted."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "DeletedResponse",
+        "description": "A delete's answer."
+      },
+      "api_deejaytools__routers__dj_songs__PlanAdd": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "artist",
+          "remix",
+          "position"
+        ],
+        "title": "PlanAdd",
+        "description": "A song the import adds."
+      },
+      "api_deejaytools__routers__dj_songs__PlanCounts": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "Unchanged."
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "description": "Renamed."
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "New."
+          },
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "Removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kept",
+          "renamed",
+          "added",
+          "removed"
+        ],
+        "title": "PlanCounts",
+        "description": "How many of each kind."
+      },
+      "api_deejaytools__routers__dj_songs__PlanRemove": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Entry id."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "artist",
+          "remix",
+          "id"
+        ],
+        "title": "PlanRemove",
+        "description": "An entry the import removes."
+      },
+      "api_deejaytools__routers__dj_songs__PlanRename": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Entry id."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "description": "Its position in the import."
+          },
+          "from": {
+            "$ref": "#/components/schemas/PlanSong",
+            "description": "As on the list now."
+          },
+          "to": {
+            "$ref": "#/components/schemas/PlanSong",
+            "description": "As imported."
+          },
+          "ambiguous": {
+            "type": "boolean",
+            "title": "Ambiguous",
+            "description": "Another song was as close a match."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "from",
+          "to",
+          "ambiguous"
+        ],
+        "title": "PlanRename",
+        "description": "An entry the import renames: it keeps its id."
+      },
+      "api_deejaytools__routers__events__DeletedData": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "description": "Always true."
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "DeletedData",
+        "description": "Confirmation of a delete."
+      },
       "api_deejaytools__routers__events__DeletedResponse": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/DeletedData",
+            "$ref": "#/components/schemas/api_deejaytools__routers__events__DeletedData",
             "description": "Confirmation."
           },
           "meta": {
@@ -16374,10 +17994,25 @@
         "title": "DeletedResponse",
         "description": "Delete confirmation envelope."
       },
+      "api_deejaytools__routers__fx__DeletedData": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "description": "Always true."
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "DeletedData",
+        "description": "Confirmation of a delete."
+      },
       "api_deejaytools__routers__fx__DeletedResponse": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/DeletedData",
+            "$ref": "#/components/schemas/api_deejaytools__routers__fx__DeletedData",
             "description": "Confirmation."
           },
           "meta": {
@@ -17430,6 +19065,303 @@
           "fx_song_id"
         ],
         "title": "AddEventFxBody",
+        "type": "object"
+      },
+      "ParseBody": {
+        "description": "Body of ``POST .../dj-songs/parse``.",
+        "properties": {
+          "text": {
+            "description": "The exported file's text, or rows pasted from DJ software.",
+            "title": "Text",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The file's name, when it came from a file: helps tell its format.",
+            "title": "Filename"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Force a format: one of vdj_m3u, m3u, csv, tsv, text.",
+            "title": "Format"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ParseBody",
+        "type": "object"
+      },
+      "ImportSong": {
+        "description": "One song of an import, as the person reviewed it.",
+        "properties": {
+          "title": {
+            "description": "Title.",
+            "title": "Title",
+            "type": "string"
+          },
+          "artist": {
+            "default": "",
+            "description": "Artist.",
+            "title": "Artist",
+            "type": "string"
+          },
+          "remix": {
+            "default": "",
+            "description": "Remix or version.",
+            "title": "Remix",
+            "type": "string"
+          },
+          "raw": {
+            "default": "",
+            "description": "The line it came from.",
+            "title": "Raw",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "description": "Song file path, when the list carried one.",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ImportSong",
+        "type": "object"
+      },
+      "ImportBody": {
+        "description": "Body of ``PUT .../dj-songs/import`` and of its preview: the whole list\nfor one division, in order.",
+        "properties": {
+          "division": {
+            "description": "The division the songs are for.",
+            "title": "Division",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Level, as the event names it.",
+            "title": "Level"
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Contest type, as the event names it (e.g. Jack & Jill).",
+            "title": "Contest Type"
+          },
+          "entries": {
+            "description": "The whole list, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ImportSong"
+            },
+            "maxItems": 2000,
+            "title": "Entries",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The preview's fingerprint: refuses (409) a list changed since.",
+            "title": "Fingerprint"
+          },
+          "split": {
+            "description": "Entries the preview proposed as renamed to remove and add instead.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Split",
+            "type": "array"
+          }
+        },
+        "required": [
+          "division",
+          "entries"
+        ],
+        "title": "ImportBody",
+        "type": "object"
+      },
+      "AddBody": {
+        "description": "Body of ``POST .../dj-songs``: one song added by hand.",
+        "properties": {
+          "division": {
+            "description": "Division.",
+            "title": "Division",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Level.",
+            "title": "Level"
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Contest type.",
+            "title": "Contest Type"
+          },
+          "title": {
+            "description": "Title.",
+            "title": "Title",
+            "type": "string"
+          },
+          "artist": {
+            "default": "",
+            "description": "Artist.",
+            "title": "Artist",
+            "type": "string"
+          },
+          "remix": {
+            "default": "",
+            "description": "Remix or version.",
+            "title": "Remix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "division",
+          "title"
+        ],
+        "title": "AddBody",
+        "type": "object"
+      },
+      "PatchBody": {
+        "description": "Body of ``PATCH .../dj-songs/{entry_id}``: fields not sent stay.",
+        "properties": {
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Division.",
+            "title": "Division"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Level; empty clears it.",
+            "title": "Level"
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Contest type; empty clears it.",
+            "title": "Contest Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Title.",
+            "title": "Title"
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Artist.",
+            "title": "Artist"
+          },
+          "remix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Remix or version.",
+            "title": "Remix"
+          }
+        },
+        "title": "PatchBody",
         "type": "object"
       },
       "CreateSongBody": {

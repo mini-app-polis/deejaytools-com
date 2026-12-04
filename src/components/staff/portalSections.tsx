@@ -1,3 +1,5 @@
+import AllDjSongsSection from "@/components/djSongs/AllDjSongsSection";
+import DjSongsSection from "@/components/djSongs/DjSongsSection";
 import CheckinForSection from "@/components/staff/CheckinForSection";
 import DriveFolderSection from "@/components/staff/DriveFolderSection";
 import EventDetailsSection from "@/components/staff/EventDetailsSection";
@@ -35,6 +37,10 @@ const RENDER: Record<string, PortalSection["render"]> = {
   ),
   event: (event: ApiEvent, setEvent) => <EventDetailsSection event={event} onUpdated={setEvent} />,
   staff: (event) => <EventStaffSection event={event} />,
+  // Music Reporting: each person's own planned songs, and every DJ's for the
+  // event's managers.
+  "dj-songs": (event) => <DjSongsSection event={event} />,
+  "all-dj-songs": (event) => <AllDjSongsSection event={event} />,
 };
 
 function sections(role: keyof typeof PORTAL_SECTION_LINKS): PortalSection[] {
