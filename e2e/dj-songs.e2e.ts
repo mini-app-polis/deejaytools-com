@@ -3,14 +3,15 @@ import { e2eConfig } from "./env";
 import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
 
 /**
- * Music Reporting with real DJ-software exports (e2e/files: VirtualDJ files
- * kept in their real structure, with invented names and paths).
+ * Music Reporting with real DJ-software exports (e2e/files: VirtualDJ and
+ * djay Pro files kept in their real structure, with invented names and paths).
  *
  * The admin test user's list for the event is the CSV export, put in through
  * the API. The staff test user, granted the dj role, imports the .m3u export
  * on My DJ songs: chooses the file, reads it, reviews the changes and applies
  * them, then sees the routines another DJ has too, as song text only. They
- * import an edited export again and see it reconciled. The admin then sees
+ * import an edited export again and see it reconciled, then a djay Pro set
+ * into a second division. The admin then sees
  * both lists and the matches on All DJ songs.
  */
 const TIMEZONE = "America/Chicago";
@@ -22,6 +23,7 @@ const OTHER_DIVISION = "Pairs Showcase";
 const file = (name: string) => readFileSync(new URL(`./files/${name}`, import.meta.url), "utf-8");
 const ROUTINES = file("vdj_routines.m3u");
 const FOLLOWERAM = file("vdj_followeram.csv");
+const DJAY_SET = file("djay_set.csv");
 
 /** The routines file with Beast Mode taken out of the set. */
 function withoutBeastMode(text: string): string {
@@ -92,12 +94,12 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await page.goto(`/staff/dj-songs?event=${encodeURIComponent(eventId!)}`);
   await expect(page.getByText("Import from your DJ software")).toBeVisible();
 
-  const importFile = async (name: string, text: string) => {
+  const importFile = async (name: string, text: string, division = DIVISION) => {
     // The import's Division: the first of two (the other adds one song by hand).
-    await page.getByLabel("Division", { exact: true }).first().fill(DIVISION);
+    await page.getByLabel("Division", { exact: true }).first().fill(division);
     await page.getByLabel("Playlist file").setInputFiles({
       name,
-      mimeType: "audio/x-mpegurl",
+      mimeType: name.endsWith(".csv") ? "text/csv" : "audio/x-mpegurl",
       buffer: Buffer.from(text, "utf-8"),
     });
     await expect(page.getByLabel("Or paste the songs")).not.toHaveValue("");
@@ -132,6 +134,17 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(page.getByText(`Imported 11 songs for ${DIVISION}`)).toBeVisible();
   await expect(list.getByRole("heading")).toContainText("11 songs");
   await expect(list).not.toContainText("Beast Mode");
+
+  // A djay Pro set into a second division: every play, both decks' repeats too.
+  await importFile("DJ_Set.csv", DJAY_SET, "Routines");
+  await expect(page.getByText("Read 16 songs.")).toBeVisible();
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(plan).toContainText("0 songs unchanged · 0 renamed · 16 added · 0 removed");
+  await page.getByRole("button", { name: "Apply changes" }).click();
+  await expect(page.getByText("Imported 16 songs for Routines")).toBeVisible();
+  const djay = page.getByRole("region", { name: "Routines", exact: true });
+  await expect(djay.getByRole("heading")).toContainText("16 songs");
+  await expect(djay.getByText("JustMightChoreo")).toHaveCount(2);
 });
 
 test("the admin sees every DJ's list and the matches across them", async ({ page }) => {
@@ -140,5 +153,5 @@ test("the admin sees every DJ's list and the matches across them", async ({ page
   await page.goto(`/staff/all-dj-songs?event=${encodeURIComponent(eventId!)}`);
   await expect(page.getByText("Songs more than one DJ has (3)")).toBeVisible();
   await expect(page.getByRole("list", { name: "Matches across DJs" }).getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByText("Every song (33)")).toBeVisible();
+  await expect(page.getByText("Every song (49)")).toBeVisible();
 });

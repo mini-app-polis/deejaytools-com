@@ -1090,6 +1090,22 @@ describe("contract", () => {
     expect(parsed).toMatchObject({ format: "vdj_m3u", skipped: 1, unreadable: [] });
     const entries = parsed.entries.map((e) => ({ title: e.title, artist: e.artist, remix: e.remix, raw: e.raw, path: e.path }));
     expect(entries.map((e) => e.title)).toEqual(["Contract Opener", "Contract Anthem"]);
+    // A djay Pro set names each file by URL: read as the local path.
+    const djay = await ledger.hit(endpoints.events.parseDjSongs, {
+      ...ev,
+      body: {
+        text: [
+          '"Title","Artist","Album","Time","BPM","Key","URL","Start Time","Deck"',
+          '"Contract Opener","Contract Artist","Contract Album","03:16","108.0","Db","file:///Users/demo/Music/Contract%20Opener.mp3","2026-11-22T18:38:30Z","1"',
+          "",
+        ].join("\n"),
+        filename: "DJ_Set.csv",
+      },
+    });
+    expect(djay).toMatchObject({ format: "csv", skipped: 0, unreadable: [] });
+    expect(djay.entries.map((e) => [e.title, e.artist, e.path])).toEqual([
+      ["Contract Opener", "Contract Artist", "/Users/demo/Music/Contract Opener.mp3"],
+    ]);
     const body = { division: "Contract Division", level: "Novice", contest_type: "Jack & Jill", entries };
     const plan = await ledger.hit(endpoints.events.previewDjSongsImport, { ...ev, body });
     expect(plan.counts).toEqual({ kept: 0, renamed: 0, added: 2, removed: 0 });
