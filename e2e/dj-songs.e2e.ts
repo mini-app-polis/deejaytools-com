@@ -111,7 +111,8 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(page.getByText("Read 12 songs · 2 placeholders left out")).toBeVisible();
   await expect(page.getByLabel("Keep Theo Corbin & Beatriz Varga")).toBeChecked();
   await page.getByRole("button", { name: "Review changes" }).click();
-  const plan = page.getByLabel("Changes this import will make");
+  // The plan is a labelled <div>, which getByLabel does not match.
+  const plan = page.locator('[aria-label="Changes this import will make"]');
   await expect(plan).toContainText("0 songs unchanged · 0 renamed · 12 added · 0 removed");
   await page.getByRole("button", { name: "Apply changes" }).click();
   await expect(page.getByText(`Imported 12 songs for ${DIVISION}`)).toBeVisible();
