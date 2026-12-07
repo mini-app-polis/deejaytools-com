@@ -1,3 +1,11 @@
+# [2.70.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.69.0...v2.70.0) (2026-12-07)
+
+
+### Features
+
+* **dj-songs:** set every ticked song at once, show songs planned twice, and let admins work on a DJ's list ([537e027](https://github.com/mini-app-polis/deejaytools-com/commit/537e0273520120671bed046e94c62ddf04817b8b))
+* **dj-songs:** show songs planned twice, and let admins work on a DJ's list ([850ff59](https://github.com/mini-app-polis/deejaytools-com/commit/850ff59996984c195dc558b4bc25346db0dcf426))
+
 # [2.69.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.68.0...v2.69.0) (2026-12-07)
 
 
