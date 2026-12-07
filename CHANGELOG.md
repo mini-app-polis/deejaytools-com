@@ -1,3 +1,12 @@
+## [2.67.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.67.0...v2.67.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 9 updates ([50b5191](https://github.com/mini-app-polis/deejaytools-com/commit/50b5191fd96d6b01e0720347beb03683f06b825b))
+* **deps:** patch vulnerable dependencies (minimatch) ([746df6e](https://github.com/mini-app-polis/deejaytools-com/commit/746df6e622a4525433519ef9afd0e451c5008ee1))
+* **dj-songs:** say which import fields are required and what each part means ([cca7897](https://github.com/mini-app-polis/deejaytools-com/commit/cca7897eb258fedfab1ee3da5efe6053d89a96d3))
+
 # [2.67.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.66.2...v2.67.0) (2026-12-04)
 
 
