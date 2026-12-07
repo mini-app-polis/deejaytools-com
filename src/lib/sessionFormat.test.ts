@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDateTimeShort,
   formatSessionTitle,
+  formatSessionTitleWithEvent,
   formatTimeOnly,
   formatTimezoneAbbr,
 } from "./sessionFormat";
@@ -41,6 +42,21 @@ describe("formatTimeOnly", () => {
     const ts = new Date("2026-04-27T12:00:00Z").getTime();
     expect(() => formatTimeOnly(ts)).not.toThrow();
     expect(() => formatTimeOnly(ts, null)).not.toThrow();
+  });
+});
+
+describe("formatSessionTitleWithEvent", () => {
+  it("tells apart two events' sessions at the same time", () => {
+    const at = { floor_trial_starts_at: Date.UTC(2026, 4, 23, 17, 0), event_timezone: "America/Chicago" };
+    const events = [
+      { id: "a", name: "Spring Swing" },
+      { id: "b", name: "The Open" },
+    ];
+    const title = formatSessionTitle(at, at.event_timezone);
+    expect(formatSessionTitleWithEvent({ ...at, event_id: "a" }, events)).toBe(`${title} · Spring Swing`);
+    expect(formatSessionTitleWithEvent({ ...at, event_id: "b" }, events)).toBe(`${title} · The Open`);
+    expect(formatSessionTitleWithEvent({ ...at, event_id: null }, events)).toBe(title);
+    expect(formatSessionTitleWithEvent({ ...at, event_id: "a" }, [])).toBe(title);
   });
 });
 

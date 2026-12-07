@@ -107,3 +107,16 @@ export function formatSessionTitle(session: SessionTimes, timeZone?: string | nu
   });
   return `${dayOfWeek} - ${time} - ${date}`;
 }
+
+/**
+ * A session's title with its event, for a list across events: two events can
+ * have sessions at the same time. The title alone until `events` has its event.
+ */
+export function formatSessionTitleWithEvent(
+  session: SessionTimes & { event_id: string | null; event_timezone: string | null },
+  events: readonly { id: string; name: string }[]
+): string {
+  const title = formatSessionTitle(session, session.event_timezone);
+  const event = events.find((e) => e.id === session.event_id);
+  return event ? `${title} · ${event.name}` : title;
+}
