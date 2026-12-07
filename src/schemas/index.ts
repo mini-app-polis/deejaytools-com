@@ -1030,8 +1030,15 @@ export type ApiParsedDjSongs = z.infer<typeof ApiParsedDjSongsSchema>;
 /** Level or contest type: optional, never null (the API refuses null); blank means none. */
 const djSongTag = z.string().trim().max(100).optional();
 
-/** One song of an import, as the person reviewed it. */
+/** A heat's number within its division; null for none. */
+const djSongHeat = z.number().int().min(1).max(999).nullable().optional();
+
+/** One song of an import, as the person reviewed it, and what it is for. */
 export const djSongImportEntrySchema = z.object({
+  division: z.string().trim().min(1).max(200).optional(),
+  level: djSongTag,
+  contest_type: djSongTag,
+  heat: djSongHeat,
   title: z.string().trim().min(1).max(300),
   artist: z.string().trim().max(300).optional(),
   remix: z.string().trim().max(200).optional(),
@@ -1040,9 +1047,12 @@ export const djSongImportEntrySchema = z.object({
 });
 export type DjSongImportEntry = z.infer<typeof djSongImportEntrySchema>;
 
-/** PUT /v1/events/:id/dj-songs/import and its preview: the caller's whole list for one division. */
+/**
+ * PUT /v1/events/:id/dj-songs/import and its preview: the caller's whole list
+ * for each division its songs name; the import's own is for songs that name none.
+ */
 export const importDjSongsBodySchema = z.object({
-  division: z.string().trim().min(1).max(200),
+  division: z.string().trim().min(1).max(200).optional(),
   level: djSongTag,
   contest_type: djSongTag,
   entries: z.array(djSongImportEntrySchema).max(2000),
@@ -1055,12 +1065,13 @@ export const addDjSongBodySchema = z.object({
   division: z.string().trim().min(1).max(200),
   level: djSongTag,
   contest_type: djSongTag,
+  heat: djSongHeat,
   title: z.string().trim().min(1).max(300),
   artist: z.string().trim().max(300).optional(),
   remix: z.string().trim().max(200).optional(),
 });
 
-/** PATCH /v1/events/:id/dj-songs/:entryId: fields not sent stay; an empty level or contest type clears it. */
+/** PATCH /v1/events/:id/dj-songs/:entryId: fields not sent stay; an empty level or contest type, or a null heat, clears it. */
 export const patchDjSongBodySchema = addDjSongBodySchema.partial();
 
 /** How sure a match between two people's songs is. */
@@ -1078,6 +1089,7 @@ export const ApiMyDjSongSchema = z.object({
   division: z.string(),
   level: z.string().nullable(),
   contest_type: z.string().nullable(),
+  heat: z.number().nullable(),
   position: z.number(),
   title: z.string(),
   artist: z.string(),
@@ -1088,12 +1100,19 @@ export const ApiMyDjSongSchema = z.object({
 });
 export type ApiMyDjSong = z.infer<typeof ApiMyDjSongSchema>;
 
-const PlanSongSchema = z.object({ title: z.string(), artist: z.string(), remix: z.string() });
+const PlanSongSchema = z.object({
+  title: z.string(),
+  artist: z.string(),
+  remix: z.string(),
+  division: z.string(),
+  heat: z.number().nullable(),
+});
 
-/** POST /v1/events/:id/dj-songs/import/preview: what importing a division's list would do. */
+/** POST /v1/events/:id/dj-songs/import/preview: what an import would do, across every division it names. */
 export const ApiDjSongImportPlanSchema = z.object({
   fingerprint: z.string(),
-  counts: z.object({ kept: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
+  counts: z.object({ kept: z.number(), moved: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
+  moved: z.array(PlanSongSchema.extend({ id: z.string(), from_heat: z.number().nullable() })),
   renamed: z.array(
     z.object({ id: z.string(), position: z.number(), from: PlanSongSchema, to: PlanSongSchema, ambiguous: z.boolean() })
   ),
@@ -1111,6 +1130,7 @@ export const ApiEventDjSongsSchema = z.object({
       division: z.string(),
       level: z.string().nullable(),
       contest_type: z.string().nullable(),
+      heat: z.number().nullable(),
       position: z.number(),
       title: z.string(),
       artist: z.string(),

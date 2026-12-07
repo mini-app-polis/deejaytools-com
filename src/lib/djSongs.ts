@@ -75,6 +75,70 @@ export function listText(list: { division: string; level: string | null; contest
   return [list.division, ...rest].join(" · ");
 }
 
+/** A heat as typed: digits only. */
+export function heatDigits(typed: string): string {
+  return typed.replace(/\D/g, "").slice(0, 3);
+}
+
+/** A typed heat's number, or null for none. */
+export function heatNumber(typed: string): number | null {
+  return Number(typed) || null;
+}
+
+/** What a song is for, as one line: "Novice JnJ, heat 2". */
+export function contestText(s: { division: string; heat: number | null }): string {
+  return s.heat ? `${s.division}, heat ${s.heat}` : s.division;
+}
+
+/** What a heading in a pasted list says about the songs under it. */
+interface Heading {
+  contestType?: string;
+  division?: string;
+  heat?: string;
+}
+
+const HEADING_CONTEST_TYPES: [RegExp, (typeof CONTEST_TYPES)[number]][] = [
+  [/\b(?:jnj|j ?& ?j|jack ?(?:&|and|n) ?jill)\b/i, "JnJ"],
+  [/\bstrictly\b/i, "Strictly"],
+];
+const HEADING_DIVISIONS: [RegExp, (typeof DIVISIONS)[number]][] = [
+  [/\bnewcomers?\b/i, "Newcomer"],
+  [/\bnovices?\b/i, "Novice"],
+  [/\bintermediates?\b/i, "Intermediate"],
+  [/\badvanced\b/i, "Advanced"],
+  [/\ball[ -]?stars?\b/i, "All Star"],
+  [/\bchampions?\b/i, "Champion"],
+  [/\binvitational\b/i, "Invitational"],
+];
+
+/**
+ * A line that only says what the songs under it are for ("Heat 1", "Novice
+ * JnJ - Heat 2"), or null for anything else: a line with any other word in it
+ * may be a song, and is left for the person to see.
+ */
+export function readHeading(line: string): Heading | null {
+  const heading: Heading = {};
+  let rest = line;
+  const heat = /\bheat ?#? ?(\d{1,3})\b/i.exec(rest);
+  if (heat) {
+    heading.heat = String(Number(heat[1]));
+    rest = rest.replace(heat[0], " ");
+  }
+  for (const [pattern, name] of HEADING_CONTEST_TYPES) {
+    if (!heading.contestType && pattern.test(rest)) {
+      heading.contestType = name;
+      rest = rest.replace(pattern, " ");
+    }
+  }
+  for (const [pattern, name] of HEADING_DIVISIONS) {
+    if (!heading.division && pattern.test(rest)) {
+      heading.division = name;
+      rest = rest.replace(pattern, " ");
+    }
+  }
+  return Object.keys(heading).length > 0 && !/[\p{L}\p{N}]/u.test(rest) ? heading : null;
+}
+
 /** A row of an import being reviewed: what the parser read, as the person fixed it. */
 export interface ImportRow {
   /** Stable key for React and edits: the parsed line, or a counter. */
@@ -84,21 +148,81 @@ export interface ImportRow {
   remix: string;
   raw: string;
   path: string;
+  /** What it is for. */
+  contest: ContestChoice;
+  /** The heat as typed; blank for none. */
+  heat: string;
+  /** The heat came from a heading in the list: filling down leaves it. */
+  heatFromHeading: boolean;
   /** Left out of the import by the person. */
   dropped: boolean;
 }
 
-/** The parser's songs as rows to review. */
-export function rowsFromParsed(parsed: ApiParsedDjSongs): ImportRow[] {
-  return parsed.entries.map((e, i) => ({
-    key: `${e.line}-${i}`,
-    title: e.title,
-    artist: e.artist,
-    remix: e.remix,
-    raw: e.raw,
-    path: e.path,
-    dropped: false,
-  }));
+const songKey = (s: { title: string; artist: string }) => `${s.title}\n${s.artist}`.trim().toLocaleLowerCase();
+
+/**
+ * The parser's songs as rows to review, each with what it is for as far as
+ * that is known: from the headings above it in the list, else from where the
+ * caller already has that song (`mine`), so importing a list again does not
+ * ask for it all again. A song they have in two places is left to them.
+ */
+export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjSong[] = []): ImportRow[] {
+  const known = new Map<string, ApiMyDjSong | null>();
+  for (const song of mine) known.set(songKey(song), known.has(songKey(song)) ? null : song);
+
+  const lines = [
+    ...parsed.entries.map((entry, i) => ({ line: entry.line, text: entry.raw, entry, i })),
+    ...parsed.unreadable.map((u) => ({ line: u.line, text: u.text, entry: null, i: 0 })),
+  ].sort((a, b) => a.line - b.line);
+
+  const rows: ImportRow[] = [];
+  let above: Heading = {};
+  for (const { text, line, entry: e, i } of lines) {
+    const heading = readHeading(text);
+    if (heading) {
+      // A new contest starts with no heat; a heat is within the contest above it.
+      const contest = heading.contestType || heading.division;
+      above = contest ? { ...above, heat: undefined, ...heading } : { ...above, ...heading };
+      continue;
+    }
+    if (!e) continue;
+    const was = known.get(songKey(e));
+    const wasFor = was && choiceOfList({ division: was.division, level: was.level, contestType: was.contest_type });
+    const named = above.contestType || above.division;
+    rows.push({
+      key: `${line}-${i}`,
+      title: e.title,
+      artist: e.artist,
+      remix: e.remix,
+      raw: e.raw,
+      path: e.path,
+      contest: named
+        ? { ...NO_CONTEST, contestType: above.contestType ?? "", division: above.division ?? "" }
+        : (wasFor ?? NO_CONTEST),
+      heat: above.heat ?? (named || !was?.heat ? "" : String(was.heat)),
+      heatFromHeading: above.heat !== undefined,
+      dropped: false,
+    });
+  }
+  return rows;
+}
+
+/** The lines that gave no song, without the headings. */
+export function unreadLines(parsed: ApiParsedDjSongs): ApiParsedDjSongs["unreadable"] {
+  return parsed.unreadable.filter((u) => !readHeading(u.text));
+}
+
+/**
+ * Every row below `key` given what that one is for. A heat the list's own
+ * headings gave stays: a list headed by heat alone needs only its contest.
+ */
+export function fillDown(rows: readonly ImportRow[], key: string): ImportRow[] {
+  const at = rows.findIndex((r) => r.key === key);
+  const from = rows[at];
+  if (!from) return [...rows];
+  return rows.map((r, i) =>
+    i > at ? { ...r, contest: from.contest, heat: r.heatFromHeading ? r.heat : from.heat } : r
+  );
 }
 
 /** Every row with title and artist swapped: for a list whose tool wrote them the other way round. */
@@ -106,11 +230,28 @@ export function swapTitleAndArtist(rows: readonly ImportRow[]): ImportRow[] {
   return rows.map((r) => ({ ...r, title: r.artist, artist: r.title }));
 }
 
-/** The rows the import sends: not dropped, with a title. */
-export function importEntries(rows: readonly ImportRow[]): DjSongImportEntry[] {
-  return rows
-    .filter((r) => !r.dropped && r.title.trim())
-    .map((r) => ({ title: r.title.trim(), artist: r.artist.trim(), remix: r.remix.trim(), raw: r.raw, path: r.path }));
+/** The rows to import: not dropped, with a title. */
+export function rowsToImport(rows: readonly ImportRow[]): ImportRow[] {
+  return rows.filter((r) => !r.dropped && r.title.trim());
+}
+
+/** The songs the import sends, or null while one of them has no contest yet. */
+export function importEntries(rows: readonly ImportRow[]): DjSongImportEntry[] | null {
+  const entries: DjSongImportEntry[] = [];
+  for (const r of rowsToImport(rows)) {
+    const list = contestList(r.contest);
+    if (!list) return null;
+    entries.push({
+      ...list,
+      heat: heatNumber(r.heat),
+      title: r.title.trim(),
+      artist: r.artist.trim(),
+      remix: r.remix.trim(),
+      raw: r.raw,
+      path: r.path,
+    });
+  }
+  return entries;
 }
 
 /** A song as one line: "Artist - Title (Remix)", as the API shows other people's songs. */
@@ -127,6 +268,11 @@ export interface DivisionGroup {
   songs: ApiMyDjSong[];
 }
 
+/** Heats in number order, songs with none last; a heat's songs in list order. */
+function byHeat(a: ApiMyDjSong, b: ApiMyDjSong): number {
+  return (a.heat ?? Infinity) === (b.heat ?? Infinity) ? a.position - b.position : (a.heat ?? Infinity) - (b.heat ?? Infinity);
+}
+
 /** The caller's songs by division (compared ignoring case), divisions in name order. */
 export function groupByDivision(songs: readonly ApiMyDjSong[]): DivisionGroup[] {
   const groups = new Map<string, DivisionGroup>();
@@ -137,7 +283,7 @@ export function groupByDivision(songs: readonly ApiMyDjSong[]): DivisionGroup[] 
     groups.set(key, group);
   }
   return [...groups.values()]
-    .map((g) => ({ ...g, songs: [...g.songs].sort((a, b) => a.position - b.position) }))
+    .map((g) => ({ ...g, songs: [...g.songs].sort(byHeat) }))
     .sort((a, b) => a.division.localeCompare(b.division));
 }
 
@@ -155,18 +301,25 @@ export function strongestLevel(levels: readonly DjSongMatchLevel[]): DjSongMatch
   return LEVEL_ORDER.find((l) => levels.includes(l)) ?? null;
 }
 
-/** An import plan as the shared plan view reads it. */
+/** An import plan as the shared plan view reads it: each song with what it is for. */
 export function planViewProps(plan: ApiDjSongImportPlan) {
+  const text = (s: ApiDjSongImportPlan["renamed"][number]["from"]) => `${songText(s)} · ${contestText(s)}`;
   return {
     counts: plan.counts,
+    moved: plan.moved.map((m) => ({
+      id: m.id,
+      from: { text: m.from_heat ? `heat ${m.from_heat}` : "in no heat" },
+      to: { text: text(m) },
+      ambiguous: false,
+    })),
     renamed: plan.renamed.map((r) => ({
       id: r.id,
-      from: { text: songText(r.from) },
-      to: { text: songText(r.to) },
+      from: { text: text(r.from) },
+      to: { text: text(r.to) },
       ambiguous: r.ambiguous,
     })),
-    added: plan.added.map((a) => ({ text: songText(a) })),
-    removed: plan.removed.map((r) => ({ id: r.id, text: songText(r) })),
+    added: plan.added.map((a) => ({ text: text(a) })),
+    removed: plan.removed.map((r) => ({ id: r.id, text: text(r) })),
   };
 }
 

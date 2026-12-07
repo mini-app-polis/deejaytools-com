@@ -6,15 +6,18 @@ import {
   contestList,
   divisionsOf,
   djsOf,
+  fillDown,
   groupByDivision,
   importEntries,
   listText,
   matchRows,
   planViewProps,
+  readHeading,
   rowsFromParsed,
   songText,
   strongestLevel,
   swapTitleAndArtist,
+  unreadLines,
 } from "./djSongs";
 import type { ApiEventDjSongs, ApiMyDjSong } from "@/schemas";
 
@@ -25,6 +28,7 @@ function mine(over: Partial<ApiMyDjSong>): ApiMyDjSong {
     division: "Novice",
     level: null,
     contest_type: null,
+    heat: null,
     position: 0,
     title: "Neon Harbor",
     artist: "Juno Park",
@@ -51,7 +55,89 @@ describe("djSongs", () => {
     expect(rows.map((r) => r.key)).toEqual(["1-0", "3-1"]);
     expect(swapTitleAndArtist(rows)[0]).toMatchObject({ title: "Juno Park", artist: "Neon Harbor" });
     const kept = importEntries([{ ...rows[0], title: "  Neon Harbour " }, { ...rows[1], dropped: true }, { ...rows[1], key: "x", title: " " }]);
-    expect(kept).toEqual([{ title: "Neon Harbour", artist: "Juno Park", remix: "", raw: "#EXTVDJ:a", path: "/m/a.mp3" }]);
+    expect(kept).toBeNull(); // no contest yet
+    const placed = { ...rows[0], title: "  Neon Harbour ", contest: { ...NO_CONTEST, contestType: "JnJ", division: "Novice" }, heat: "2" };
+    expect(importEntries([placed, { ...rows[1], dropped: true }, { ...rows[1], key: "x", title: " " }])).toEqual([
+      { division: "Novice JnJ", level: "Novice", contest_type: "JnJ", heat: 2, title: "Neon Harbour", artist: "Juno Park", remix: "", raw: "#EXTVDJ:a", path: "/m/a.mp3" },
+    ]);
+  });
+
+  it("reads a line that only says what the songs under it are for", () => {
+    expect(readHeading("Heat 1")).toEqual({ heat: "1" });
+    expect(readHeading("  HEAT #02: ")).toEqual({ heat: "2" });
+    expect(readHeading("Novice JnJ - Heat 2")).toEqual({ division: "Novice", contestType: "JnJ", heat: "2" });
+    expect(readHeading("All-Stars Jack & Jill")).toEqual({ division: "All Star", contestType: "JnJ" });
+    expect(readHeading("Strictly (Champions)")).toEqual({ division: "Champion", contestType: "Strictly" });
+    // Anything more may be a song.
+    for (const line of ["", "---", "We Are The Champions", "Queen - Champion", "Heat Wave", "Novice JnJ Finals"]) {
+      expect(readHeading(line)).toBeNull();
+    }
+  });
+
+  it("gives each row what the headings above it say, else where the caller has the song", () => {
+    const entry = (line: number, title: string, raw = `A - ${title}`) => ({ line, raw, title, artist: "A", remix: "", path: "" });
+    const heading = (line: number, text: string) => ({ line, text, reason: "" });
+    const parsed = (entries: ReturnType<typeof entry>[], unreadable: ReturnType<typeof heading>[]) => ({
+      format: "text",
+      entries,
+      unreadable,
+      skipped: 0,
+      notes: [],
+    });
+    const at = (rows: ReturnType<typeof rowsFromParsed>) =>
+      rows.map((r) => [r.title, contestList(r.contest)?.division ?? "", r.heat]);
+
+    const list = parsed(
+      [
+        entry(2, "One"),
+        // "Artist - Title" to the parser, a heading to a person.
+        entry(4, "Heat 1", "Advanced Strictly - Heat 1"),
+        entry(5, "Two"),
+        entry(7, "Three"),
+      ],
+      [heading(1, "Novice JnJ heat 3"), heading(3, "not a song"), heading(6, "Intermediate")]
+    );
+    expect(at(rowsFromParsed(list))).toEqual([
+      ["One", "Novice JnJ", "3"],
+      ["Two", "Advanced Strictly", "1"],
+      ["Three", "Intermediate Strictly", ""],
+    ]);
+    expect(unreadLines(list).map((u) => u.text)).toEqual(["not a song"]);
+
+    const was = { artist: "A", level: "Novice", contest_type: "JnJ", division: "Novice JnJ" };
+    const mineNow = [
+      mine({ ...was, id: "1", title: "one", heat: 2 }),
+      mine({ ...was, id: "2", title: "Two", heat: 1 }),
+      mine({ ...was, id: "3", title: "Two", heat: 2 }),
+    ];
+    const songs = [entry(2, "One"), entry(3, "Two"), entry(4, "Three")];
+    expect(at(rowsFromParsed(parsed(songs, []), mineNow))).toEqual([
+      ["One", "Novice JnJ", "2"],
+      ["Two", "", ""],
+      ["Three", "", ""],
+    ]);
+    // A heat above it wins; the contest is still the one the song is on.
+    expect(at(rowsFromParsed(parsed(songs, [heading(1, "Heat 4")]), mineNow))[0]).toEqual(["One", "Novice JnJ", "4"]);
+  });
+
+  it("fills a row's contest and heat down to every row below it", () => {
+    const rows = rowsFromParsed({
+      format: "text",
+      entries: [1, 2, 3].map((line) => ({ line, raw: "", title: `S${line}`, artist: "", remix: "", path: "" })),
+      unreadable: [],
+      skipped: 0,
+      notes: [],
+    });
+    const contest = { ...NO_CONTEST, contestType: "JnJ", division: "Novice" };
+    rows[1] = { ...rows[1], contest, heat: "2" };
+    expect(fillDown(rows, rows[1].key).map((r) => [r.contest.division, r.heat])).toEqual([
+      ["", ""],
+      ["Novice", "2"],
+      ["Novice", "2"],
+    ]);
+    // A heat from a heading in the list stays.
+    rows[2] = { ...rows[2], heat: "3", heatFromHeading: true };
+    expect(fillDown(rows, rows[1].key)[2]).toMatchObject({ contest, heat: "3" });
   });
 
   it("writes a song as one line", () => {
@@ -120,16 +206,21 @@ describe("djSongs", () => {
   });
 
   it("maps an import plan for the plan view", () => {
+    const where = { division: "Novice JnJ", heat: 1 };
     const props = planViewProps({
       fingerprint: "f",
-      counts: { kept: 1, renamed: 1, added: 1, removed: 1 },
-      renamed: [{ id: "r", position: 0, from: { title: "A", artist: "X", remix: "" }, to: { title: "B", artist: "X", remix: "" }, ambiguous: true }],
-      added: [{ position: 1, title: "C", artist: "", remix: "" }],
-      removed: [{ id: "d", title: "D", artist: "Y", remix: "Mix" }],
+      counts: { kept: 1, moved: 1, renamed: 1, added: 1, removed: 1 },
+      moved: [{ id: "m", title: "M", artist: "Z", remix: "", division: "Novice JnJ", from_heat: null, heat: 2 }],
+      renamed: [{ id: "r", position: 0, from: { title: "A", artist: "X", remix: "", ...where }, to: { title: "B", artist: "X", remix: "", ...where }, ambiguous: true }],
+      added: [{ position: 1, title: "C", artist: "", remix: "", ...where }],
+      removed: [{ id: "d", title: "D", artist: "Y", remix: "Mix", division: "Masters", heat: null }],
     });
-    expect(props.renamed[0]).toEqual({ id: "r", from: { text: "X - A" }, to: { text: "X - B" }, ambiguous: true });
-    expect(props.added).toEqual([{ text: "C" }]);
-    expect(props.removed).toEqual([{ id: "d", text: "Y - D (Mix)" }]);
+    expect(props.renamed[0]).toEqual({ id: "r", from: { text: "X - A · Novice JnJ, heat 1" }, to: { text: "X - B · Novice JnJ, heat 1" }, ambiguous: true });
+    expect(props.added).toEqual([{ text: "C · Novice JnJ, heat 1" }]);
+    expect(props.removed).toEqual([{ id: "d", text: "Y - D (Mix) · Masters" }]);
+    expect(props.moved).toEqual([
+      { id: "m", from: { text: "in no heat" }, to: { text: "Z - M · Novice JnJ, heat 2" }, ambiguous: false },
+    ]);
   });
 
   it("lists the managers' view: DJs, divisions and matches kept by a filter", () => {
@@ -139,6 +230,7 @@ describe("djSongs", () => {
       division,
       level: null,
       contest_type: null,
+      heat: null,
       position: 0,
       title: "Neon",
       artist: "Juno",

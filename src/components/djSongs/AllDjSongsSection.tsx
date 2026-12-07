@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
 const ALL = "__all__";
@@ -37,7 +37,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
     (dj === ALL || e.dj.id === dj) && (division === ALL || e.division.toLocaleLowerCase() === division.toLocaleLowerCase());
   const entries = data.entries.filter(keep);
   const matches = matchRows(data, keep);
-  const where = (e: Entry) => `${e.dj.name} · ${e.division}`;
+  const where = (e: Entry) => `${e.dj.name} · ${contestText(e)}`;
 
   return (
     <div className="space-y-4">
@@ -115,6 +115,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                   <tr className="border-b">
                     <th className="p-1">DJ</th>
                     <th className="p-1">Contest</th>
+                    <th className="p-1">Heat</th>
                     <th className="p-1">Song</th>
                   </tr>
                 </thead>
@@ -125,6 +126,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                       <td className="p-1">
                         {listText({ division: e.division, level: e.level, contestType: e.contest_type })}
                       </td>
+                      <td className="p-1">{e.heat ?? ""}</td>
                       <td className="p-1">{songText(e)}</td>
                     </tr>
                   ))}

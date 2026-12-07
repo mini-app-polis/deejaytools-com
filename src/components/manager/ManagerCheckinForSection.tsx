@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { TabsContent } from "@/components/ui/tabs";
 import { toastFirstError } from "@/lib/formErrors";
-import { formatSessionTitle } from "@/lib/sessionFormat";
+import { formatSessionTitleWithEvent } from "@/lib/sessionFormat";
 import PersonPicker from "@/components/staff/PersonPicker";
 import { FIELD_LABEL_CLASS } from "@/lib/formFields";
 
@@ -38,6 +38,7 @@ type CheckinForValues = z.output<typeof checkinForSchema>;
 export default function ManagerCheckinForSection() {
   const sessionsQuery = useEndpointQuery(endpoints.sessions.list, { withToken: true });
   const sessions = sessionsQuery.data ?? null;
+  const events = useEndpointQuery(endpoints.events.list).data ?? [];
 
   const form = useForm<CheckinForForm, unknown, CheckinForValues>({
     resolver: zodResolver(checkinForSchema),
@@ -156,7 +157,7 @@ export default function ManagerCheckinForSection() {
                           ariaLabel="Session"
                           options={cfActiveSessions.map((s) => ({
                             value: s.id,
-                            label: formatSessionTitle(s, s.event_timezone),
+                            label: formatSessionTitleWithEvent(s, events),
                           }))}
                           value={field.value}
                           onChange={field.onChange}

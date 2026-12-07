@@ -6779,8 +6779,8 @@
         "tags": [
           "dj-songs"
         ],
-        "summary": "Preview importing the caller's list for one division",
-        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for the division kept, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event.",
+        "summary": "Preview importing the caller's songs",
+        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each division the import names kept, given another heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event.",
         "operationId": "preview_dj_songs_import_v1_events__id__dj_songs_import_preview_post",
         "parameters": [
           {
@@ -6890,8 +6890,8 @@
         "tags": [
           "dj-songs"
         ],
-        "summary": "Import the caller's list for one division",
-        "description": "Replaces the caller's list for the division with entries, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for that division are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event.",
+        "summary": "Import the caller's songs",
+        "description": "Each song names the division and heat it is for (or takes the import's division). Replaces the caller's list for each division named with its songs, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for those divisions are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event.",
         "operationId": "import_dj_songs_v1_events__id__dj_songs_import_put",
         "parameters": [
           {
@@ -7222,7 +7222,7 @@
           "dj-songs"
         ],
         "summary": "Edit one of the caller's songs",
-        "description": "Changes the fields sent; the rest stay. An empty level or contest type clears it. Only the song's owner may change it (403 for anyone else's). Its identity across re-imports is unchanged, so a hand edit survives importing the list again. Requires deejaytools.dj-songs.write on the event.",
+        "description": "Changes the fields sent; the rest stay. An empty level or contest type, or a null heat, clears it; another division puts it at the end of that list. Only the song's owner may change it (403 for anyone else's). Its identity across re-imports is unchanged, so a hand edit survives importing the list again. Requires deejaytools.dj-songs.write on the event.",
         "operationId": "patch_dj_song_v1_events__id__dj_songs__entry_id__patch",
         "parameters": [
           {
@@ -13227,6 +13227,18 @@
             "title": "Contest Type",
             "description": "Contest type."
           },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          },
           "position": {
             "type": "integer",
             "title": "Position",
@@ -13675,6 +13687,14 @@
           "counts": {
             "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanCounts"
           },
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMove"
+            },
+            "type": "array",
+            "title": "Moved",
+            "description": "Entries given another heat."
+          },
           "renamed": {
             "items": {
               "$ref": "#/components/schemas/api_deejaytools__routers__dj_songs__PlanRename"
@@ -13704,12 +13724,13 @@
         "required": [
           "fingerprint",
           "counts",
+          "moved",
           "renamed",
           "added",
           "removed"
         ],
         "title": "ImportPlanData",
-        "description": "What importing a division's list would do."
+        "description": "What an import would do, across every division it names."
       },
       "ImportPlanResponse": {
         "properties": {
@@ -14343,6 +14364,18 @@
             "title": "Contest Type",
             "description": "Contest type."
           },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          },
           "position": {
             "type": "integer",
             "title": "Position",
@@ -14829,6 +14862,69 @@
         "title": "PartnershipResponse",
         "description": "One managed partnership."
       },
+      "PlanMove": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title."
+          },
+          "artist": {
+            "type": "string",
+            "title": "Artist",
+            "description": "Artist."
+          },
+          "remix": {
+            "type": "string",
+            "title": "Remix",
+            "description": "Remix."
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "The division it is for."
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Entry id."
+          },
+          "from_heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Heat",
+            "description": "Its heat now; null for none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "artist",
+          "remix",
+          "division",
+          "id"
+        ],
+        "title": "PlanMove",
+        "description": "An entry the import leaves as it is but for its heat."
+      },
       "PlanNames": {
         "properties": {
           "division": {
@@ -14878,13 +14974,31 @@
             "type": "string",
             "title": "Remix",
             "description": "Remix."
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "The division it is for."
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
           }
         },
         "type": "object",
         "required": [
           "title",
           "artist",
-          "remix"
+          "remix",
+          "division"
         ],
         "title": "PlanSong",
         "description": "A song in an import plan."
@@ -17841,6 +17955,23 @@
             "title": "Remix",
             "description": "Remix."
           },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "The division it is for."
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          },
           "position": {
             "type": "integer",
             "title": "Position",
@@ -17852,6 +17983,7 @@
           "title",
           "artist",
           "remix",
+          "division",
           "position"
         ],
         "title": "PlanAdd",
@@ -17863,6 +17995,11 @@
             "type": "integer",
             "title": "Kept",
             "description": "Unchanged."
+          },
+          "moved": {
+            "type": "integer",
+            "title": "Moved",
+            "description": "Unchanged but for their heat."
           },
           "renamed": {
             "type": "integer",
@@ -17883,6 +18020,7 @@
         "type": "object",
         "required": [
           "kept",
+          "moved",
           "renamed",
           "added",
           "removed"
@@ -17907,6 +18045,23 @@
             "title": "Remix",
             "description": "Remix."
           },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "The division it is for."
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          },
           "id": {
             "type": "string",
             "title": "Id",
@@ -17918,6 +18073,7 @@
           "title",
           "artist",
           "remix",
+          "division",
           "id"
         ],
         "title": "PlanRemove",
@@ -19109,8 +19265,62 @@
         "type": "object"
       },
       "ImportSong": {
-        "description": "One song of an import, as the person reviewed it.",
+        "description": "One song of an import, as the person reviewed it, and what it is for.",
         "properties": {
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The division it is for. Absent: the import's.",
+            "title": "Division"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Level, as the event names it. Read with division.",
+            "title": "Level"
+          },
+          "contest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Contest type, as the event names it. Read with division.",
+            "title": "Contest Type"
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "maximum": 999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Heat number; null for none. Absent: a kept song keeps its heat.",
+            "title": "Heat"
+          },
           "title": {
             "description": "Title.",
             "title": "Title",
@@ -19148,12 +19358,20 @@
         "type": "object"
       },
       "ImportBody": {
-        "description": "Body of ``PUT .../dj-songs/import`` and of its preview: the whole list\nfor one division, in order.",
+        "description": "Body of ``PUT .../dj-songs/import`` and of its preview: the whole list,\nin order, for each division it names.",
         "properties": {
           "division": {
-            "description": "The division the songs are for.",
-            "title": "Division",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The division of every song that names none. With no songs for it, its list is emptied.",
+            "title": "Division"
           },
           "level": {
             "anyOf": [
@@ -19214,7 +19432,6 @@
           }
         },
         "required": [
-          "division",
           "entries"
         ],
         "title": "ImportBody",
@@ -19253,6 +19470,21 @@
             "default": null,
             "description": "Contest type.",
             "title": "Contest Type"
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "maximum": 999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Heat number; null for none.",
+            "title": "Heat"
           },
           "title": {
             "description": "Title.",
@@ -19320,6 +19552,21 @@
             "default": null,
             "description": "Contest type; empty clears it.",
             "title": "Contest Type"
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "maximum": 999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Heat number; null clears it.",
+            "title": "Heat"
           },
           "title": {
             "anyOf": [

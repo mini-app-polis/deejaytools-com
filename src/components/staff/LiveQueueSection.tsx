@@ -11,7 +11,7 @@ import { useAuthMe } from "@/hooks/useAuthMe";
 import { useLiveQueues } from "@/hooks/useLiveQueues";
 import { richestEventRole } from "@/lib/eventRoles";
 import { compareSessionChrono } from "@/lib/chronoSort";
-import { formatSessionTitle } from "@/lib/sessionFormat";
+import { formatSessionTitle, formatSessionTitleWithEvent } from "@/lib/sessionFormat";
 import { songLabel } from "@/lib/songLabel";
 import { cn } from "@/lib/utils";
 import { isSessionToday } from "@/lib/zonedTime";
@@ -77,6 +77,8 @@ export default function LiveQueueSection({
     withToken: true,
   });
   const sessions = sessionsQuery.data ?? null;
+  // The cross-event list names each session's event.
+  const events = useEndpointQuery(endpoints.events.list, { enabled: !event }).data ?? NO_ROWS;
   const [ownId, setOwnId] = useState("");
   const sessionId = chosenId ?? ownId;
   const setSessionId = onSessionIdChange ?? setOwnId;
@@ -124,10 +126,10 @@ export default function LiveQueueSection({
     return listed.map((s) => ({
       value: s.id,
       label:
-        formatSessionTitle(s, s.event_timezone ?? event?.timezone) +
+        (event ? formatSessionTitle(s, s.event_timezone ?? event.timezone) : formatSessionTitleWithEvent(s, events)) +
         (s.status === "completed" || s.status === "cancelled" ? ` (${s.status})` : ""),
     }));
-  }, [sessions, today, event?.timezone]);
+  }, [sessions, today, event, events]);
 
   const session = sessions?.find((s) => s.id === sessionId) ?? null;
 

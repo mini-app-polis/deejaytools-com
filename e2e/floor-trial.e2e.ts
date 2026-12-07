@@ -8,6 +8,7 @@ import { Api, dateIn, expect, expectApiReachable, RUN_ID, signIn, test } from ".
  */
 const DIVISION = "Classic";
 const TIMEZONE = "America/Chicago";
+const EVENT_NAME = `E2E Suite ${RUN_ID}`;
 const LEADER_A = `E2E${RUN_ID}A`;
 const LEADER_B = `E2E${RUN_ID}B`;
 
@@ -20,7 +21,7 @@ test.beforeAll(async () => {
   // Yesterday through tomorrow: the session opens an hour ago and runs two
   // hours on, which can cross midnight either way.
   const event = await api.call<{ id: string }>("POST", "/v1/events", {
-    name: `E2E Suite ${RUN_ID}`,
+    name: EVENT_NAME,
     start_date: dateIn(TIMEZONE, -1),
     end_date: dateIn(TIMEZONE, 1),
     timezone: TIMEZONE,
@@ -77,7 +78,9 @@ test("the public session page shows everyone in the queue", async ({ page }) => 
 test("the manager runs the queue: complete the active run, the next one comes on", async ({ page }) => {
   await signIn(page, api.session.user.email);
   await page.goto("/manager/active-sessions");
-  await page.getByRole("radio", { name: formatSessionTitle(session, TIMEZONE) }).click();
+  // By its event too: the contract suite, which runs beside this one, may have
+  // a session that starts in the same minute.
+  await page.getByRole("radio", { name: `${formatSessionTitle(session, TIMEZONE)} · ${EVENT_NAME}` }).click();
 
   // The entry card holding a leader's name and the "Run complete" button:
   // the innermost element that has both.

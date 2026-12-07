@@ -165,7 +165,7 @@ test("at the desk, a manager uploads a dancer's song, checks them in, and works 
     await dancerResult().click();
     await page
       .getByRole("radiogroup", { name: "Session" })
-      .getByRole("radio", { name: formatSessionTitle(session, TIMEZONE) })
+      .getByRole("radio", { name: `${formatSessionTitle(session, TIMEZONE)} · ${EVENT_NAME}` })
       .click();
     // Songs are listed by the API's structured label, which names the routine.
     await page.getByRole("radiogroup", { name: "Song" }).getByRole("radio", { name: new RegExp(ROUTINE) }).click();
@@ -179,7 +179,7 @@ test("at the desk, a manager uploads a dancer's song, checks them in, and works 
 
   await test.step("on Active Sessions, move the entry ahead down", async () => {
     await page.goto("/manager/active-sessions");
-    await page.getByRole("radio", { name: formatSessionTitle(session, TIMEZONE) }).click();
+    await page.getByRole("radio", { name: `${formatSessionTitle(session, TIMEZONE)} · ${EVENT_NAME}` }).click();
     // The entry card naming the dancer and holding its own buttons.
     const entry = (name: string, button: string) =>
       page

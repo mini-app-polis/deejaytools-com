@@ -1106,17 +1106,35 @@ describe("contract", () => {
     expect(djay.entries.map((e) => [e.title, e.artist, e.path])).toEqual([
       ["Contract Opener", "Contract Artist", "/Users/demo/Music/Contract Opener.mp3"],
     ]);
-    const body = { division: "Contract Division", level: "Novice", contest_type: "Jack & Jill", entries };
+    // Each song names its own contest and heat: the second also in another contest.
+    const inDivision = { division: "Contract Division", level: "Novice", contest_type: "Jack & Jill" };
+    const inOther = { division: "Contract Strictly", level: "Advanced", contest_type: "Strictly" };
+    const body = {
+      entries: [
+        { ...entries[0], ...inDivision, heat: 1 },
+        { ...entries[1], ...inDivision, heat: 2 },
+        { ...entries[0], ...inOther, heat: null },
+      ],
+    };
     const plan = await ledger.hit(endpoints.events.previewDjSongsImport, { ...ev, body });
-    expect(plan.counts).toEqual({ kept: 0, renamed: 0, added: 2, removed: 0 });
+    expect(plan.counts).toEqual({ kept: 0, moved: 0, renamed: 0, added: 3, removed: 0 });
     const imported = await ledger.hit(endpoints.events.importDjSongs, {
       ...ev,
       body: { ...body, fingerprint: plan.fingerprint },
     });
-    expect(imported.map((r) => [r.title, r.position, r.level])).toEqual([
-      ["Contract Opener", 0, "Novice"],
-      ["Contract Anthem", 1, "Novice"],
+    expect(imported.map((r) => [r.division, r.heat, r.title, r.position, r.level])).toEqual([
+      ["Contract Division", 1, "Contract Opener", 0, "Novice"],
+      ["Contract Division", 2, "Contract Anthem", 1, "Novice"],
+      ["Contract Strictly", null, "Contract Opener", 0, "Advanced"],
     ]);
+    // One song to another heat.
+    const moved = await ledger.hit(endpoints.events.previewDjSongsImport, {
+      ...ev,
+      body: { entries: body.entries.map((e) => (e.heat === 2 ? { ...e, heat: 1 } : e)) },
+    });
+    expect(moved.counts).toEqual({ kept: 2, moved: 1, renamed: 0, added: 0, removed: 0 });
+    expect(moved.moved).toMatchObject([{ title: "Contract Anthem", from_heat: 2, heat: 1 }]);
+    await ledger.hit(endpoints.events.importDjSongs, { ...ev, body: { division: "Contract Strictly", entries: [] } });
     // A song by hand: added, edited, removed.
     const added = await ledger.hit(endpoints.events.addDjSong, {
       ...ev,
@@ -1124,9 +1142,9 @@ describe("contract", () => {
     });
     const edited = await ledger.hit(endpoints.events.updateDjSong, {
       params: { id: eventId, entryId: added.id },
-      body: { remix: "Contract Edit" },
+      body: { remix: "Contract Edit", heat: 3 },
     });
-    expect(edited).toMatchObject({ id: added.id, remix: "Contract Edit" });
+    expect(edited).toMatchObject({ id: added.id, remix: "Contract Edit", heat: 3 });
     await ledger.hit(endpoints.events.removeDjSong, { params: { id: eventId, entryId: added.id } });
 
     // A plain user is refused until granted the dj role, then shares one song.
