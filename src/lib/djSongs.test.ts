@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  NO_CONTEST,
+  OTHER,
+  choiceOfList,
+  contestList,
   divisionsOf,
   djsOf,
   groupByDivision,
   importEntries,
+  listText,
   matchRows,
   planViewProps,
   rowsFromParsed,
@@ -52,6 +57,49 @@ describe("djSongs", () => {
   it("writes a song as one line", () => {
     expect(songText({ title: "Neon", artist: "Juno" })).toBe("Juno - Neon");
     expect(songText({ title: "Neon", artist: "", remix: "Club" })).toBe("Neon (Club)");
+  });
+
+  it("names a list by its division and contest type together", () => {
+    expect(contestList({ ...NO_CONTEST, contestType: "JnJ", division: "All Star" })).toEqual({
+      division: "All Star JnJ",
+      level: "All Star",
+      contest_type: "JnJ",
+    });
+    expect(
+      contestList({ contestType: "Strictly", otherContestType: "left over", division: OTHER, otherDivision: " Masters " })
+    ).toEqual({ division: "Masters Strictly", level: "Masters", contest_type: "Strictly" });
+    expect(contestList({ ...NO_CONTEST, contestType: OTHER, otherContestType: "Pairs Showcase" })).toEqual({
+      division: "Pairs Showcase",
+      level: "",
+      contest_type: "Pairs Showcase",
+    });
+  });
+
+  it("names no list until both are picked and named", () => {
+    expect(contestList(NO_CONTEST)).toBeNull();
+    expect(contestList({ ...NO_CONTEST, division: "Novice" })).toBeNull();
+    expect(contestList({ ...NO_CONTEST, contestType: "JnJ" })).toBeNull();
+    expect(contestList({ ...NO_CONTEST, contestType: "JnJ", division: OTHER })).toBeNull();
+    expect(contestList({ ...NO_CONTEST, contestType: OTHER, otherContestType: " " })).toBeNull();
+    expect(contestList({ ...NO_CONTEST, contestType: OTHER, otherContestType: "Showcase", division: OTHER })).toBeNull();
+  });
+
+  it("finds the choice that names a stored list, one named by hand included", () => {
+    for (const choice of [
+      { ...NO_CONTEST, contestType: "JnJ", division: "Novice" },
+      { ...NO_CONTEST, contestType: "Strictly", division: OTHER, otherDivision: "Masters" },
+      { ...NO_CONTEST, contestType: OTHER, otherContestType: "Pairs Showcase" },
+    ]) {
+      const list = contestList(choice)!;
+      expect(choiceOfList({ division: list.division, level: list.level || null, contestType: list.contest_type })).toEqual(choice);
+    }
+    const byHand = choiceOfList({ division: "Prelims", level: "Novice", contestType: "Jack & Jill" });
+    expect(contestList(byHand)?.division).toBe("Prelims");
+  });
+
+  it("shows a list's name, and only what the name leaves out", () => {
+    expect(listText({ division: "Novice JnJ", level: "Novice", contestType: "JnJ" })).toBe("Novice JnJ");
+    expect(listText({ division: "Prelims", level: "Novice", contestType: null })).toBe("Prelims · Novice");
   });
 
   it("groups the caller's songs by division, ignoring case, in order", () => {
