@@ -52,7 +52,7 @@ A push whose build would get an empty value fails the build stage; a pull reques
 | `VITE_SENTRY_DSN` | `SENTRY_DSN_DEEJAYTOOLS` | `src/lib/instrument.ts` |
 | `VITE_SENTRY_ENVIRONMENT` | `DEEJAYTOOLS_ENVIRONMENT` (`production` or `development`), otherwise `local` | `src/lib/instrument.ts` |
 
-The nav bar's version text comes from `NavBar.tsx` importing `package.json` directly, not from `VITE_APP_VERSION`; both read the same file at build time. On `main` the pipeline builds the commit it is about to release, before the release commit writes the new version into `package.json`, so a production bundle carries the version of the release before it.
+The nav bar's version text comes from `NavBar.tsx` importing `package.json` directly, not from `VITE_APP_VERSION`; both read the same file at build time. On `main` the pipeline writes the coming release's version into `package.json` before it builds (with the `prepareCmd` in `.releaserc.json`), so a production bundle carries the version it is released as.
 
 ---
 
