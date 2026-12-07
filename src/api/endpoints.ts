@@ -124,6 +124,11 @@ const withQuery = (base: string, query?: string) => (query ? `${base}?${query}` 
 
 type Body = Record<string, unknown>;
 
+/** Whose DJ song list: the caller's own, or, for an admin, that of the event's DJ or event manager named. */
+export type DjListParams = { id: string; onBehalfOf?: string };
+const djListPath = (p: DjListParams, path: string) =>
+  withQuery(path, p.onBehalfOf && `on_behalf_of_user_id=${encodeURIComponent(p.onBehalfOf)}`);
+
 export const endpoints = {
   meta: {
     version: endpoint<void, void, z.infer<typeof ApiVersionSchema>>({
@@ -359,51 +364,51 @@ export const endpoints = {
       response: ApiParsedDjSongsSchema,
     }),
     /** The caller's DJ songs at the event, each with other people's songs that may be the same (text only). */
-    myDjSongs: endpoint<{ id: string }, void, z.infer<typeof ApiMyDjSongSchema>[]>({
+    myDjSongs: endpoint<DjListParams, void, z.infer<typeof ApiMyDjSongSchema>[]>({
       id: "events.myDjSongs", method: "GET", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs/mine`,
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/mine`),
       response: z.array(ApiMyDjSongSchema),
     }),
-    /** What importing the caller's list for one division would do; changes nothing. */
+    /** What importing the caller's list would do to the list of each division its songs name; changes nothing. */
     previewDjSongsImport: endpoint<
-      { id: string },
+      DjListParams,
       z.input<typeof importDjSongsBodySchema>,
       z.infer<typeof ApiDjSongImportPlanSchema>
     >({
       id: "events.previewDjSongsImport", method: "POST", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs/import/preview`,
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/import/preview`),
       request: importDjSongsBodySchema,
       response: ApiDjSongImportPlanSchema,
     }),
-    /** Import the caller's whole list for one division, reconciled with what is there. */
-    importDjSongs: endpoint<{ id: string }, z.input<typeof importDjSongsBodySchema>, z.infer<typeof ApiMyDjSongSchema>[]>({
+    /** Import the caller's songs as the whole list of each division they name, reconciled with what is there. */
+    importDjSongs: endpoint<DjListParams, z.input<typeof importDjSongsBodySchema>, z.infer<typeof ApiMyDjSongSchema>[]>({
       id: "events.importDjSongs", method: "PUT", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs/import`,
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/import`),
       request: importDjSongsBodySchema,
       response: z.array(ApiMyDjSongSchema),
     }),
     /** Add one song by hand to the caller's list. */
-    addDjSong: endpoint<{ id: string }, z.input<typeof addDjSongBodySchema>, z.infer<typeof ApiMyDjSongSchema>>({
+    addDjSong: endpoint<DjListParams, z.input<typeof addDjSongBodySchema>, z.infer<typeof ApiMyDjSongSchema>>({
       id: "events.addDjSong", method: "POST", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs`,
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs`),
       request: addDjSongBodySchema,
       response: ApiMyDjSongSchema,
     }),
     /** Edit one of the caller's own songs. */
     updateDjSong: endpoint<
-      { id: string; entryId: string },
+      DjListParams & { entryId: string },
       z.input<typeof patchDjSongBodySchema>,
       z.infer<typeof ApiMyDjSongSchema>
     >({
       id: "events.updateDjSong", method: "PATCH", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`,
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`),
       request: patchDjSongBodySchema,
       response: ApiMyDjSongSchema,
     }),
     /** Remove one of the caller's own songs. */
-    removeDjSong: endpoint<{ id: string; entryId: string }, void, { deleted: true }>({
+    removeDjSong: endpoint<DjListParams & { entryId: string }, void, { deleted: true }>({
       id: "events.removeDjSong", method: "DELETE", access: "event-staff",
-      path: (p) => `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`, response: ack("deleted"),
+      path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/${encodeURIComponent(p.entryId)}`), response: ack("deleted"),
     }),
     /** Every DJ's songs at the event and the matches across them, for its managers. */
     allDjSongs: endpoint<{ id: string }, void, z.infer<typeof ApiEventDjSongsSchema>>({

@@ -6679,7 +6679,7 @@
           "dj-songs"
         ],
         "summary": "The caller's song list at an event, with what may match",
-        "description": "The caller's entries at the event, by division then position, each with the other people's entries at the event that may be the same song: only that entry's song text and the match level (exact, likely or possible), never whose it is or its division. Requires deejaytools.dj-songs.write on the event.",
+        "description": "The caller's entries at the event, by division then position, each with the other people's entries at the event that may be the same song: only that entry's song text and the match level (exact, likely or possible), never whose it is or its division. own_matches are the caller's own other entries that may be the same song, with the division and heat of each. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "my_dj_songs_v1_events__id__dj_songs_mine_get",
         "parameters": [
           {
@@ -6692,6 +6692,24 @@
               "title": "Id"
             },
             "description": "Event id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -6780,7 +6798,7 @@
           "dj-songs"
         ],
         "summary": "Preview importing the caller's songs",
-        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each division the import names kept, given another heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event.",
+        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each division the import names kept, given another heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "preview_dj_songs_import_v1_events__id__dj_songs_import_preview_post",
         "parameters": [
           {
@@ -6793,6 +6811,24 @@
               "title": "Id"
             },
             "description": "Event id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -6891,7 +6927,7 @@
           "dj-songs"
         ],
         "summary": "Import the caller's songs",
-        "description": "Each song names the division and heat it is for (or takes the import's division). Replaces the caller's list for each division named with its songs, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for those divisions are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event.",
+        "description": "Each song names the division and heat it is for (or takes the import's division). Replaces the caller's list for each division named with its songs, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for those divisions are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "import_dj_songs_v1_events__id__dj_songs_import_put",
         "parameters": [
           {
@@ -6904,6 +6940,24 @@
               "title": "Id"
             },
             "description": "Event id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -7012,7 +7066,7 @@
           "dj-songs"
         ],
         "summary": "Add one song to the caller's list by hand",
-        "description": "Adds a song at the end of the caller's list for the division. Requires deejaytools.dj-songs.write on the event.",
+        "description": "Adds a song at the end of the caller's list for the division. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "add_dj_song_v1_events__id__dj_songs_post",
         "parameters": [
           {
@@ -7025,6 +7079,24 @@
               "title": "Id"
             },
             "description": "Event id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -7222,7 +7294,7 @@
           "dj-songs"
         ],
         "summary": "Edit one of the caller's songs",
-        "description": "Changes the fields sent; the rest stay. An empty level or contest type, or a null heat, clears it; another division puts it at the end of that list. Only the song's owner may change it (403 for anyone else's). Its identity across re-imports is unchanged, so a hand edit survives importing the list again. Requires deejaytools.dj-songs.write on the event.",
+        "description": "Changes the fields sent; the rest stay. An empty level or contest type, or a null heat, clears it; another division puts it at the end of that list. Only the song's owner may change it (403 for anyone else's). Its identity across re-imports is unchanged, so a hand edit survives importing the list again. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "patch_dj_song_v1_events__id__dj_songs__entry_id__patch",
         "parameters": [
           {
@@ -7246,6 +7318,24 @@
               "title": "Entry Id"
             },
             "description": "DJ song entry id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -7342,7 +7432,7 @@
           "dj-songs"
         ],
         "summary": "Remove one of the caller's songs",
-        "description": "Only the song's owner may remove it (403 for anyone else's). Requires deejaytools.dj-songs.write on the event.",
+        "description": "Only the song's owner may remove it (403 for anyone else's). Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "delete_dj_song_v1_events__id__dj_songs__entry_id__delete",
         "parameters": [
           {
@@ -7366,6 +7456,24 @@
               "title": "Entry Id"
             },
             "description": "DJ song entry id."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
           },
           {
             "name": "Authorization",
@@ -14404,6 +14512,14 @@
             "title": "Matches",
             "description": "Other people's entries at the event that may be the same song."
           },
+          "own_matches": {
+            "items": {
+              "$ref": "#/components/schemas/OwnMatch"
+            },
+            "type": "array",
+            "title": "Own Matches",
+            "description": "The caller's other entries at the event that may be the same song."
+          },
           "created_at": {
             "type": "integer",
             "title": "Created At",
@@ -14425,6 +14541,7 @@
           "artist",
           "remix",
           "matches",
+          "own_matches",
           "created_at",
           "updated_at"
         ],
@@ -14493,6 +14610,51 @@
         ],
         "title": "OtherMatch",
         "description": "Another person's entry that may be the same song: only its text."
+      },
+      "OwnMatch": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "exact, likely or possible."
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The other entry's id."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The other entry's song text."
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "The division it is for."
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat",
+            "description": "Heat number; null for none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "id",
+          "text",
+          "division"
+        ],
+        "title": "OwnMatch",
+        "description": "Another of the caller's own entries that may be the same song."
       },
       "PairIdData": {
         "properties": {

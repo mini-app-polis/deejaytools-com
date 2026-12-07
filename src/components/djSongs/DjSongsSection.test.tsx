@@ -19,6 +19,8 @@ const { apiGet, apiPost, apiPut, apiPatch, apiDel, apiClient } = vi.hoisted(() =
   };
 });
 vi.mock("@/api/client", () => ({ useApiClient: () => apiClient }));
+const authMe = vi.hoisted(() => ({ current: { isAdmin: false, me: { id: "me" } } }));
+vi.mock("@/hooks/useAuthMe", () => ({ useAuthMe: () => authMe.current }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import DjSongsSection from "./DjSongsSection";
@@ -40,6 +42,7 @@ function song(over: Record<string, unknown>) {
     artist: "Juno Park",
     remix: "",
     matches: [],
+    own_matches: [],
     created_at: 0,
     updated_at: 0,
     ...over,
@@ -91,6 +94,7 @@ async function readList(parsed: unknown = PARSED) {
 }
 
 beforeEach(() => {
+  authMe.current = { isAdmin: false, me: { id: "me" } };
   for (const f of [apiGet, apiPost, apiPut, apiPatch, apiDel]) f.mockReset();
   apiGet.mockImplementation((path: string) => {
     if (path === "/v1/events/ev-1/dj-songs/mine") {
@@ -112,6 +116,20 @@ describe("DjSongsSection", () => {
     expect(screen.getByRole("region", { name: "Novice JnJ" })).toBeInTheDocument();
   });
 
+  it("flags a song the caller has planned twice themselves, and where", async () => {
+    const twin = (over: Record<string, unknown>) => ({ level: "exact", text: "Juno Park - Neon Harbor", heat: null, ...over });
+    apiGet.mockResolvedValue([
+      song({ id: "a", own_matches: [twin({ id: "b", division: "Advanced JnJ", heat: 2 })] }),
+      song({ id: "b", division: "Advanced JnJ", level: "Advanced", heat: 2, own_matches: [twin({ id: "a", division: "Novice JnJ" })] }),
+      song({ id: "c", title: "Fade", own_matches: [] }),
+    ]);
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    expect(await screen.findByText("Also in Advanced JnJ, heat 2")).toBeInTheDocument();
+    expect(screen.getByText("Also in Novice JnJ")).toBeInTheDocument();
+    expect(screen.getAllByText("Planned twice")).toHaveLength(2);
+    expect(screen.queryByText(/Another DJ/)).not.toBeInTheDocument();
+  });
+
   it("imports songs for several contests and heats at once", async () => {
     apiPut.mockResolvedValue([]);
     const button = await readList();
@@ -123,7 +141,7 @@ describe("DjSongsSection", () => {
     pick(0, "JnJ", "Novice", "1");
     pick(1, "Strictly", "Advanced");
     expect(screen.queryByText(/still need/)).not.toBeInTheDocument();
-    expect(screen.getByText(/your whole list for Advanced Strictly \(new\), Novice JnJ \(2 now\)/)).toBeInTheDocument();
+    expect(screen.getByText(/the whole list for Advanced Strictly \(new\), Novice JnJ \(2 now\)/)).toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText("Title")[0], { target: { value: "Danger!" } });
     fireEvent.click(button);
 
@@ -184,6 +202,38 @@ describe("DjSongsSection", () => {
         ),
       })
     );
+  });
+
+  it("sets a contest type, division or heat for every ticked song at once", async () => {
+    const button = await readList();
+    const all = (label: string) => screen.getByLabelText(`${label} for every ticked song`);
+    const rowValues = (role: "combobox" | "textbox", name: string) =>
+      screen.getAllByRole(role, { name }).slice(0, 2).map((e) => (e as HTMLInputElement).value);
+    expect(screen.getByText("Set for every ticked song (2):")).toBeInTheDocument();
+
+    // Each on its own: the division leaves the contest type that is there.
+    pick(0, "Strictly");
+    fireEvent.change(all("Division"), { target: { value: "Novice" } });
+    expect(rowValues("combobox", "Division")).toEqual(["Novice", "Novice"]);
+    expect(rowValues("combobox", "Contest type")).toEqual(["Strictly", ""]);
+    // Ready for the next pick, the same one included.
+    expect(all("Division")).toHaveValue("");
+    fireEvent.change(all("Contest type"), { target: { value: "JnJ" } });
+    fireEvent.change(all("Heat"), { target: { value: "4" } });
+    expect(rowValues("combobox", "Contest type")).toEqual(["JnJ", "JnJ"]);
+    expect(rowValues("textbox", "Heat")).toEqual(["4", "4"]);
+    expect(button).toBeEnabled();
+
+    // Only the ticked ones.
+    fireEvent.click(screen.getByLabelText("Keep Danger"));
+    fireEvent.change(all("Division"), { target: { value: OTHER } });
+    fireEvent.change(all("Division name"), { target: { value: "Masters" } });
+    expect(rowValues("combobox", "Division")).toEqual(["Novice", OTHER]);
+    expect(screen.getByLabelText("Division name")).toHaveValue("Masters");
+    fireEvent.click(screen.getByLabelText("Keep every song"));
+    expect(screen.getByLabelText("Keep Danger")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Keep every song"));
+    expect(button).toBeDisabled();
   });
 
   it("takes headings in the list for the songs under them", async () => {
@@ -270,6 +320,69 @@ describe("DjSongsSection", () => {
         contest_type: "Strictly",
       })
     );
+  });
+
+  it("lets an admin keep the list of one of the event's DJs", async () => {
+    authMe.current = { isAdmin: true, me: { id: "me" } };
+    const staff = (user_id: string, role: string, first_name: string) => ({
+      event_id: "ev-1",
+      user_id,
+      role,
+      email: `${user_id}@example.com`,
+      first_name,
+      last_name: null,
+      granted_by: "me",
+      granted_at: 0,
+    });
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1/staff") {
+        return Promise.resolve([
+          staff("u-bo", "dj", "Bo"),
+          staff("u-bo", "event-manager", "Bo"),
+          staff("u-cy", "coordinator", "Cy"),
+          staff("me", "dj", "Me"),
+        ]);
+      }
+      if (path === "/v1/events/ev-1/dj-songs/mine") return Promise.resolve([song({})]);
+      if (path === "/v1/events/ev-1/dj-songs/mine?on_behalf_of_user_id=u-bo") {
+        return Promise.resolve([song({ id: "bo-1", title: "Bo Song" })]);
+      }
+      return Promise.reject(new Error(`unexpected GET ${path}`));
+    });
+    apiPost.mockResolvedValue(song({ id: "bo-2" }));
+    apiDel.mockResolvedValue({ deleted: true });
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    await screen.findByText("Juno Park - Neon Harbor");
+    const whose = screen.getByRole("combobox", { name: "Whose songs" });
+    await screen.findByRole("option", { name: "Bo" });
+    expect([...whose.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Mine", "Bo"]);
+    // Typed for their own list; not carried over to Bo's.
+    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "mine" } });
+
+    fireEvent.change(whose, { target: { value: "u-bo" } });
+    expect(await screen.findByText("Juno Park - Bo Song")).toBeInTheDocument();
+    expect(screen.getByText("Bo's songs")).toBeInTheDocument();
+    expect(screen.queryByText("Juno Park - Neon Harbor")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Or paste the songs")).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText("Song title"), { target: { value: "Fade" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith(
+        "/v1/events/ev-1/dj-songs?on_behalf_of_user_id=u-bo",
+        expect.objectContaining({ title: "Fade" })
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(apiDel).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/bo-1?on_behalf_of_user_id=u-bo")
+    );
+  });
+
+  it("offers no one else's list to anyone but an admin", async () => {
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    await screen.findByText("Juno Park - Neon Harbor");
+    expect(screen.queryByLabelText("Whose songs")).not.toBeInTheDocument();
   });
 
   it("edits, removes and adds songs by hand", async () => {

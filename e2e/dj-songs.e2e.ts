@@ -123,7 +123,7 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await page.getByLabel("Contest type name").first().fill(DIVISION);
   await expect(page.getByText("11 songs still need")).toBeVisible();
   await fillDown(0);
-  await expect(page.getByText(`This becomes your whole list for ${DIVISION} (new).`)).toBeVisible();
+  await expect(page.getByText(`This becomes the whole list for ${DIVISION} (new).`)).toBeVisible();
   await page.getByRole("button", { name: "Review changes" }).click();
   // The plan is a labelled <div>, which getByLabel does not match.
   const plan = page.locator('[aria-label="Changes this import will make"]');
@@ -157,10 +157,10 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   // play, both decks' repeats too.
   await importFile("DJ_Set.csv", DJAY_SET);
   await expect(page.getByText("Read 16 songs.")).toBeVisible();
-  await contestType(0).selectOption("JnJ");
-  await division(0).selectOption("Novice");
-  await heat(0).fill("1");
-  await fillDown(0);
+  // The top row sets every song; Fill down then sets the ones from there on.
+  await page.getByLabel("Contest type for every ticked song").selectOption("JnJ");
+  await page.getByLabel("Division for every ticked song").selectOption("Novice");
+  await page.getByLabel("Heat for every ticked song").fill("1");
   await heat(4).fill("2");
   await fillDown(4);
   await contestType(8).selectOption("Strictly");
@@ -178,6 +178,10 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   const strictly = page.getByRole("region", { name: "Advanced Strictly", exact: true });
   await expect(strictly.getByRole("heading")).toContainText("8 songs");
   await expect(page.getByText("JustMightChoreo")).toHaveCount(2);
+  // Played on both decks, so on the list twice: flagged as the DJ's own.
+  const repeated = strictly.getByRole("listitem").filter({ hasText: "JustMightChoreo" });
+  await expect(repeated.getByText("Planned twice", { exact: true })).toHaveCount(2);
+  await expect(repeated.getByText("Also in Advanced Strictly").first()).toBeVisible();
 });
 
 test("the admin sees every DJ's list and the matches across them", async ({ page }) => {
@@ -187,4 +191,26 @@ test("the admin sees every DJ's list and the matches across them", async ({ page
   await expect(page.getByText("Songs more than one DJ has (3)")).toBeVisible();
   await expect(page.getByRole("list", { name: "Matches across DJs" }).getByRole("listitem")).toHaveCount(3);
   await expect(page.getByText("Every song (49)")).toBeVisible();
+});
+
+test("the admin adds a song to a DJ's list for them, and takes it off", async ({ page }) => {
+  test.setTimeout(120_000);
+  const title = `For The DJ ${RUN_ID}`;
+  await signIn(page, api.session.user.email);
+  await page.goto(`/staff/dj-songs?event=${encodeURIComponent(eventId!)}`);
+  await page.getByLabel("Whose songs").selectOption(staffUserId);
+  await expect(page.getByText(/^Everything below is .*'s list\.$/)).toBeVisible();
+  // The form that adds one song: the only contest picker before a list is read.
+  await page.getByLabel("Contest type", { exact: true }).selectOption("JnJ");
+  await page.getByLabel("Division", { exact: true }).selectOption("Champion");
+  await page.getByLabel("Song title").fill(title);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const list = page.getByRole("region", { name: "Champion JnJ", exact: true });
+  await expect(list).toContainText(title);
+  const theirs = async () =>
+    (await staff.call<{ title: string }[]>("GET", `/v1/events/${eventId}/dj-songs/mine`)).map((s) => s.title);
+  expect(await theirs()).toContain(title);
+  await list.getByRole("button", { name: "Remove" }).click();
+  await expect(list).toHaveCount(0);
+  expect(await theirs()).not.toContain(title);
 });

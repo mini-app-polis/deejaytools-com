@@ -11,6 +11,7 @@ import {
   importEntries,
   listText,
   matchRows,
+  ownMatchText,
   planViewProps,
   readHeading,
   rowsFromParsed,
@@ -34,6 +35,7 @@ function mine(over: Partial<ApiMyDjSong>): ApiMyDjSong {
     artist: "Juno Park",
     remix: "",
     matches: [],
+    own_matches: [],
     created_at: 0,
     updated_at: 0,
     ...over,
@@ -68,8 +70,12 @@ describe("djSongs", () => {
     expect(readHeading("Novice JnJ - Heat 2")).toEqual({ division: "Novice", contestType: "JnJ", heat: "2" });
     expect(readHeading("All-Stars Jack & Jill")).toEqual({ division: "All Star", contestType: "JnJ" });
     expect(readHeading("Strictly (Champions)")).toEqual({ division: "Champion", contestType: "Strictly" });
+    // As DJs shorten them, with the round.
+    expect(readHeading("Int - JJ Prelims")).toEqual({ division: "Intermediate", contestType: "JnJ" });
+    expect(readHeading("Adv J&J Semi-Finals")).toEqual({ division: "Advanced", contestType: "JnJ" });
+    expect(readHeading("Nov Strictly finals")).toEqual({ division: "Novice", contestType: "Strictly" });
     // Anything more may be a song.
-    for (const line of ["", "---", "We Are The Champions", "Queen - Champion", "Heat Wave", "Novice JnJ Finals"]) {
+    for (const line of ["", "---", "We Are The Champions", "Queen - Champion", "Heat Wave", "Finals", "The Final Countdown", "Nov 22"]) {
       expect(readHeading(line)).toBeNull();
     }
   });
@@ -120,6 +126,27 @@ describe("djSongs", () => {
     expect(at(rowsFromParsed(parsed(songs, [heading(1, "Heat 4")]), mineNow))[0]).toEqual(["One", "Novice JnJ", "4"]);
   });
 
+  it("places a whole list from the heading a DJ wrote above its heats", () => {
+    const song = (line: number, raw: string) => {
+      const [title, artist] = raw.split(" - ");
+      return { line, raw, title, artist, remix: "", path: "" };
+    };
+    const other = (line: number, text: string) => ({ line, text, reason: "" });
+    const parsed = {
+      format: "text",
+      entries: [song(1, "Int - JJ Prelims"), song(5, "Neon - Juno"), song(7, "Fade - Kit")],
+      unreadable: [other(2, "Ruby"), other(3, "Projected: heats / songs"), other(4, "Heat 1"), other(6, "Heat 2")],
+      skipped: 0,
+      notes: [],
+    };
+    const rows = rowsFromParsed(parsed);
+    expect(rows.map((r) => [r.title, contestList(r.contest)?.division, r.heat])).toEqual([
+      ["Neon", "Intermediate JnJ", "1"],
+      ["Fade", "Intermediate JnJ", "2"],
+    ]);
+    expect(unreadLines(parsed).map((u) => u.text)).toEqual(["Ruby", "Projected: heats / songs"]);
+  });
+
   it("fills a row's contest and heat down to every row below it", () => {
     const rows = rowsFromParsed({
       format: "text",
@@ -138,6 +165,15 @@ describe("djSongs", () => {
     // A heat from a heading in the list stays.
     rows[2] = { ...rows[2], heat: "3", heatFromHeading: true };
     expect(fillDown(rows, rows[1].key)[2]).toMatchObject({ contest, heat: "3" });
+  });
+
+  it("says where else the caller has a song, and what differs", () => {
+    const song = mine({ title: "Neon", artist: "Juno" });
+    const match = { level: "exact" as const, id: "x", text: "Juno - Neon", division: "Novice JnJ", heat: 2 };
+    expect(ownMatchText(song, match)).toBe("Also in Novice JnJ, heat 2");
+    expect(ownMatchText(song, { ...match, level: "likely", heat: null, text: "Juno - Neon (Club)" })).toBe(
+      "Also in Novice JnJ: Juno - Neon (Club) (likely the same)"
+    );
   });
 
   it("writes a song as one line", () => {
