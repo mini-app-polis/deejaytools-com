@@ -50,38 +50,46 @@ interface PartProps {
   onChange: (v: ContestChoice) => void;
   /** In a table, whose headings label the column: no label of its own, and marked while it is missing. */
   inTable?: boolean;
+  /** In a table's heading, to set the whole column: nothing is missing while it is empty. */
+  forAll?: boolean;
 }
 
-export function ContestTypeChoice({ value, onChange, inTable = false }: PartProps) {
+/** What a control that sets the whole column is called, apart from the rows' own. */
+const forEvery = (label: string) => `${label} for every ticked song`;
+
+export function ContestTypeChoice({ value, onChange, inTable = false, forAll = false }: PartProps) {
   return (
     <Choice
-      label="Contest type"
+      label={forAll ? forEvery("Contest type") : "Contest type"}
       options={CONTEST_TYPES}
-      empty="Choose"
-      otherLabel="Contest type name"
+      empty={forAll ? "Set all" : "Choose"}
+      otherLabel={forAll ? forEvery("Contest type name") : "Contest type name"}
       value={value.contestType}
       other={value.otherContestType}
       onChange={(contestType) => onChange({ ...value, contestType })}
       onOther={(otherContestType) => onChange({ ...value, otherContestType })}
       inTable={inTable}
-      missing={!contestList({ ...value, division: DIVISIONS[0] })}
+      missing={!forAll && !contestList({ ...value, division: DIVISIONS[0] })}
     />
   );
 }
 
-export function DivisionChoice({ value, onChange, inTable = false }: PartProps) {
+export function DivisionChoice({ value, onChange, inTable = false, forAll = false }: PartProps) {
   return (
     <Choice
-      label="Division"
+      label={forAll ? forEvery("Division") : "Division"}
       options={DIVISIONS}
-      empty={divisionOptional(value) ? "None" : "Choose"}
-      otherLabel="Division name"
+      empty={forAll ? "Set all" : divisionOptional(value) ? "None" : "Choose"}
+      otherLabel={forAll ? forEvery("Division name") : "Division name"}
       value={value.division}
       other={value.otherDivision}
       onChange={(division) => onChange({ ...value, division })}
       onOther={(otherDivision) => onChange({ ...value, otherDivision })}
       inTable={inTable}
-      missing={value.division === OTHER ? !value.otherDivision.trim() : !value.division && !divisionOptional(value)}
+      missing={
+        !forAll &&
+        (value.division === OTHER ? !value.otherDivision.trim() : !value.division && !divisionOptional(value))
+      }
     />
   );
 }
@@ -90,10 +98,12 @@ export function HeatInput({
   value,
   onChange,
   inTable = false,
+  forAll = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   inTable?: boolean;
+  forAll?: boolean;
 }) {
   const id = useId();
   return (
@@ -101,7 +111,8 @@ export function HeatInput({
       {!inTable && <Label htmlFor={id}>Heat</Label>}
       <Input
         id={id}
-        aria-label={inTable ? "Heat" : undefined}
+        aria-label={forAll ? forEvery("Heat") : inTable ? "Heat" : undefined}
+        placeholder={forAll ? "All" : undefined}
         inputMode="numeric"
         value={value}
         onChange={(e) => onChange(heatDigits(e.target.value))}
