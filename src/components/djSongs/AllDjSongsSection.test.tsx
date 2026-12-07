@@ -21,6 +21,7 @@ function entry(id: string, dj: string, division: string, title: string) {
     division,
     level: "Novice",
     contest_type: "Jack & Jill",
+    heat: division === "Masters" ? 2 : null,
     position: 0,
     title,
     artist: "Juno Park",
@@ -47,7 +48,7 @@ describe("AllDjSongsSection", () => {
     expect(await screen.findByText("Songs more than one DJ has (1)")).toBeInTheDocument();
     expect(screen.getByText("Likely the same")).toBeInTheDocument();
     expect(screen.getByText("— DJ ann · Novice JnJ")).toBeInTheDocument();
-    expect(screen.getByText("— DJ bob · Masters")).toBeInTheDocument();
+    expect(screen.getByText("— DJ bob · Masters, heat 2")).toBeInTheDocument();
     expect(screen.getByText("Every song (3)")).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs");
   });

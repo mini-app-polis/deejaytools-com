@@ -11,7 +11,7 @@ import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
  * on My DJ songs: chooses the file, reads it, reviews the changes and applies
  * them, then sees the routines another DJ has too, as song text only. They
  * import an edited export again and see it reconciled, then a djay Pro set
- * for a second contest. The admin then sees
+ * across two contests and heats. The admin then sees
  * both lists and the matches on All DJ songs.
  */
 const TIMEZONE = "America/Chicago";
@@ -94,19 +94,15 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await page.goto(`/staff/dj-songs?event=${encodeURIComponent(eventId!)}`);
   await expect(page.getByText("Import from your DJ software")).toBeVisible();
 
-  // The import's contest picker: the first of two (the other adds one song by hand).
-  const contestType = page.getByLabel("Contest type", { exact: true }).first();
-  const division = page.getByLabel("Division", { exact: true }).first();
-  const pickRoutines = async () => {
-    await contestType.selectOption({ label: "Other" });
-    await page.getByLabel("Contest type name").first().fill(DIVISION);
-  };
-  const pickNoviceJnJ = async () => {
-    await contestType.selectOption("JnJ");
-    await division.selectOption("Novice");
-  };
-  const importFile = async (name: string, text: string, pick = pickRoutines) => {
-    await pick();
+  // The songs under review come before the form that adds one by hand, so the
+  // nth contest type, division and heat on the page are the nth song's.
+  const contestType = (row: number) => page.getByLabel("Contest type", { exact: true }).nth(row);
+  const division = (row: number) => page.getByLabel("Division", { exact: true }).nth(row);
+  const heat = (row: number) => page.getByLabel("Heat", { exact: true }).nth(row);
+  const fillDown = (row: number) => page.getByRole("button", { name: /^Fill down from / }).nth(row).click();
+  const reviewChanges = page.getByRole("button", { name: "Review changes" });
+
+  const importFile = async (name: string, text: string) => {
     await page.getByLabel("Playlist file").setInputFiles({
       name,
       mimeType: name.endsWith(".csv") ? "text/csv" : "audio/x-mpegurl",
@@ -120,17 +116,20 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await importFile("ProAm_Routines.m3u", ROUTINES);
   await expect(page.getByText("Read 12 songs · 2 placeholders left out")).toBeVisible();
   await expect(page.getByLabel("Keep Theo Corbin & Beatriz Varga")).toBeChecked();
-  // Without a contest type the page says what is missing.
-  await contestType.selectOption("");
-  await expect(page.getByText("Pick the contest type")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Review changes" })).toBeDisabled();
-  await pickRoutines();
+  // Every song needs a contest: set on the first, filled down to the rest.
+  await expect(page.getByText("12 songs still need a contest type or division.")).toBeVisible();
+  await expect(reviewChanges).toBeDisabled();
+  await contestType(0).selectOption({ label: "Other" });
+  await page.getByLabel("Contest type name").first().fill(DIVISION);
+  await expect(page.getByText("11 songs still need")).toBeVisible();
+  await fillDown(0);
+  await expect(page.getByText(`This becomes your whole list for ${DIVISION} (new).`)).toBeVisible();
   await page.getByRole("button", { name: "Review changes" }).click();
   // The plan is a labelled <div>, which getByLabel does not match.
   const plan = page.locator('[aria-label="Changes this import will make"]');
   await expect(plan).toContainText("0 songs unchanged · 0 renamed · 12 added · 0 removed");
   await page.getByRole("button", { name: "Apply changes" }).click();
-  await expect(page.getByText(`Imported 12 songs for ${DIVISION}`)).toBeVisible();
+  await expect(page.getByText("Imported 12 songs")).toBeVisible();
 
   const list = page.getByRole("region", { name: DIVISION });
   await expect(list.getByRole("heading")).toContainText("12 songs");
@@ -143,24 +142,42 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   // The set changes in VirtualDJ; the export is imported again.
   await importFile("ProAm_Routines.m3u", withoutBeastMode(ROUTINES));
   await expect(page.getByText("Read 11 songs · 2 placeholders left out")).toBeVisible();
+  // Songs already on the list come back with their contest.
+  await expect(page.getByLabel("Contest type name").first()).toHaveValue(DIVISION);
+  await fillDown(0);
   await page.getByRole("button", { name: "Review changes" }).click();
   await expect(plan).toContainText("11 songs unchanged · 0 renamed · 0 added · 1 removed");
   await expect(plan).toContainText("Beast Mode");
   await page.getByRole("button", { name: "Apply changes" }).click();
-  await expect(page.getByText(`Imported 11 songs for ${DIVISION}`)).toBeVisible();
+  await expect(page.getByText("Imported 11 songs")).toBeVisible();
   await expect(list.getByRole("heading")).toContainText("11 songs");
   await expect(list).not.toContainText("Beast Mode");
 
-  // A djay Pro set for a second contest: every play, both decks' repeats too.
-  await importFile("DJ_Set.csv", DJAY_SET, pickNoviceJnJ);
+  // A djay Pro set across two contests and two heats in one import: every
+  // play, both decks' repeats too.
+  await importFile("DJ_Set.csv", DJAY_SET);
   await expect(page.getByText("Read 16 songs.")).toBeVisible();
+  await contestType(0).selectOption("JnJ");
+  await division(0).selectOption("Novice");
+  await heat(0).fill("1");
+  await fillDown(0);
+  await heat(4).fill("2");
+  await fillDown(4);
+  await contestType(8).selectOption("Strictly");
+  await division(8).selectOption("Advanced");
+  await heat(8).fill("");
+  await fillDown(8);
   await page.getByRole("button", { name: "Review changes" }).click();
   await expect(plan).toContainText("0 songs unchanged · 0 renamed · 16 added · 0 removed");
   await page.getByRole("button", { name: "Apply changes" }).click();
-  await expect(page.getByText("Imported 16 songs for Novice JnJ")).toBeVisible();
-  const djay = page.getByRole("region", { name: "Novice JnJ", exact: true });
-  await expect(djay.getByRole("heading")).toContainText("16 songs");
-  await expect(djay.getByText("JustMightChoreo")).toHaveCount(2);
+  await expect(page.getByText("Imported 16 songs")).toBeVisible();
+  const jnj = page.getByRole("region", { name: "Novice JnJ", exact: true });
+  await expect(jnj.getByRole("heading")).toContainText("8 songs");
+  await expect(jnj.getByText("Heat 1", { exact: true })).toBeVisible();
+  await expect(jnj.getByText("Heat 2", { exact: true })).toBeVisible();
+  const strictly = page.getByRole("region", { name: "Advanced Strictly", exact: true });
+  await expect(strictly.getByRole("heading")).toContainText("8 songs");
+  await expect(page.getByText("JustMightChoreo")).toHaveCount(2);
 });
 
 test("the admin sees every DJ's list and the matches across them", async ({ page }) => {

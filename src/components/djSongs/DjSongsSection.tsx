@@ -1,9 +1,10 @@
-import { useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { ReconcilePlanView } from "@/components/import/ReconcilePlanView";
 import { ContestPicker } from "@/components/djSongs/ContestPicker";
+import { ImportRowsTable } from "@/components/djSongs/ImportRowsTable";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,14 +17,18 @@ import {
   NO_CONTEST,
   choiceOfList,
   contestList,
+  divisionsOf,
   groupByDivision,
+  heatNumber,
   importEntries,
   listText,
   planViewProps,
   rowsFromParsed,
+  rowsToImport,
   songText,
   strongestLevel,
   swapTitleAndArtist,
+  unreadLines,
   type ContestChoice,
   type ImportRow,
 } from "@/lib/djSongs";
@@ -33,10 +38,10 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs } fro
 
 /**
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
- * event, a list per contest. A list comes in from their DJ software (an export
- * or a paste), is reviewed and fixed, then imported as that contest's whole
- * list: importing again after changing the plan reconciles with what is
- * there. Each song shows whether another DJ at the event has it too, as that
+ * event, a list per contest, by heat. Songs come in from their DJ software (an
+ * export or a paste), each with the contest and heat it is for, are reviewed
+ * and fixed, then imported as the whole list of every contest among them:
+ * importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
  * song's text only: never who or for which division.
  */
 export default function DjSongsSection({ event }: { event: ApiEvent }) {
@@ -46,7 +51,7 @@ export default function DjSongsSection({ event }: { event: ApiEvent }) {
 
   return (
     <div className="space-y-4">
-      <ImportCard event={event} groups={groups} />
+      <ImportCard event={event} songs={songs} groups={groups} />
       <Card>
         <CardHeader>
           <CardTitle>My songs</CardTitle>
@@ -68,8 +73,15 @@ export default function DjSongsSection({ event }: { event: ApiEvent }) {
                   <span className="text-sm font-normal text-muted-foreground"> · {g.songs.length} songs</span>
                 </h3>
                 <ul className="divide-y rounded-md border">
-                  {g.songs.map((s) => (
-                    <SongRow key={s.id} event={event} song={s} />
+                  {g.songs.map((s, i) => (
+                    <Fragment key={s.id}>
+                      {s.heat !== (g.songs[i - 1]?.heat ?? null) && (
+                        <li className="bg-muted/40 px-2 py-1 text-xs font-semibold text-muted-foreground">
+                          {s.heat ? `Heat ${s.heat}` : "No heat"}
+                        </li>
+                      )}
+                      <SongRow event={event} song={s} />
+                    </Fragment>
                   ))}
                 </ul>
               </section>
@@ -87,13 +99,31 @@ function SongRow({ event, song }: { event: ApiEvent; song: ApiMyDjSong }) {
   const [title, setTitle] = useState(song.title);
   const [artist, setArtist] = useState(song.artist);
   const [remix, setRemix] = useState(song.remix);
+  const [heat, setHeat] = useState(song.heat ? String(song.heat) : "");
+  // Until another contest is picked, the song stays on the list it is on.
+  const [chosen, setChosen] = useState<ContestChoice | null>(null);
+  const choice =
+    chosen ?? choiceOfList({ division: song.division, level: song.level, contestType: song.contest_type });
+  const list = contestList(choice);
   const update = useEndpointMutation(endpoints.events.updateDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const remove = useEndpointMutation(endpoints.events.removeDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const strongest = strongestLevel(song.matches.map((m) => m.level));
 
+  // From the song as it is now: an import may have changed it since.
+  const edit = () => {
+    setTitle(song.title);
+    setArtist(song.artist);
+    setRemix(song.remix);
+    setHeat(song.heat ? String(song.heat) : "");
+    setChosen(null);
+    setEditing(true);
+  };
   const save = async () => {
     try {
-      await update.mutateAsync({ params: { id: event.id, entryId: song.id }, body: { title, artist, remix } });
+      await update.mutateAsync({
+        params: { id: event.id, entryId: song.id },
+        body: { title, artist, remix, heat: heatNumber(heat), ...(chosen && list) },
+      });
       setEditing(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
@@ -113,7 +143,8 @@ function SongRow({ event, song }: { event: ApiEvent; song: ApiMyDjSong }) {
         <Field label="Title" value={title} onChange={setTitle} />
         <Field label="Artist" value={artist} onChange={setArtist} />
         <Field label="Remix" value={remix} onChange={setRemix} />
-        <Button size="sm" disabled={!title.trim() || update.isPending} onClick={() => void save()}>
+        <ContestPicker value={choice} onChange={setChosen} heat={heat} onHeat={setHeat} />
+        <Button size="sm" disabled={!list || !title.trim() || update.isPending} onClick={() => void save()}>
           Save
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -134,7 +165,7 @@ function SongRow({ event, song }: { event: ApiEvent; song: ApiMyDjSong }) {
           )}
         </span>
         <span className="flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+          <Button size="sm" variant="ghost" onClick={edit}>
             Edit
           </Button>
           <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => void drop()}>
@@ -180,13 +211,14 @@ function AddSongForm({ event, groups }: { event: ApiEvent; groups: Groups }) {
   const [chosen, setChosen] = useState<ContestChoice | null>(null);
   const choice = chosen ?? (groups[0] ? choiceOfList(groups[0]) : NO_CONTEST);
   const list = contestList(choice);
+  const [heat, setHeat] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const add = useEndpointMutation(endpoints.events.addDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const submit = async () => {
     if (!list) return;
     try {
-      await add.mutateAsync({ params: { id: event.id }, body: { ...list, title, artist } });
+      await add.mutateAsync({ params: { id: event.id }, body: { ...list, heat: heatNumber(heat), title, artist } });
       setTitle("");
       setArtist("");
     } catch (err) {
@@ -196,7 +228,7 @@ function AddSongForm({ event, groups }: { event: ApiEvent; groups: Groups }) {
   return (
     <div className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Add a song by hand</h3>
-      <ContestPicker value={choice} onChange={setChosen} />
+      <ContestPicker value={choice} onChange={setChosen} heat={heat} onHeat={setHeat} />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Song title" value={title} onChange={setTitle} />
         <Field label="Song artist" value={artist} onChange={setArtist} />
@@ -210,11 +242,10 @@ function AddSongForm({ event, groups }: { event: ApiEvent; groups: Groups }) {
 
 type Step = "paste" | "review" | "plan";
 
-function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
+function ImportCard({ event, songs, groups }: { event: ApiEvent; songs: readonly ApiMyDjSong[]; groups: Groups }) {
   const [step, setStep] = useState<Step>("paste");
   const [text, setText] = useState("");
   const [filename, setFilename] = useState<string | null>(null);
-  const [choice, setChoice] = useState(NO_CONTEST);
   const [parsed, setParsed] = useState<ApiParsedDjSongs | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [plan, setPlan] = useState<ApiDjSongImportPlan | null>(null);
@@ -223,20 +254,16 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
   const preview = useEndpointMutation(endpoints.events.previewDjSongsImport);
   const apply = useEndpointMutation(endpoints.events.importDjSongs, { invalidates: [endpoints.events.myDjSongs] });
   const busy = parse.isPending || preview.isPending || apply.isPending;
+  const kept = rowsToImport(rows);
   const entries = importEntries(rows);
-
-  const list = contestList(choice);
-  const existing = list && groups.find((g) => g.division.toLocaleLowerCase() === list.division.toLocaleLowerCase());
-
-  // The plan is for the list it was made for: another pick goes back to the songs.
-  const choose = (next: ContestChoice) => {
-    setChoice(next);
-    setSplit(new Set());
-    if (step === "plan") {
-      setPlan(null);
-      setStep("review");
-    }
-  };
+  const ready = entries !== null && entries.length > 0;
+  const unplaced = kept.filter((r) => !contestList(r.contest)).length;
+  const unread = parsed ? unreadLines(parsed) : [];
+  // Each contest among the songs, and what the caller has for it now.
+  const contests = divisionsOf(kept.flatMap((r) => contestList(r.contest) ?? [])).map((name) => {
+    const now = groups.find((g) => g.division.toLocaleLowerCase() === name.toLocaleLowerCase())?.songs.length;
+    return `${name} (${now ? `${now} now` : "new"})`;
+  });
 
   const readFile = async (file: File | undefined) => {
     if (!file) return;
@@ -251,23 +278,17 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
         body: { text, ...(filename ? { filename } : {}) },
       });
       setParsed(result);
-      setRows(rowsFromParsed(result));
+      setRows(rowsFromParsed(result, songs));
       setStep("review");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not read the list");
     }
   };
 
-  const body = (to: NonNullable<typeof list>, nextSplit: ReadonlySet<string>) => ({
-    ...to,
-    entries,
-    split: [...nextSplit],
-  });
-
   const review = async (nextSplit: ReadonlySet<string>) => {
-    if (!list) return;
+    if (!entries) return;
     try {
-      const next = await preview.mutateAsync({ params: { id: event.id }, body: body(list, nextSplit) });
+      const next = await preview.mutateAsync({ params: { id: event.id }, body: { entries, split: [...nextSplit] } });
       setSplit(nextSplit);
       setPlan(next);
       setStep("plan");
@@ -284,10 +305,13 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
   };
 
   const confirm = async () => {
-    if (!plan || !list) return;
+    if (!plan || !entries) return;
     try {
-      await apply.mutateAsync({ params: { id: event.id }, body: { ...body(list, split), fingerprint: plan.fingerprint } });
-      toast.success(`Imported ${entries.length} songs for ${list.division}`);
+      await apply.mutateAsync({
+        params: { id: event.id },
+        body: { entries, split: [...split], fingerprint: plan.fingerprint },
+      });
+      toast.success(`Imported ${entries.length} songs`);
       reset();
     } catch (err) {
       if ((err as { status?: number } | null)?.status === 409) {
@@ -309,30 +333,19 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
     setSplit(new Set());
   };
 
-  const setRow = (key: string, change: Partial<ImportRow>) =>
-    setRows((current) => current.map((r) => (r.key === key ? { ...r, ...change } : r)));
-
   return (
     <Card>
       <CardHeader>
         <CardTitle>Import from your DJ software</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <ContestPicker value={choice} onChange={choose} />
-        {list && (
-          <p className="text-muted-foreground">
-            {existing
-              ? `Updates your ${existing.division} list (now ${existing.songs.length} ${existing.songs.length === 1 ? "song" : "songs"}).`
-              : `Starts a new list: ${list.division}.`}
-          </p>
-        )}
-
         {step === "paste" && (
           <div className="space-y-2">
             <p className="text-muted-foreground">
               Export the playlist from your DJ software (VirtualDJ .m3u or .csv, any .m3u, a CSV with title and artist
-              columns) or copy its rows and paste them. Importing for the same contest again replaces that list: you&apos;ll
-              see what changes first.
+              columns) or copy its rows and paste them. One list can hold several contests and heats: a line on its own
+              such as &quot;Novice JnJ&quot; or &quot;Heat 2&quot; is taken for the songs under it, and you can set them
+              song by song next.
             </p>
             <Label htmlFor="dj-songs-file">Playlist file</Label>
             <Input
@@ -361,9 +374,9 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
         {step === "review" && parsed && (
           <div className="space-y-3">
             <p>
-              Read <strong>{entries.length}</strong> songs
+              Read <strong>{kept.length}</strong> songs
               {parsed.skipped > 0 && ` · ${parsed.skipped} placeholders left out`}
-              {parsed.unreadable.length > 0 && ` · ${parsed.unreadable.length} lines not read`}.
+              {unread.length > 0 && ` · ${unread.length} lines not read`}.
             </p>
             {parsed.notes.map((n) => (
               <p key={n} className="text-muted-foreground">
@@ -371,59 +384,24 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
               </p>
             ))}
             <p className="text-muted-foreground">
-              Check the songs and fix any that were read wrong. Every song needs a title; artist and remix are optional.
-              Untick Keep to leave a song out. If titles are under Artist and artists under Title, swap them.
+              Check the songs and fix any that were read wrong. Every song needs a title, a contest type and a division;
+              the rest is optional. Set a song&apos;s contest, division and heat, then Fill down to use them for every
+              song below it. Untick Keep to leave a song out.
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => setRows((r) => swapTitleAndArtist(r))}>
                 Swap title and artist
               </Button>
             </div>
-            <div className="max-h-96 overflow-y-auto rounded-md border">
-              <table className="w-full text-left text-xs">
-                {/* Stays in view as the songs scroll: which column is which is what Swap is judged by. */}
-                <thead className="sticky top-0 z-10 bg-card">
-                  <tr className="border-b">
-                    <th className="p-1">Title</th>
-                    <th className="p-1">Artist</th>
-                    <th className="p-1">Remix</th>
-                    <th className="p-1">Keep</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.key} className={cn("border-b", r.dropped && "opacity-50")}>
-                      <td className="p-1">
-                        <Input aria-label="Title" value={r.title} onChange={(e) => setRow(r.key, { title: e.target.value })} />
-                      </td>
-                      <td className="p-1">
-                        <Input aria-label="Artist" value={r.artist} onChange={(e) => setRow(r.key, { artist: e.target.value })} />
-                      </td>
-                      <td className="p-1">
-                        <Input aria-label="Remix" value={r.remix} onChange={(e) => setRow(r.key, { remix: e.target.value })} />
-                      </td>
-                      <td className="p-1 text-center">
-                        <input
-                          type="checkbox"
-                          aria-label={`Keep ${r.title}`}
-                          checked={!r.dropped}
-                          onChange={(e) => setRow(r.key, { dropped: !e.target.checked })}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {parsed.unreadable.length > 0 && (
+            <ImportRowsTable rows={rows} onChange={setRows} />
+            {unread.length > 0 && (
               <div>
                 <h3 className="font-semibold">Lines not read</h3>
                 <p className="text-xs text-muted-foreground">
-                  These are left out of the import. Headings such as &quot;Heat 1&quot; can be ignored; if one is a song,
-                  add it by hand under My songs after importing.
+                  These are left out of the import. If one is a song, add it by hand under My songs after importing.
                 </p>
                 <ul className="list-disc pl-5 text-xs text-muted-foreground">
-                  {parsed.unreadable.map((u) => (
+                  {unread.map((u) => (
                     <li key={u.line}>
                       Line {u.line}: {u.text} — {u.reason}
                     </li>
@@ -432,18 +410,19 @@ function ImportCard({ event, groups }: { event: ApiEvent; groups: Groups }) {
               </div>
             )}
             <p className="text-muted-foreground">
-              Next you&apos;ll see what changes in this list. Nothing is saved until you apply it.
+              {contests.length > 0 && <>This becomes your whole list for {contests.join(", ")}. </>}
+              Next you&apos;ll see what changes. Nothing is saved until you apply it.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={reset}>
                 Start over
               </Button>
-              <Button disabled={!list || busy} onClick={() => void review(split)}>
+              <Button disabled={!ready || busy} onClick={() => void review(split)}>
                 {preview.isPending ? "Checking…" : "Review changes"}
               </Button>
-              {!list && (
+              {unplaced > 0 && (
                 <p className="font-medium text-destructive">
-                  {choice.contestType ? "Pick the division" : "Pick the contest type"}, above the songs, to continue.
+                  {unplaced === 1 ? "1 song still needs" : `${unplaced} songs still need`} a contest type or division.
                 </p>
               )}
             </div>

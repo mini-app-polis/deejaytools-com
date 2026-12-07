@@ -32,7 +32,9 @@ export interface PlanRemove extends PlanLine {
 }
 
 export interface ReconcilePlanViewProps {
-  counts: { kept: number; renamed: number; added: number; removed: number };
+  counts: { kept: number; moved?: number; renamed: number; added: number; removed: number };
+  /** Kept, but somewhere else in the list: for a list with such places. */
+  moved?: readonly PlanRename[];
   renamed: readonly PlanRename[];
   added: readonly PlanLine[];
   removed: readonly PlanRemove[];
@@ -47,6 +49,7 @@ export interface ReconcilePlanViewProps {
 
 export function ReconcilePlanView({
   counts,
+  moved = [],
   renamed,
   added,
   removed,
@@ -58,15 +61,35 @@ export function ReconcilePlanView({
   // Splits the person made stay listed, so they can be undone.
   const splitRenames = removed.filter((r) => split.has(r.id));
   const plainRemoved = removed.filter((r) => !split.has(r.id));
-  const nothing = counts.renamed + counts.added + counts.removed === 0;
+  const nothing = (counts.moved ?? 0) + counts.renamed + counts.added + counts.removed === 0;
 
   return (
     <div className="space-y-4" aria-label="Changes this import will make">
       <p className="text-sm">
-        <strong>{counts.kept}</strong> {noun} unchanged · <strong>{counts.renamed}</strong> renamed ·{" "}
+        <strong>{counts.kept}</strong> {noun} unchanged ·{" "}
+        {counts.moved ? (
+          <>
+            <strong>{counts.moved}</strong> moved ·{" "}
+          </>
+        ) : null}
+        <strong>{counts.renamed}</strong> renamed ·{" "}
         <strong>{counts.added}</strong> added · <strong>{counts.removed}</strong> removed
       </p>
       {nothing && <p className="text-sm text-muted-foreground">Nothing changes: the list already matches.</p>}
+
+      {moved.length > 0 && (
+        <section className="space-y-1">
+          <h3 className="text-sm font-semibold">Moved</h3>
+          <ul className="list-disc pl-5 text-sm">
+            {moved.map((m) => (
+              <li key={m.id}>
+                {m.to.text}
+                <span className="text-muted-foreground"> — was {m.from.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {renamed.length > 0 && (
         <section className="space-y-2">

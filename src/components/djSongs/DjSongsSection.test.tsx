@@ -34,6 +34,7 @@ function song(over: Record<string, unknown>) {
     division: "Novice JnJ",
     level: "Novice",
     contest_type: "JnJ",
+    heat: null,
     position: 0,
     title: "Neon Harbor",
     artist: "Juno Park",
@@ -58,19 +59,35 @@ const PARSED = {
 
 const PLAN = {
   fingerprint: "fp-1",
-  counts: { kept: 0, renamed: 0, added: 2, removed: 1 },
+  counts: { kept: 0, moved: 1, renamed: 0, added: 2, removed: 1 },
+  moved: [{ id: "s2", title: "Stand By Me", artist: "Ben King", remix: "", division: "Novice JnJ", from_heat: 1, heat: 2 }],
   renamed: [],
   added: [
-    { position: 0, title: "Danger", artist: "Blake Hart", remix: "" },
-    { position: 1, title: "Fade", artist: "Kit Marlowe", remix: "" },
+    { position: 0, title: "Danger", artist: "Blake Hart", remix: "", division: "Novice JnJ", heat: 1 },
+    { position: 1, title: "Fade", artist: "Kit Marlowe", remix: "", division: "Advanced Strictly", heat: null },
   ],
-  removed: [{ id: "s1", title: "Neon Harbor", artist: "Juno Park", remix: "" }],
+  removed: [{ id: "s1", title: "Neon Harbor", artist: "Juno Park", remix: "", division: "Novice JnJ", heat: null }],
 };
 
-/** Picks on the import's contest picker: the first of two (the other adds one song by hand). */
-function pick(contestType: string, division = "") {
-  fireEvent.change(screen.getAllByLabelText("Contest type")[0], { target: { value: contestType } });
-  fireEvent.change(screen.getAllByLabelText("Division")[0], { target: { value: division } });
+/** Picks a row's contest while reviewing: the rows come before the form that adds one song. */
+function pick(row: number, contestType: string, division = "", heat = "") {
+  fireEvent.change(screen.getAllByRole("combobox", { name: "Contest type" })[row], { target: { value: contestType } });
+  fireEvent.change(screen.getAllByRole("combobox", { name: "Division" })[row], { target: { value: division } });
+  fireEvent.change(screen.getAllByRole("textbox", { name: "Heat" })[row], { target: { value: heat } });
+}
+
+/** Reads a list, up to its songs being shown for review. */
+async function readList(parsed: unknown = PARSED) {
+  apiPost.mockImplementation((path: string) => {
+    if (path === "/v1/events/ev-1/dj-songs/parse") return Promise.resolve(parsed);
+    if (path === "/v1/events/ev-1/dj-songs/import/preview") return Promise.resolve(PLAN);
+    return Promise.reject(new Error(path));
+  });
+  renderWithQueryClient(<DjSongsSection event={EVENT} />);
+  await screen.findByText("Juno Park - Neon Harbor");
+  fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
+  return screen.findByRole("button", { name: "Review changes" });
 }
 
 beforeEach(() => {
@@ -95,137 +112,163 @@ describe("DjSongsSection", () => {
     expect(screen.getByRole("region", { name: "Novice JnJ" })).toBeInTheDocument();
   });
 
-  it("reads a list, lets the person fix it, reviews the changes and imports", async () => {
-    apiPost.mockImplementation((path: string) => {
-      if (path === "/v1/events/ev-1/dj-songs/parse") return Promise.resolve(PARSED);
-      if (path === "/v1/events/ev-1/dj-songs/import/preview") return Promise.resolve(PLAN);
-      return Promise.reject(new Error(path));
-    });
+  it("imports songs for several contests and heats at once", async () => {
     apiPut.mockResolvedValue([]);
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
+    const button = await readList();
+    expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/parse", { text: "anything" });
+    expect(screen.getByText(/Line 5: \?\?\? — no title tag/)).toBeInTheDocument();
 
-    // The two picks name the list, and the page says what an import does to it.
-    pick("Strictly", "Novice");
-    expect(screen.getByText("Starts a new list: Novice Strictly.")).toBeInTheDocument();
-    pick("JnJ", "Novice");
-    expect(screen.getByText("Updates your Novice JnJ list (now 2 songs).")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    await waitFor(() =>
-      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/parse", { text: "anything" })
-    );
-    expect(await screen.findByText(/Line 5: \?\?\? — no title tag/)).toBeInTheDocument();
-
-    // Fix one title, leave the other song out.
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/2 songs still need a contest type or division/)).toBeInTheDocument();
+    pick(0, "JnJ", "Novice", "1");
+    pick(1, "Strictly", "Advanced");
+    expect(screen.queryByText(/still need/)).not.toBeInTheDocument();
+    expect(screen.getByText(/your whole list for Advanced Strictly \(new\), Novice JnJ \(2 now\)/)).toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText("Title")[0], { target: { value: "Danger!" } });
-    fireEvent.click(screen.getByLabelText("Keep Fade"));
-    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
-    await waitFor(() =>
-      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", {
+    fireEvent.click(button);
+
+    const entries = [
+      {
         division: "Novice JnJ",
         level: "Novice",
         contest_type: "JnJ",
-        entries: [{ title: "Danger!", artist: "Blake Hart", remix: "", raw: "#EXTVDJ:1", path: "/m/d.mp3" }],
-        split: [],
-      })
+        heat: 1,
+        title: "Danger!",
+        artist: "Blake Hart",
+        remix: "",
+        raw: "#EXTVDJ:1",
+        path: "/m/d.mp3",
+      },
+      {
+        division: "Advanced Strictly",
+        level: "Advanced",
+        contest_type: "Strictly",
+        heat: null,
+        title: "Fade",
+        artist: "Kit Marlowe",
+        remix: "",
+        raw: "#EXTVDJ:2",
+        path: "/m/f.mp3",
+      },
+    ];
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", { entries, split: [] })
     );
-    expect(await screen.findByText("Blake Hart - Danger")).toBeInTheDocument();
+    expect(await screen.findByText("Blake Hart - Danger · Novice JnJ, heat 1")).toBeInTheDocument();
+    expect(screen.getByText("Kit Marlowe - Fade · Advanced Strictly")).toBeInTheDocument();
+    expect(screen.getByText(/was heat 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
-      expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import", {
-        division: "Novice JnJ",
-        level: "Novice",
-        contest_type: "JnJ",
-        entries: [{ title: "Danger!", artist: "Blake Hart", remix: "", raw: "#EXTVDJ:1", path: "/m/d.mp3" }],
-        split: [],
-        fingerprint: "fp-1",
-      })
+      expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import", { entries, split: [], fingerprint: "fp-1" })
     );
     // Back to the start for the next list.
     expect(await screen.findByRole("button", { name: "Read songs" })).toBeInTheDocument();
   });
 
-  it("takes a contest named under Other, with no division", async () => {
-    apiPost.mockImplementation((path: string) => {
-      if (path === "/v1/events/ev-1/dj-songs/parse") return Promise.resolve(PARSED);
-      if (path === "/v1/events/ev-1/dj-songs/import/preview") return Promise.resolve(PLAN);
-      return Promise.reject(new Error(path));
-    });
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
-    pick(OTHER);
+  it("fills a contest and heat down, and needs none for a song left out", async () => {
+    const button = await readList();
+    pick(0, OTHER, "", "3x");
     fireEvent.change(screen.getByLabelText("Contest type name"), { target: { value: "ProAm Routines" } });
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Review changes" }));
-    await waitFor(() =>
-      expect(apiPost).toHaveBeenCalledWith(
-        "/v1/events/ev-1/dj-songs/import/preview",
-        // Blank, not null: the API takes an empty level as none.
-        expect.objectContaining({ division: "ProAm Routines", level: "", contest_type: "ProAm Routines" })
-      )
-    );
-    expect(await screen.findByRole("button", { name: "Apply changes" })).toBeInTheDocument();
-  });
-
-  it("says what is still to be picked while Review changes is off", async () => {
-    apiPost.mockResolvedValue(PARSED);
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    const button = await screen.findByRole("button", { name: "Review changes" });
     expect(button).toBeDisabled();
-    expect(screen.getByText(/Pick the contest type/)).toBeInTheDocument();
-    pick("JnJ");
-    expect(button).toBeDisabled();
-    expect(screen.getByText(/Pick the division/)).toBeInTheDocument();
-    pick("JnJ", "Novice");
+    fireEvent.click(screen.getByLabelText("Keep Fade"));
     expect(button).toBeEnabled();
-    expect(screen.queryByText(/to continue/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Keep Fade"));
+    fireEvent.click(screen.getByRole("button", { name: "Fill down from Danger" }));
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", {
+        split: [],
+        entries: ["Danger", "Fade"].map((title) =>
+          // Blank, not null: the API takes an empty level as none.
+          expect.objectContaining({ title, division: "ProAm Routines", level: "", contest_type: "ProAm Routines", heat: 3 })
+        ),
+      })
+    );
   });
 
-  it("goes back to the songs when another contest is picked after the review", async () => {
-    apiPost.mockImplementation((path: string) => Promise.resolve(path.endsWith("/parse") ? PARSED : PLAN));
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
-    pick("JnJ", "Novice");
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Review changes" }));
-    await screen.findByRole("button", { name: "Apply changes" });
-    pick("JnJ", "Advanced");
-    expect(screen.queryByRole("button", { name: "Apply changes" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review changes" })).toBeEnabled();
+  it("takes headings in the list for the songs under them", async () => {
+    const entry = (line: number, title: string) => ({ line, raw: `A - ${title}`, title, artist: "A", remix: "", path: "" });
+    const heading = (line: number, text: string) => ({ line, text, reason: 'expected "Artist - Title"' });
+    const button = await readList({
+      format: "text",
+      entries: [entry(3, "One"), entry(5, "Two")],
+      unreadable: [heading(1, "Novice JnJ"), heading(2, "Heat 1"), heading(4, "Heat 2")],
+      skipped: 0,
+      notes: [],
+    });
+    expect(button).toBeEnabled();
+    expect(screen.queryByText("Lines not read")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("textbox", { name: "Heat" }).slice(0, 2).map((e) => (e as HTMLInputElement).value)).toEqual(["1", "2"]);
+    expect(screen.getAllByRole("combobox", { name: "Division" })[1]).toHaveValue("Novice");
+  });
+
+  it("sets a list headed by heat alone with one contest and one fill down", async () => {
+    const entry = (line: number, title: string) => ({ line, raw: `A - ${title}`, title, artist: "A", remix: "", path: "" });
+    const button = await readList({
+      format: "text",
+      entries: [entry(2, "One"), entry(4, "Two")],
+      unreadable: [
+        { line: 1, text: "Heat 1", reason: "" },
+        { line: 3, text: "Heat 2", reason: "" },
+      ],
+      skipped: 0,
+      notes: [],
+    });
+    pick(0, "JnJ", "Novice", "1");
+    fireEvent.click(screen.getByRole("button", { name: "Fill down from One" }));
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", {
+        split: [],
+        entries: [
+          expect.objectContaining({ title: "One", division: "Novice JnJ", heat: 1 }),
+          expect.objectContaining({ title: "Two", division: "Novice JnJ", heat: 2 }),
+        ],
+      })
+    );
   });
 
   it("swaps title and artist for the whole list", async () => {
-    apiPost.mockResolvedValue(PARSED);
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Swap title and artist" }));
+    await readList();
+    fireEvent.click(screen.getByRole("button", { name: "Swap title and artist" }));
     expect(screen.getAllByLabelText("Title")[0]).toHaveValue("Blake Hart");
     expect(screen.getAllByLabelText("Artist")[0]).toHaveValue("Danger");
   });
 
   it("re-plans when the list changed since the review", async () => {
-    apiPost.mockImplementation((path: string) =>
-      Promise.resolve(path.endsWith("/parse") ? PARSED : PLAN)
-    );
     apiPut.mockRejectedValueOnce(Object.assign(new Error("changed"), { status: 409 }));
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
-    pick("JnJ", "Novice");
-    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Review changes" }));
+    const button = await readList();
+    pick(0, "JnJ", "Novice");
+    pick(1, "JnJ", "Novice");
+    fireEvent.click(button);
     fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
       expect(apiPost.mock.calls.filter(([p]) => String(p).endsWith("/import/preview"))).toHaveLength(2)
+    );
+  });
+
+  it("shows a contest's songs by heat, and moves one to another contest", async () => {
+    apiGet.mockResolvedValue([
+      song({ id: "a", title: "Later", heat: 2, position: 0 }),
+      song({ id: "b", title: "First", heat: 1, position: 1 }),
+    ]);
+    apiPatch.mockResolvedValue(song({ id: "b" }));
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    const list = await screen.findByRole("region", { name: "Novice JnJ" });
+    expect(list.textContent).toMatch(/Heat 1.*First.*Heat 2.*Later/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    pick(0, "Strictly", "Advanced", "");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(apiPatch).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/b", {
+        title: "First",
+        artist: "Juno Park",
+        remix: "",
+        heat: null,
+        division: "Advanced Strictly",
+        level: "Advanced",
+        contest_type: "Strictly",
+      })
     );
   });
 
@@ -244,6 +287,7 @@ describe("DjSongsSection", () => {
         title: "Neon Harbour",
         artist: "Juno Park",
         remix: "",
+        heat: null,
       })
     );
 
@@ -258,6 +302,7 @@ describe("DjSongsSection", () => {
         division: "Novice JnJ",
         level: "Novice",
         contest_type: "JnJ",
+        heat: null,
         title: "Fade",
         artist: "Kit Marlowe",
       })

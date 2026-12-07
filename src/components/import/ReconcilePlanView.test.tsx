@@ -35,6 +35,36 @@ describe("ReconcilePlanView", () => {
     expect(screen.queryByText("check this one")).toBeNull();
   });
 
+  it("lists what moved, and counts it only for a list that has places", () => {
+    const { rerender } = render(
+      <ReconcilePlanView
+        counts={{ kept: 1, moved: 1, renamed: 0, added: 0, removed: 0 }}
+        moved={[{ id: "m", from: { text: "heat 1" }, to: { text: "Fade, heat 2" }, ambiguous: false }]}
+        renamed={[]}
+        added={[]}
+        removed={[]}
+        split={new Set()}
+        onToggleSplit={() => undefined}
+      />
+    );
+    expect(screen.getByLabelText("Changes this import will make").textContent).toContain(
+      "1 entries unchanged · 1 moved · 0 renamed"
+    );
+    expect(screen.getByText(/Fade, heat 2/).textContent).toBe("Fade, heat 2 — was heat 1");
+    expect(screen.queryByText(/Nothing changes/)).not.toBeInTheDocument();
+    rerender(
+      <ReconcilePlanView
+        counts={{ kept: 1, renamed: 0, added: 0, removed: 0 }}
+        renamed={[]}
+        added={[]}
+        removed={[]}
+        split={new Set()}
+        onToggleSplit={() => undefined}
+      />
+    );
+    expect(screen.getByLabelText("Changes this import will make").textContent).toContain("1 entries unchanged · 0 renamed");
+  });
+
   it("turns a rename into a remove and an add", () => {
     const onToggleSplit = vi.fn();
     render(<ReconcilePlanView {...props({ onToggleSplit })} />);
