@@ -5,6 +5,76 @@ import type { ApiDjSongImportPlan, ApiEventDjSongs, ApiMyDjSong, ApiParsedDjSong
  * share. Plain functions, no React, so they are tested on their own.
  */
 
+/** The contest types offered; anything else goes under Other. */
+export const CONTEST_TYPES = ["JnJ", "Strictly"] as const;
+
+/** The divisions offered; anything else goes under Other. */
+export const DIVISIONS = [
+  "Newcomer",
+  "Novice",
+  "Intermediate",
+  "Advanced",
+  "All Star",
+  "Champion",
+  "Invitational",
+] as const;
+
+/** The Other option's value. */
+export const OTHER = "__other__";
+
+/** What is picked on the contest picker: an option, OTHER with its text, or "" for nothing yet. */
+export interface ContestChoice {
+  contestType: string;
+  otherContestType: string;
+  division: string;
+  otherDivision: string;
+}
+
+export const NO_CONTEST: ContestChoice = { contestType: "", otherContestType: "", division: "", otherDivision: "" };
+
+/** A contest named under Other (a showcase, say) may have no division. */
+export function divisionOptional(choice: ContestChoice): boolean {
+  return choice.contestType === OTHER;
+}
+
+/**
+ * The list a choice names, as the API stores it, or null while something is
+ * still to be picked. The API keeps one list per `division`, so that is the
+ * two together ("Novice JnJ"): Novice Strictly is a list of its own. Its
+ * `level` and `contest_type` keep the two apart.
+ */
+export function contestList(choice: ContestChoice): { division: string; level: string; contest_type: string } | null {
+  const type = (choice.contestType === OTHER ? choice.otherContestType : choice.contestType).trim();
+  const level = (choice.division === OTHER ? choice.otherDivision : choice.division).trim();
+  if (!type) return null;
+  if (!level && (choice.division === OTHER || !divisionOptional(choice))) return null;
+  return { division: level ? `${level} ${type}` : type, level, contest_type: type };
+}
+
+/** The choice that names a stored list. One named before there was a picker goes whole under Other. */
+export function choiceOfList(list: { division: string; level: string | null; contestType: string | null }): ContestChoice {
+  const pick = (value: string, options: readonly string[]) =>
+    !value || options.includes(value) ? { picked: value, other: "" } : { picked: OTHER, other: value };
+  const type = pick(list.contestType ?? "", CONTEST_TYPES);
+  const level = pick(list.level ?? "", DIVISIONS);
+  const choice = {
+    contestType: type.picked,
+    otherContestType: type.other,
+    division: level.picked,
+    otherDivision: level.other,
+  };
+  return contestList(choice)?.division.toLocaleLowerCase() === list.division.toLocaleLowerCase()
+    ? choice
+    : { ...NO_CONTEST, contestType: OTHER, otherContestType: list.division };
+}
+
+/** A list's name, with any level or contest type its name leaves out. */
+export function listText(list: { division: string; level: string | null; contestType: string | null }): string {
+  const name = list.division.toLocaleLowerCase();
+  const rest = [list.level, list.contestType].filter((t) => t && !name.includes(t.toLocaleLowerCase()));
+  return [list.division, ...rest].join(" · ");
+}
+
 /** A row of an import being reviewed: what the parser read, as the person fixed it. */
 export interface ImportRow {
   /** Stable key for React and edits: the parsed line, or a counter. */

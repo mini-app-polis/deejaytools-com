@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, divisionsOf, djsOf, matchRows, songText } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
 const ALL = "__all__";
@@ -16,8 +16,8 @@ type Entry = ApiEventDjSongs["entries"][number];
 
 /**
  * All DJ songs (Music Reporting, event managers and admins): every DJ's
- * planned songs at the event, filterable by DJ and division, and the songs
- * more than one DJ has, with who has each and for which division. Read only:
+ * planned songs at the event, filterable by DJ and contest, and the songs
+ * more than one DJ has, with who has each and for which contest. Read only:
  * each person changes only their own list (My DJ songs).
  */
 export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
@@ -59,13 +59,13 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
           </Select>
         </div>
         <div className="w-60 space-y-1">
-          <Label htmlFor="all-dj-songs-division">Division</Label>
+          <Label htmlFor="all-dj-songs-division">Contest</Label>
           <Select value={division} onValueChange={setDivision}>
             <SelectTrigger id="all-dj-songs-division">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>Every division</SelectItem>
+              <SelectItem value={ALL}>Every contest</SelectItem>
               {divisions.map((d) => (
                 <SelectItem key={d} value={d}>
                   {d}
@@ -114,8 +114,6 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                 <thead>
                   <tr className="border-b">
                     <th className="p-1">DJ</th>
-                    <th className="p-1">Division</th>
-                    <th className="p-1">Level</th>
                     <th className="p-1">Contest</th>
                     <th className="p-1">Song</th>
                   </tr>
@@ -124,9 +122,9 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                   {entries.map((e) => (
                     <tr key={e.id} className="border-b">
                       <td className="p-1">{e.dj.name}</td>
-                      <td className="p-1">{e.division}</td>
-                      <td className="p-1">{e.level ?? ""}</td>
-                      <td className="p-1">{e.contest_type ?? ""}</td>
+                      <td className="p-1">
+                        {listText({ division: e.division, level: e.level, contestType: e.contest_type })}
+                      </td>
                       <td className="p-1">{songText(e)}</td>
                     </tr>
                   ))}
