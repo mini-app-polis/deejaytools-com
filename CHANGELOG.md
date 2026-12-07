@@ -1,3 +1,10 @@
+# [2.68.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.67.1...v2.68.0) (2026-12-07)
+
+
+### Features
+
+* **dj-songs:** pick the contest type and division from lists, with Other to name one ([a2fae83](https://github.com/mini-app-polis/deejaytools-com/commit/a2fae83ab728a5a17c5e4953ddc0729fd18a9995))
+
 ## [2.67.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.67.0...v2.67.1) (2026-12-07)
 
 
