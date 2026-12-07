@@ -110,6 +110,12 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await importFile("ProAm_Routines.m3u", ROUTINES);
   await expect(page.getByText("Read 12 songs · 2 placeholders left out")).toBeVisible();
   await expect(page.getByLabel("Keep Theo Corbin & Beatriz Varga")).toBeChecked();
+  // Without a division the page says what is missing.
+  const division = page.getByLabel("Division", { exact: true }).first();
+  await division.fill("");
+  await expect(page.getByText("Fill in Division")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review changes" })).toBeDisabled();
+  await division.fill(DIVISION);
   await page.getByRole("button", { name: "Review changes" }).click();
   // The plan is a labelled <div>, which getByLabel does not match.
   const plan = page.locator('[aria-label="Changes this import will make"]');

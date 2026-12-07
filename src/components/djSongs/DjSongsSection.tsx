@@ -157,19 +157,37 @@ function Field({
   value,
   onChange,
   list,
+  hint,
+  required,
   className,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   list?: string;
+  /** What the field means, under it. */
+  hint?: string;
+  required?: boolean;
   className?: string;
 }) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
     <div className={cn("space-y-1", className)}>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={value} list={list} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        id={id}
+        value={value}
+        list={list}
+        required={required}
+        aria-describedby={hint ? hintId : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -193,6 +211,7 @@ function AddSongForm({ event, divisions }: { event: ApiEvent; divisions: readonl
   return (
     <div className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Add a song by hand</h3>
+      <p className="text-xs text-muted-foreground">Division and song title are required.</p>
       <datalist id="dj-songs-divisions">
         {divisions.map((d) => (
           <option key={d} value={d} />
@@ -334,10 +353,30 @@ function ImportCard({
             <option key={d} value={d} />
           ))}
         </datalist>
-        <div className="flex flex-wrap gap-2">
-          <Field label="Division" value={division} onChange={chooseDivision} list="dj-songs-import-divisions" />
-          <Field label="Level" value={level} onChange={setLevel} />
-          <Field label="Contest type" value={contestType} onChange={setContestType} />
+        <div className="flex flex-wrap gap-4">
+          <Field
+            className="w-full sm:w-64"
+            label="Division"
+            value={division}
+            onChange={chooseDivision}
+            list="dj-songs-import-divisions"
+            required
+            hint="Required. What you're playing these songs for, such as Novice Jack & Jill. Each division has its own list."
+          />
+          <Field
+            className="w-full sm:w-52"
+            label="Level"
+            value={level}
+            onChange={setLevel}
+            hint="Optional. The dancers' level, such as Novice or All-Star."
+          />
+          <Field
+            className="w-full sm:w-52"
+            label="Contest type"
+            value={contestType}
+            onChange={setContestType}
+            hint="Optional. Such as Jack & Jill or Strictly."
+          />
         </div>
 
         {step === "paste" && (
@@ -383,6 +422,10 @@ function ImportCard({
                 {n}
               </p>
             ))}
+            <p className="text-muted-foreground">
+              Check the songs and fix any that were read wrong. Every song needs a title; artist and remix are optional.
+              Untick Keep to leave a song out. If titles are under Artist and artists under Title, swap them.
+            </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => setRows((r) => swapTitleAndArtist(r))}>
                 Swap title and artist
@@ -390,7 +433,8 @@ function ImportCard({
             </div>
             <div className="max-h-96 overflow-y-auto rounded-md border">
               <table className="w-full text-left text-xs">
-                <thead>
+                {/* Stays in view as the songs scroll: which column is which is what Swap is judged by. */}
+                <thead className="sticky top-0 z-10 bg-card">
                   <tr className="border-b">
                     <th className="p-1">Title</th>
                     <th className="p-1">Artist</th>
@@ -426,6 +470,10 @@ function ImportCard({
             {parsed.unreadable.length > 0 && (
               <div>
                 <h3 className="font-semibold">Lines not read</h3>
+                <p className="text-xs text-muted-foreground">
+                  These are left out of the import. Headings such as &quot;Heat 1&quot; can be ignored; if one is a song,
+                  add it by hand under My songs after importing.
+                </p>
                 <ul className="list-disc pl-5 text-xs text-muted-foreground">
                   {parsed.unreadable.map((u) => (
                     <li key={u.line}>
@@ -435,13 +483,19 @@ function ImportCard({
                 </ul>
               </div>
             )}
-            <div className="flex gap-2">
+            <p className="text-muted-foreground">
+              Next you&apos;ll see what changes in this division&apos;s list. Nothing is saved until you apply it.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={reset}>
                 Start over
               </Button>
               <Button disabled={!division.trim() || busy} onClick={() => void review(split)}>
                 {preview.isPending ? "Checking…" : "Review changes"}
               </Button>
+              {!division.trim() && (
+                <p className="font-medium text-destructive">Fill in Division, above the songs, to continue.</p>
+              )}
             </div>
           </div>
         )}

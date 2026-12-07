@@ -160,6 +160,24 @@ describe("DjSongsSection", () => {
     expect(await screen.findByRole("button", { name: "Apply changes" })).toBeInTheDocument();
   });
 
+  it("says which fields are required, and that Review changes waits for a division", async () => {
+    apiPost.mockResolvedValue(PARSED);
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    await screen.findByText("Juno Park - Neon Harbor");
+    expect(screen.getAllByLabelText("Division")[0]).toBeRequired();
+    expect(screen.getAllByLabelText("Division")[0]).toHaveAccessibleDescription(/^Required/);
+    expect(screen.getByLabelText("Level")).toHaveAccessibleDescription(/^Optional/);
+    expect(screen.getByLabelText("Contest type")).toHaveAccessibleDescription(/^Optional/);
+    fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
+    expect(await screen.findByRole("button", { name: "Review changes" })).toBeDisabled();
+    expect(screen.getByText(/Fill in Division/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByLabelText("Division")[0], { target: { value: "ProAm Routines" } });
+    expect(screen.getByRole("button", { name: "Review changes" })).toBeEnabled();
+    expect(screen.queryByText(/Fill in Division/)).not.toBeInTheDocument();
+  });
+
   it("swaps title and artist for the whole list", async () => {
     apiPost.mockResolvedValue(PARSED);
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
