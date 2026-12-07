@@ -1,4 +1,4 @@
-import type { ApiDjSongImportPlan, ApiEventDjSongs, ApiMyDjSong, ApiParsedDjSongs, DjSongImportEntry, DjSongMatchLevel } from "@/schemas";
+import type { ApiDjSongImportPlan, ApiEventDjSongs, ApiEventStaff, ApiMyDjSong, ApiParsedDjSongs, DjSongImportEntry, DjSongMatchLevel } from "@/schemas";
 
 /**
  * DJ song lists (api-deejaytools ADR-0016): what the Music Reporting pages
@@ -90,6 +90,23 @@ export function contestText(s: { division: string; heat: number | null }): strin
   return s.heat ? `${s.division}, heat ${s.heat}` : s.division;
 }
 
+/** Another of the caller's own songs that may be this one, as one line. Its text only when it differs. */
+export function ownMatchText(song: ApiMyDjSong, match: ApiMyDjSong["own_matches"][number]): string {
+  const where = `Also in ${contestText(match)}`;
+  const how = match.level === "exact" ? "" : ` (${MATCH_LEVEL_LABELS[match.level].toLowerCase()})`;
+  return `${where}${match.text === songText(song) ? "" : `: ${match.text}`}${how}`;
+}
+
+/** The event's staff who keep a song list (its DJs and event managers), one each, by name. */
+export function listKeepers(staff: readonly ApiEventStaff[]): { id: string; name: string }[] {
+  const byId = new Map(
+    staff
+      .filter((s) => s.role === "dj" || s.role === "event-manager")
+      .map((s) => [s.user_id, [s.first_name, s.last_name].filter(Boolean).join(" ") || s.email])
+  );
+  return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** What a heading in a pasted list says about the songs under it. */
 interface Heading {
   contestType?: string;
@@ -98,22 +115,25 @@ interface Heading {
 }
 
 const HEADING_CONTEST_TYPES: [RegExp, (typeof CONTEST_TYPES)[number]][] = [
-  [/\b(?:jnj|j ?& ?j|jack ?(?:&|and|n) ?jill)\b/i, "JnJ"],
+  [/\b(?:j ?[&n]? ?j|jack ?(?:&|and|n) ?jill)s?\b/i, "JnJ"],
   [/\bstrictly\b/i, "Strictly"],
 ];
 const HEADING_DIVISIONS: [RegExp, (typeof DIVISIONS)[number]][] = [
   [/\bnewcomers?\b/i, "Newcomer"],
-  [/\bnovices?\b/i, "Novice"],
-  [/\bintermediates?\b/i, "Intermediate"],
-  [/\badvanced\b/i, "Advanced"],
+  [/\bnov(?:ices?)?\b/i, "Novice"],
+  [/\bint(?:er|ermediates?)?\b/i, "Intermediate"],
+  [/\badv(?:anced)?\b/i, "Advanced"],
   [/\ball[ -]?stars?\b/i, "All Star"],
-  [/\bchampions?\b/i, "Champion"],
+  [/\bchamp(?:ion)?s?\b/i, "Champion"],
   [/\binvitational\b/i, "Invitational"],
 ];
 
+/** The round, which a song's contest does not record: no reason to take a heading for a song. */
+const HEADING_ROUND = /\b(?:prelim(?:inarie)?s?|(?:quarter|semi)?[ -]?finals?|quarters|semis)\b/i;
+
 /**
- * A line that only says what the songs under it are for ("Heat 1", "Novice
- * JnJ - Heat 2"), or null for anything else: a line with any other word in it
+ * A line that only says what the songs under it are for ("Heat 1", "Int - JJ
+ * Prelims", "Novice JnJ - Heat 2"), or null for anything else: a line with any other word in it
  * may be a song, and is left for the person to see.
  */
 export function readHeading(line: string): Heading | null {
@@ -136,6 +156,7 @@ export function readHeading(line: string): Heading | null {
       rest = rest.replace(pattern, " ");
     }
   }
+  rest = rest.replace(HEADING_ROUND, " ");
   return Object.keys(heading).length > 0 && !/[\p{L}\p{N}]/u.test(rest) ? heading : null;
 }
 
@@ -223,6 +244,11 @@ export function fillDown(rows: readonly ImportRow[], key: string): ImportRow[] {
   return rows.map((r, i) =>
     i > at ? { ...r, contest: from.contest, heat: r.heatFromHeading ? r.heat : from.heat } : r
   );
+}
+
+/** Every row that is kept, given `change`; one that is left out stays as it is. */
+export function setKept(rows: readonly ImportRow[], change: (row: ImportRow) => Partial<ImportRow>): ImportRow[] {
+  return rows.map((r) => (r.dropped ? r : { ...r, ...change(r) }));
 }
 
 /** Every row with title and artist swapped: for a list whose tool wrote them the other way round. */

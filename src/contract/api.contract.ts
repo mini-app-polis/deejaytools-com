@@ -1127,6 +1127,12 @@ describe("contract", () => {
       ["Contract Division", 2, "Contract Anthem", 1, "Novice"],
       ["Contract Strictly", null, "Contract Opener", 0, "Advanced"],
     ]);
+    // The song in both contests is flagged on each, as the caller's own.
+    expect(imported.map((r) => r.own_matches.map((m) => [m.level, m.division, m.heat]))).toEqual([
+      [["exact", "Contract Strictly", null]],
+      [],
+      [["exact", "Contract Division", 1]],
+    ]);
     // One song to another heat.
     const moved = await ledger.hit(endpoints.events.previewDjSongsImport, {
       ...ev,
@@ -1169,6 +1175,15 @@ describe("contract", () => {
       const mine = await ledger.hit(endpoints.events.myDjSongs, ev);
       const anthem = mine.find((r) => r.title === "Contract Anthem")!;
       expect(anthem.matches).toEqual([{ level: "exact", text: "CONTRACT BAND - contract anthem (Radio Edit)" }]);
+      // An admin keeps a DJ's list for them; a DJ keeps only their own.
+      const theirList = { id: eventId, onBehalfOf: staffId };
+      const forThem = await ledger.hit(endpoints.events.addDjSong, {
+        params: theirList,
+        body: { division: "Contract Other Division", title: "Contract Favour" },
+      });
+      expect((await call(as, endpoints.events.myDjSongs, ev)).map((r) => r.id)).toContain(forThem.id);
+      await expectForbidden(call(as, endpoints.events.myDjSongs, { params: { id: eventId, onBehalfOf: adminId } }));
+      await ledger.hit(endpoints.events.removeDjSong, { params: { ...theirList, entryId: forThem.id } });
       // A DJ does not see every list; the admin does, with the match.
       await expectForbidden(call(as, endpoints.events.allDjSongs, ev));
       const all = await ledger.hit(endpoints.events.allDjSongs, ev);

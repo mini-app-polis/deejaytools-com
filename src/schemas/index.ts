@@ -1081,7 +1081,8 @@ export type DjSongMatchLevel = z.infer<typeof DjSongMatchLevelSchema>;
 /**
  * GET /v1/events/:id/dj-songs/mine: one of the caller's songs, with other
  * people's songs at the event that may be the same: only their text and the
- * match level, never whose they are or their division.
+ * match level, never whose they are or their division. `own_matches` are the
+ * caller's own other songs that may be the same, with what each is for.
  */
 export const ApiMyDjSongSchema = z.object({
   id: z.string(),
@@ -1095,6 +1096,15 @@ export const ApiMyDjSongSchema = z.object({
   artist: z.string(),
   remix: z.string(),
   matches: z.array(z.object({ level: DjSongMatchLevelSchema, text: z.string() })),
+  own_matches: z.array(
+    z.object({
+      level: DjSongMatchLevelSchema,
+      id: z.string(),
+      text: z.string(),
+      division: z.string(),
+      heat: z.number().nullable(),
+    })
+  ),
   created_at: z.number(),
   updated_at: z.number(),
 });
