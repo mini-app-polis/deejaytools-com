@@ -1,3 +1,15 @@
+# [2.69.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.68.0...v2.69.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **manager:** name each session's event where sessions from every event are listed ([a22cae5](https://github.com/mini-app-polis/deejaytools-com/commit/a22cae5bc4996c4a05fd8a3b506e8d321273a7f9))
+
+
+### Features
+
+* **dj-songs:** set the contest type, division and heat song by song ([123b32b](https://github.com/mini-app-polis/deejaytools-com/commit/123b32b4b0313b881aebe589a677e853a055c69f))
+
 # [2.68.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.67.1...v2.68.0) (2026-12-07)
 
 
