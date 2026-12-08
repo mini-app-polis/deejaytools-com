@@ -1,4 +1,5 @@
-import type { ApiDjSongImportPlan, ApiEventDjSongs, ApiEventStaff, ApiMyDjSong, ApiParsedDjSongs, DjSongImportEntry, DjSongMatchLevel } from "@/schemas";
+import { DjSongRoundSchema } from "@/schemas";
+import type { ApiDjSongImportPlan, ApiEventDjSongs, ApiEventStaff, ApiMyDjSong, ApiParsedDjSongs, DjSongImportEntry, DjSongMatchLevel, DjSongRound } from "@/schemas";
 
 /**
  * DJ song lists (api-deejaytools ADR-0016): what the Music Reporting pages
@@ -18,6 +19,16 @@ export const DIVISIONS = [
   "Champion",
   "Invitational",
 ] as const;
+
+/** The rounds, in order. */
+export const ROUNDS = DjSongRoundSchema.options;
+
+export const ROUND_LABELS: Record<DjSongRound, string> = {
+  prelims: "Prelims",
+  quarterfinals: "Quarterfinals",
+  semifinals: "Semifinals",
+  finals: "Finals",
+};
 
 /** The Other option's value. */
 export const OTHER = "__other__";
@@ -85,9 +96,15 @@ export function heatNumber(typed: string): number | null {
   return Number(typed) || null;
 }
 
-/** What a song is for, as one line: "Novice JnJ, heat 2". */
-export function contestText(s: { division: string; heat: number | null }): string {
-  return s.heat ? `${s.division}, heat ${s.heat}` : s.division;
+/** A round and heat as picked, as one line: "Prelims, heat 2"; "" for neither. */
+export function roundText(s: { round: DjSongRound | null; heat: number | null }): string {
+  if (!s.round) return s.heat ? `Heat ${s.heat}` : "";
+  return s.heat ? `${ROUND_LABELS[s.round]}, heat ${s.heat}` : ROUND_LABELS[s.round];
+}
+
+/** What a song is for, as one line: "Novice JnJ, prelims, heat 2". */
+export function contestText(s: { division: string; round: DjSongRound | null; heat: number | null }): string {
+  return [s.division, roundText(s).toLowerCase()].filter(Boolean).join(", ");
 }
 
 /** Another of the caller's own songs that may be this one, as one line. Its text only when it differs. */
@@ -111,6 +128,7 @@ export function listKeepers(staff: readonly ApiEventStaff[]): { id: string; name
 interface Heading {
   contestType?: string;
   division?: string;
+  round?: DjSongRound;
   heat?: string;
 }
 
@@ -128,13 +146,20 @@ const HEADING_DIVISIONS: [RegExp, (typeof DIVISIONS)[number]][] = [
   [/\binvitational\b/i, "Invitational"],
 ];
 
-/** The round, which a song's contest does not record: no reason to take a heading for a song. */
-const HEADING_ROUND = /\b(?:prelim(?:inarie)?s?|(?:quarter|semi)?[ -]?finals?|quarters|semis)\b/i;
+/** Finals last: "Semi Finals" has the word too. */
+const HEADING_ROUNDS: [RegExp, DjSongRound][] = [
+  [/\bprelim(?:inarie)?s?\b/i, "prelims"],
+  [/\bquarter(?:s|[ -]?finals?)\b/i, "quarterfinals"],
+  [/\bsemi(?:s|[ -]?finals?)\b/i, "semifinals"],
+  [/\bfinals?\b/i, "finals"],
+];
 
 /**
  * A line that only says what the songs under it are for ("Heat 1", "Int - JJ
  * Prelims", "Novice JnJ - Heat 2"), or null for anything else: a line with any other word in it
- * may be a song, and is left for the person to see.
+ * may be a song, and is left for the person to see. The exception is a line with both a contest
+ * type and a round, which no song has: its other words are a division of the event's own
+ * ("JJ Finals - Masters"). Not across a spreadsheet's cells, where they may be a song.
  */
 export function readHeading(line: string): Heading | null {
   const heading: Heading = {};
@@ -156,8 +181,23 @@ export function readHeading(line: string): Heading | null {
       rest = rest.replace(pattern, " ");
     }
   }
-  rest = rest.replace(HEADING_ROUND, " ");
+  for (const [pattern, name] of HEADING_ROUNDS) {
+    if (!heading.round && pattern.test(rest)) {
+      heading.round = name;
+      rest = rest.replace(pattern, " ");
+    }
+  }
+  if (heading.contestType && !heading.division && heading.round && !line.trim().includes("\t")) {
+    const name = rest.replace(/\s+/g, " ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    return name ? { ...heading, division: name } : heading;
+  }
   return Object.keys(heading).length > 0 && !/[\p{L}\p{N}]/u.test(rest) ? heading : null;
+}
+
+/** The choice a heading names: a division of the event's own goes under Other. */
+function choiceOfHeading({ contestType = "", division = "" }: Heading): ContestChoice {
+  const usual = !division || (DIVISIONS as readonly string[]).includes(division);
+  return { ...NO_CONTEST, contestType, division: usual ? division : OTHER, otherDivision: usual ? "" : division };
 }
 
 /** A row of an import being reviewed: what the parser read, as the person fixed it. */
@@ -171,6 +211,10 @@ export interface ImportRow {
   path: string;
   /** What it is for. */
   contest: ContestChoice;
+  /** The round; blank for none. */
+  round: DjSongRound | "";
+  /** The round came from a heading in the list: filling down leaves it. */
+  roundFromHeading: boolean;
   /** The heat as typed; blank for none. */
   heat: string;
   /** The heat came from a heading in the list: filling down leaves it. */
@@ -201,9 +245,10 @@ export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjS
   for (const { text, line, entry: e, i } of lines) {
     const heading = readHeading(text);
     if (heading) {
-      // A new contest starts with no heat; a heat is within the contest above it.
-      const contest = heading.contestType || heading.division;
-      above = contest ? { ...above, heat: undefined, ...heading } : { ...above, ...heading };
+      // A new contest starts with no round or heat, and a new round with no heat.
+      if (heading.contestType || heading.division) above = { ...above, round: undefined, heat: undefined };
+      if (heading.round) above = { ...above, heat: undefined };
+      above = { ...above, ...heading };
       continue;
     }
     if (!e) continue;
@@ -217,10 +262,10 @@ export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjS
       remix: e.remix,
       raw: e.raw,
       path: e.path,
-      contest: named
-        ? { ...NO_CONTEST, contestType: above.contestType ?? "", division: above.division ?? "" }
-        : (wasFor ?? NO_CONTEST),
-      heat: above.heat ?? (named || !was?.heat ? "" : String(was.heat)),
+      contest: named ? choiceOfHeading(above) : (wasFor ?? NO_CONTEST),
+      round: above.round ?? (named ? "" : (was?.round ?? "")),
+      roundFromHeading: above.round !== undefined,
+      heat: above.heat ?? (named || above.round || !was?.heat ? "" : String(was.heat)),
       heatFromHeading: above.heat !== undefined,
       dropped: false,
     });
@@ -234,15 +279,22 @@ export function unreadLines(parsed: ApiParsedDjSongs): ApiParsedDjSongs["unreada
 }
 
 /**
- * Every row below `key` given what that one is for. A heat the list's own
- * headings gave stays: a list headed by heat alone needs only its contest.
+ * Every row below `key` given what that one is for. A round or heat the list's
+ * own headings gave stays: a list headed by heat alone needs only its contest.
  */
 export function fillDown(rows: readonly ImportRow[], key: string): ImportRow[] {
   const at = rows.findIndex((r) => r.key === key);
   const from = rows[at];
   if (!from) return [...rows];
   return rows.map((r, i) =>
-    i > at ? { ...r, contest: from.contest, heat: r.heatFromHeading ? r.heat : from.heat } : r
+    i > at
+      ? {
+          ...r,
+          contest: from.contest,
+          round: r.roundFromHeading ? r.round : from.round,
+          heat: r.heatFromHeading ? r.heat : from.heat,
+        }
+      : r
   );
 }
 
@@ -269,6 +321,7 @@ export function importEntries(rows: readonly ImportRow[]): DjSongImportEntry[] |
     if (!list) return null;
     entries.push({
       ...list,
+      round: r.round || null,
       heat: heatNumber(r.heat),
       title: r.title.trim(),
       artist: r.artist.trim(),
@@ -294,9 +347,11 @@ export interface DivisionGroup {
   songs: ApiMyDjSong[];
 }
 
-/** Heats in number order, songs with none last; a heat's songs in list order. */
-function byHeat(a: ApiMyDjSong, b: ApiMyDjSong): number {
-  return (a.heat ?? Infinity) === (b.heat ?? Infinity) ? a.position - b.position : (a.heat ?? Infinity) - (b.heat ?? Infinity);
+/** Rounds in order, then heats in number order, songs with none last; a heat's songs in list order. */
+function byRoundAndHeat(a: ApiMyDjSong, b: ApiMyDjSong): number {
+  const round = (s: ApiMyDjSong) => (s.round ? ROUNDS.indexOf(s.round) : ROUNDS.length);
+  const heat = (s: ApiMyDjSong) => s.heat ?? 1000;
+  return round(a) - round(b) || heat(a) - heat(b) || a.position - b.position;
 }
 
 /** The caller's songs by division (compared ignoring case), divisions in name order. */
@@ -309,7 +364,7 @@ export function groupByDivision(songs: readonly ApiMyDjSong[]): DivisionGroup[] 
     groups.set(key, group);
   }
   return [...groups.values()]
-    .map((g) => ({ ...g, songs: [...g.songs].sort(byHeat) }))
+    .map((g) => ({ ...g, songs: [...g.songs].sort(byRoundAndHeat) }))
     .sort((a, b) => a.division.localeCompare(b.division));
 }
 
@@ -334,7 +389,7 @@ export function planViewProps(plan: ApiDjSongImportPlan) {
     counts: plan.counts,
     moved: plan.moved.map((m) => ({
       id: m.id,
-      from: { text: m.from_heat ? `heat ${m.from_heat}` : "in no heat" },
+      from: { text: roundText({ round: m.from_round, heat: m.from_heat }).toLowerCase() || "in no round or heat" },
       to: { text: text(m) },
       ambiguous: false,
     })),

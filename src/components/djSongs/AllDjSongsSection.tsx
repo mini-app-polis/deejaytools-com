@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
 const ALL = "__all__";
@@ -115,6 +115,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                   <tr className="border-b">
                     <th className="p-1">DJ</th>
                     <th className="p-1">Contest</th>
+                    <th className="p-1">Round</th>
                     <th className="p-1">Heat</th>
                     <th className="p-1">Song</th>
                   </tr>
@@ -126,6 +127,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
                       <td className="p-1">
                         {listText({ division: e.division, level: e.level, contestType: e.contest_type })}
                       </td>
+                      <td className="p-1">{e.round ? ROUND_LABELS[e.round] : ""}</td>
                       <td className="p-1">{e.heat ?? ""}</td>
                       <td className="p-1">{songText(e)}</td>
                     </tr>

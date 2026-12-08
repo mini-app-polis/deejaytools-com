@@ -11,7 +11,7 @@ import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
  * on My DJ songs: chooses the file, reads it, reviews the changes and applies
  * them, then sees the routines another DJ has too, as song text only. They
  * import an edited export again and see it reconciled, then a djay Pro set
- * across two contests and heats. The admin then sees
+ * across two contests and rounds. The admin then sees
  * both lists and the matches on All DJ songs.
  */
 const TIMEZONE = "America/Chicago";
@@ -95,9 +95,10 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(page.getByText("Import from your DJ software")).toBeVisible();
 
   // The songs under review come before the form that adds one by hand, so the
-  // nth contest type, division and heat on the page are the nth song's.
+  // nth contest type, division, round and heat on the page are the nth song's.
   const contestType = (row: number) => page.getByLabel("Contest type", { exact: true }).nth(row);
   const division = (row: number) => page.getByLabel("Division", { exact: true }).nth(row);
+  const round = (row: number) => page.getByLabel("Round", { exact: true }).nth(row);
   const heat = (row: number) => page.getByLabel("Heat", { exact: true }).nth(row);
   const fillDown = (row: number) => page.getByRole("button", { name: /^Fill down from / }).nth(row).click();
   const reviewChanges = page.getByRole("button", { name: "Review changes" });
@@ -153,18 +154,21 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(list.getByRole("heading")).toContainText("11 songs");
   await expect(list).not.toContainText("Beast Mode");
 
-  // A djay Pro set across two contests and two heats in one import: every
+  // A djay Pro set across two contests and two rounds in one import: every
   // play, both decks' repeats too.
   await importFile("DJ_Set.csv", DJAY_SET);
   await expect(page.getByText("Read 16 songs.")).toBeVisible();
   // The top row sets every song; Fill down then sets the ones from there on.
   await page.getByLabel("Contest type for every ticked song").selectOption("JnJ");
   await page.getByLabel("Division for every ticked song").selectOption("Novice");
+  await page.getByLabel("Round for every ticked song").selectOption("prelims");
   await page.getByLabel("Heat for every ticked song").fill("1");
-  await heat(4).fill("2");
+  // Heat 1 again, of the next round.
+  await round(4).selectOption("semifinals");
   await fillDown(4);
   await contestType(8).selectOption("Strictly");
   await division(8).selectOption("Advanced");
+  await round(8).selectOption("");
   await heat(8).fill("");
   await fillDown(8);
   await page.getByRole("button", { name: "Review changes" }).click();
@@ -173,8 +177,8 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(page.getByText("Imported 16 songs")).toBeVisible();
   const jnj = page.getByRole("region", { name: "Novice JnJ", exact: true });
   await expect(jnj.getByRole("heading")).toContainText("8 songs");
-  await expect(jnj.getByText("Heat 1", { exact: true })).toBeVisible();
-  await expect(jnj.getByText("Heat 2", { exact: true })).toBeVisible();
+  await expect(jnj.getByText("Prelims, heat 1", { exact: true })).toBeVisible();
+  await expect(jnj.getByText("Semifinals, heat 1", { exact: true })).toBeVisible();
   const strictly = page.getByRole("region", { name: "Advanced Strictly", exact: true });
   await expect(strictly.getByRole("heading")).toContainText("8 songs");
   await expect(page.getByText("JustMightChoreo")).toHaveCount(2);
@@ -182,6 +186,18 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   const repeated = strictly.getByRole("listitem").filter({ hasText: "JustMightChoreo" });
   await expect(repeated.getByText("Planned twice", { exact: true })).toHaveCount(2);
   await expect(repeated.getByText("Also in Advanced Strictly").first()).toBeVisible();
+
+  // A column of an event's song log, title first, for a division of its own. Read, not applied.
+  await page
+    .getByLabel("Or paste the songs")
+    .fill("JJ Finals - Masters \nRobin\nHeat 1\nNeon Harbor - Juno Park\nSlow Copper  - Mira Lund\n");
+  await page.getByRole("button", { name: "Read songs" }).click();
+  await page.getByRole("button", { name: "Swap title and artist" }).click();
+  await expect(page.getByText("This becomes the whole list for Masters JnJ (new).")).toBeVisible();
+  await expect(page.getByLabel("Keep Neon Harbor")).toBeChecked();
+  await expect(page.getByLabel("Keep Slow Copper")).toBeChecked();
+  await expect(round(1)).toHaveValue("finals");
+  await expect(heat(1)).toHaveValue("1");
 });
 
 test("the admin sees every DJ's list and the matches across them", async ({ page }) => {

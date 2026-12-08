@@ -36,6 +36,7 @@ function song(over: Record<string, unknown>) {
     division: "Novice JnJ",
     level: "Novice",
     contest_type: "JnJ",
+    round: null,
     heat: null,
     position: 0,
     title: "Neon Harbor",
@@ -63,13 +64,13 @@ const PARSED = {
 const PLAN = {
   fingerprint: "fp-1",
   counts: { kept: 0, moved: 1, renamed: 0, added: 2, removed: 1 },
-  moved: [{ id: "s2", title: "Stand By Me", artist: "Ben King", remix: "", division: "Novice JnJ", from_heat: 1, heat: 2 }],
+  moved: [{ id: "s2", title: "Stand By Me", artist: "Ben King", remix: "", division: "Novice JnJ", from_round: "prelims", from_heat: 1, round: "semifinals", heat: 1 }],
   renamed: [],
   added: [
-    { position: 0, title: "Danger", artist: "Blake Hart", remix: "", division: "Novice JnJ", heat: 1 },
-    { position: 1, title: "Fade", artist: "Kit Marlowe", remix: "", division: "Advanced Strictly", heat: null },
+    { position: 0, title: "Danger", artist: "Blake Hart", remix: "", division: "Novice JnJ", round: null, heat: 1 },
+    { position: 1, title: "Fade", artist: "Kit Marlowe", remix: "", division: "Advanced Strictly", round: null, heat: null },
   ],
-  removed: [{ id: "s1", title: "Neon Harbor", artist: "Juno Park", remix: "", division: "Novice JnJ", heat: null }],
+  removed: [{ id: "s1", title: "Neon Harbor", artist: "Juno Park", remix: "", division: "Novice JnJ", round: null, heat: null }],
 };
 
 /** Picks a row's contest while reviewing: the rows come before the form that adds one song. */
@@ -117,7 +118,7 @@ describe("DjSongsSection", () => {
   });
 
   it("flags a song the caller has planned twice themselves, and where", async () => {
-    const twin = (over: Record<string, unknown>) => ({ level: "exact", text: "Juno Park - Neon Harbor", heat: null, ...over });
+    const twin = (over: Record<string, unknown>) => ({ level: "exact", text: "Juno Park - Neon Harbor", round: null, heat: null, ...over });
     apiGet.mockResolvedValue([
       song({ id: "a", own_matches: [twin({ id: "b", division: "Advanced JnJ", heat: 2 })] }),
       song({ id: "b", division: "Advanced JnJ", level: "Advanced", heat: 2, own_matches: [twin({ id: "a", division: "Novice JnJ" })] }),
@@ -150,6 +151,7 @@ describe("DjSongsSection", () => {
         division: "Novice JnJ",
         level: "Novice",
         contest_type: "JnJ",
+        round: null,
         heat: 1,
         title: "Danger!",
         artist: "Blake Hart",
@@ -161,6 +163,7 @@ describe("DjSongsSection", () => {
         division: "Advanced Strictly",
         level: "Advanced",
         contest_type: "Strictly",
+        round: null,
         heat: null,
         title: "Fade",
         artist: "Kit Marlowe",
@@ -174,7 +177,7 @@ describe("DjSongsSection", () => {
     );
     expect(await screen.findByText("Blake Hart - Danger · Novice JnJ, heat 1")).toBeInTheDocument();
     expect(screen.getByText("Kit Marlowe - Fade · Advanced Strictly")).toBeInTheDocument();
-    expect(screen.getByText(/was heat 1/)).toBeInTheDocument();
+    expect(screen.getByText(/was prelims, heat 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
       expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import", { entries, split: [], fingerprint: "fp-1" })
@@ -204,7 +207,7 @@ describe("DjSongsSection", () => {
     );
   });
 
-  it("sets a contest type, division or heat for every ticked song at once", async () => {
+  it("sets a contest type, division, round or heat for every ticked song at once", async () => {
     const button = await readList();
     const all = (label: string) => screen.getByLabelText(`${label} for every ticked song`);
     const rowValues = (role: "combobox" | "textbox", name: string) =>
@@ -222,6 +225,9 @@ describe("DjSongsSection", () => {
     fireEvent.change(all("Heat"), { target: { value: "4" } });
     expect(rowValues("combobox", "Contest type")).toEqual(["JnJ", "JnJ"]);
     expect(rowValues("textbox", "Heat")).toEqual(["4", "4"]);
+    fireEvent.change(all("Round"), { target: { value: "semifinals" } });
+    expect(rowValues("combobox", "Round")).toEqual(["semifinals", "semifinals"]);
+    expect(all("Round")).toHaveValue("");
     expect(button).toBeEnabled();
 
     // Only the ticked ones.
@@ -271,7 +277,7 @@ describe("DjSongsSection", () => {
       expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", {
         split: [],
         entries: [
-          expect.objectContaining({ title: "One", division: "Novice JnJ", heat: 1 }),
+          expect.objectContaining({ title: "One", division: "Novice JnJ", round: null, heat: 1 }),
           expect.objectContaining({ title: "Two", division: "Novice JnJ", heat: 2 }),
         ],
       })
@@ -297,23 +303,26 @@ describe("DjSongsSection", () => {
     );
   });
 
-  it("shows a contest's songs by heat, and moves one to another contest", async () => {
+  it("shows a contest's songs by round and heat, and moves one to another contest", async () => {
     apiGet.mockResolvedValue([
-      song({ id: "a", title: "Later", heat: 2, position: 0 }),
-      song({ id: "b", title: "First", heat: 1, position: 1 }),
+      song({ id: "a", title: "Later", round: "semifinals", heat: 1, position: 0 }),
+      song({ id: "b", title: "First", round: "prelims", heat: 1, position: 1 }),
     ]);
     apiPatch.mockResolvedValue(song({ id: "b" }));
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
     const list = await screen.findByRole("region", { name: "Novice JnJ" });
-    expect(list.textContent).toMatch(/Heat 1.*First.*Heat 2.*Later/);
+    expect(list.textContent).toMatch(/Prelims, heat 1.*First.*Semifinals, heat 1.*Later/);
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
     pick(0, "Strictly", "Advanced", "");
+    expect(screen.getAllByRole("combobox", { name: "Round" })[0]).toHaveValue("prelims");
+    fireEvent.change(screen.getAllByRole("combobox", { name: "Round" })[0], { target: { value: "finals" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(apiPatch).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/b", {
         title: "First",
         artist: "Juno Park",
         remix: "",
+        round: "finals",
         heat: null,
         division: "Advanced Strictly",
         level: "Advanced",
@@ -400,6 +409,7 @@ describe("DjSongsSection", () => {
         title: "Neon Harbour",
         artist: "Juno Park",
         remix: "",
+        round: null,
         heat: null,
       })
     );
@@ -415,6 +425,7 @@ describe("DjSongsSection", () => {
         division: "Novice JnJ",
         level: "Novice",
         contest_type: "JnJ",
+        round: null,
         heat: null,
         title: "Fade",
         artist: "Kit Marlowe",

@@ -1030,7 +1030,11 @@ export type ApiParsedDjSongs = z.infer<typeof ApiParsedDjSongsSchema>;
 /** Level or contest type: optional, never null (the API refuses null); blank means none. */
 const djSongTag = z.string().trim().max(100).optional();
 
-/** A heat's number within its division; null for none. */
+/** A contest's rounds, in order. Heats are numbered within one. */
+export const DjSongRoundSchema = z.enum(["prelims", "quarterfinals", "semifinals", "finals"]);
+export type DjSongRound = z.infer<typeof DjSongRoundSchema>;
+
+/** A heat's number within its round; null for none. */
 const djSongHeat = z.number().int().min(1).max(999).nullable().optional();
 
 /** One song of an import, as the person reviewed it, and what it is for. */
@@ -1038,6 +1042,7 @@ export const djSongImportEntrySchema = z.object({
   division: z.string().trim().min(1).max(200).optional(),
   level: djSongTag,
   contest_type: djSongTag,
+  round: DjSongRoundSchema.nullable().optional(),
   heat: djSongHeat,
   title: z.string().trim().min(1).max(300),
   artist: z.string().trim().max(300).optional(),
@@ -1065,13 +1070,14 @@ export const addDjSongBodySchema = z.object({
   division: z.string().trim().min(1).max(200),
   level: djSongTag,
   contest_type: djSongTag,
+  round: DjSongRoundSchema.nullable().optional(),
   heat: djSongHeat,
   title: z.string().trim().min(1).max(300),
   artist: z.string().trim().max(300).optional(),
   remix: z.string().trim().max(200).optional(),
 });
 
-/** PATCH /v1/events/:id/dj-songs/:entryId: fields not sent stay; an empty level or contest type, or a null heat, clears it. */
+/** PATCH /v1/events/:id/dj-songs/:entryId: fields not sent stay; an empty level or contest type, or a null round or heat, clears it. */
 export const patchDjSongBodySchema = addDjSongBodySchema.partial();
 
 /** How sure a match between two people's songs is. */
@@ -1090,6 +1096,7 @@ export const ApiMyDjSongSchema = z.object({
   division: z.string(),
   level: z.string().nullable(),
   contest_type: z.string().nullable(),
+  round: DjSongRoundSchema.nullable(),
   heat: z.number().nullable(),
   position: z.number(),
   title: z.string(),
@@ -1102,6 +1109,7 @@ export const ApiMyDjSongSchema = z.object({
       id: z.string(),
       text: z.string(),
       division: z.string(),
+      round: DjSongRoundSchema.nullable(),
       heat: z.number().nullable(),
     })
   ),
@@ -1115,6 +1123,7 @@ const PlanSongSchema = z.object({
   artist: z.string(),
   remix: z.string(),
   division: z.string(),
+  round: DjSongRoundSchema.nullable(),
   heat: z.number().nullable(),
 });
 
@@ -1122,7 +1131,9 @@ const PlanSongSchema = z.object({
 export const ApiDjSongImportPlanSchema = z.object({
   fingerprint: z.string(),
   counts: z.object({ kept: z.number(), moved: z.number(), renamed: z.number(), added: z.number(), removed: z.number() }),
-  moved: z.array(PlanSongSchema.extend({ id: z.string(), from_heat: z.number().nullable() })),
+  moved: z.array(
+    PlanSongSchema.extend({ id: z.string(), from_round: DjSongRoundSchema.nullable(), from_heat: z.number().nullable() })
+  ),
   renamed: z.array(
     z.object({ id: z.string(), position: z.number(), from: PlanSongSchema, to: PlanSongSchema, ambiguous: z.boolean() })
   ),
@@ -1140,6 +1151,7 @@ export const ApiEventDjSongsSchema = z.object({
       division: z.string(),
       level: z.string().nullable(),
       contest_type: z.string().nullable(),
+      round: DjSongRoundSchema.nullable(),
       heat: z.number().nullable(),
       position: z.number(),
       title: z.string(),
