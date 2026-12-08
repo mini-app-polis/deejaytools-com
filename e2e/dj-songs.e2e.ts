@@ -213,7 +213,9 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(jnj).toContainText("Tinsel Town - Otis Reed");
 
   // The other DJ's contest, picked to add a song by hand: flagged before it is saved, and still allowed.
+  // The form starts on the DJ's first contest, whose division this one does not have.
   await page.getByLabel("Contest type", { exact: true }).selectOption({ label: "Other" });
+  await page.getByLabel("Division", { exact: true }).selectOption("");
   await page.getByLabel("Contest type name").fill(OTHER_DIVISION);
   await expect(page.getByText(`Another DJ also has songs for ${OTHER_DIVISION}.`)).toBeVisible();
   await page.getByLabel("Song title").fill("Slow Copper");
