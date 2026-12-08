@@ -1,3 +1,10 @@
+# [2.72.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.71.0...v2.72.0) (2026-12-08)
+
+
+### Features
+
+* **dj-songs:** border duplicate songs in red or yellow by how sure the match is ([bc22f1c](https://github.com/mini-app-polis/deejaytools-com/commit/bc22f1c99f458d004115dda654fbd1174d2f5fa8))
+
 # [2.71.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.70.0...v2.71.0) (2026-12-08)
 
 
