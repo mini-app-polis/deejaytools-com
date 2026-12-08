@@ -485,7 +485,7 @@
           "events"
         ],
         "summary": "Update an event",
-        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs and event managers.",
+        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs and event managers. An event manager may move the first and last day at most 30 days from the event's initial ones (403 past that); an admin may move them anywhere, and the dates an admin sets become the initial ones.",
         "operationId": "patch_event_v1_events__id__patch",
         "parameters": [
           {

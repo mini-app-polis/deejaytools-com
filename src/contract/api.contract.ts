@@ -1060,6 +1060,12 @@ describe("contract", () => {
       const list = await call(as, endpoints.events.staff, { params: { id: eventId } });
       expect(list.filter((s) => s.user_id === staffId).map((s) => s.role).sort()).toEqual(["coordinator", "event-manager"]);
       await expectForbidden(call(as, endpoints.events.staff, { params: { id: other.id } }));
+      // An event manager moves the dates (yesterday to tomorrow) only so far; a refusal changes nothing.
+      const moveTo = (days: number) => ({ params: { id: eventId }, body: { end_date: dateIn(TIMEZONE, days) } });
+      expect((await call(as, endpoints.events.update, moveTo(20))).end_date).toBe(dateIn(TIMEZONE, 20));
+      await expectForbidden(call(as, endpoints.events.update, moveTo(60)));
+      expect((await call(as, endpoints.events.get, { params: { id: eventId } })).end_date).toBe(dateIn(TIMEZONE, 20));
+      await call(as, endpoints.events.update, moveTo(1));
     } finally {
       await ledger.hit(endpoints.events.revokeStaff, role("event-manager"));
     }

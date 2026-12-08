@@ -292,6 +292,17 @@ test("a staff member finds their event on My events and opens each portal it all
       const sections = page.getByRole("navigation", { name: "Event manager sections" });
       await sections.getByRole("link", { name: "Staff", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${base}/manage/staff$`));
+      // The dates move a little, and not to another season without an admin.
+      await page.goto(`${base}/manage/event`);
+      const save = async (start: string) => {
+        await page.getByLabel("Start date").fill(start);
+        await page.getByLabel("End date").fill(start);
+        await page.getByRole("button", { name: "Save changes" }).click();
+      };
+      await save(dateIn(TIMEZONE, 97));
+      await expect(page.getByText(/An event can move at most 30 days from its initial dates/)).toBeVisible();
+      await save(dateIn(TIMEZONE, 8));
+      await expect(page.getByText("Event updated")).toBeVisible();
       // A richer role admits the poorer portals too.
       await page.goto(`${base}/coordinator`);
       await expect(portalHeading()).toBeVisible();
