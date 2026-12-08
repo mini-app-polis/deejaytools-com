@@ -477,6 +477,46 @@ describe("DjSongsSection", () => {
     await waitFor(() => expect(asked).toContain("/v1/events/ev-1/dj-songs/round-shared?division=Novice+Strictly&round=finals"));
   });
 
+  it("checks a song against every list before it is added", async () => {
+    const asked: string[] = [];
+    let answer: unknown = { matches: [], own_matches: [] };
+    apiGet.mockImplementation((path: string) => {
+      if (path.endsWith("/mine")) return Promise.resolve([]);
+      if (!path.includes("/check?")) return Promise.resolve({ shared: false });
+      asked.push(path);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    });
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    const button = screen.getByRole("button", { name: "Check" });
+    const title = screen.getByLabelText("Title to check");
+    expect(button).toBeDisabled();
+    fireEvent.change(title, { target: { value: " Fade " } });
+    fireEvent.click(button);
+    expect(await screen.findByText("No one has Fade on their list yet.")).toBeInTheDocument();
+    expect(asked).toEqual(["/v1/events/ev-1/dj-songs/check?title=Fade"]);
+
+    // Another song: the answer goes until it is asked about.
+    answer = {
+      matches: [{ level: "possible", text: "Fade Away - Kit Marlowe" }],
+      own_matches: [{ level: "exact", id: "x", text: "Fade - Kit Marlowe", division: "Novice JnJ", round: "finals", heat: null }],
+    };
+    fireEvent.change(screen.getByLabelText("Artist to check (optional)"), { target: { value: "Kit Marlowe" } });
+    await waitFor(() => expect(screen.queryByText(/No one has/)).not.toBeInTheDocument());
+    fireEvent.click(button);
+    const list = await screen.findByRole("list", { name: "Already planned" });
+    expect(asked[1]).toBe("/v1/events/ev-1/dj-songs/check?title=Fade&artist=Kit+Marlowe");
+    expect(list).toHaveClass("border-destructive");
+    expect(list).toHaveTextContent("Another DJ: possibly the same Fade Away - Kit Marlowe");
+    expect(list).toHaveTextContent("You: same song Fade - Kit Marlowe · Novice JnJ, finals");
+
+    // The same song again is asked again: lists change.
+    answer = new Error("offline");
+    fireEvent.click(button);
+    expect(await screen.findByText("Could not check the song: offline")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Already planned" })).not.toBeInTheDocument();
+    for (const write of [apiPost, apiPut, apiPatch, apiDel]) expect(write).not.toHaveBeenCalled();
+  });
+
   it("offers no one else's list to anyone but an admin", async () => {
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
     await screen.findByText("Neon Harbor - Juno Park");

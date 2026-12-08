@@ -30,6 +30,7 @@ import {
   ApiPartnerSchema,
   ApiQueueEntrySchema,
   ApiDjSongImportPlanSchema,
+  ApiDjSongCheckSchema,
   ApiDjSongRoundSharedSchema,
   type DjSongRound,
   ApiEventDjSongsSchema,
@@ -370,6 +371,17 @@ export const endpoints = {
       id: "events.myDjSongs", method: "GET", access: "event-staff",
       path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/mine`),
       response: z.array(ApiMyDjSongSchema),
+    }),
+    /** Whether a song is already on a list at the event, before it is planned; saves nothing. */
+    checkDjSong: endpoint<DjListParams & { title: string; artist: string }, void, z.infer<typeof ApiDjSongCheckSchema>>({
+      id: "events.checkDjSong", method: "GET", access: "event-staff",
+      path: (p) => {
+        const query = new URLSearchParams({ title: p.title });
+        if (p.artist) query.set("artist", p.artist);
+        if (p.onBehalfOf) query.set("on_behalf_of_user_id", p.onBehalfOf);
+        return withQuery(`/v1/events/${id(p)}/dj-songs/check`, query.toString());
+      },
+      response: ApiDjSongCheckSchema,
     }),
     /** Whether someone else at the event has songs for a division and round; never who. */
     djSongsRoundShared: endpoint<

@@ -1149,6 +1149,9 @@ export type ApiDjSongImportPlan = z.infer<typeof ApiDjSongImportPlanSchema>;
 /** GET /v1/events/:id/dj-songs/round-shared: whether someone else has songs for a division and round. */
 export const ApiDjSongRoundSharedSchema = z.object({ shared: z.boolean() });
 
+/** GET /v1/events/:id/dj-songs/check: who may already have a song, as `matches` and `own_matches` of the caller's songs. */
+export const ApiDjSongCheckSchema = ApiMyDjSongSchema.pick({ matches: true, own_matches: true });
+
 /** GET /v1/events/:id/dj-songs: every list at the event, for its managers, the matches across them, and each person's own repeats. */
 export const ApiEventDjSongsSchema = z.object({
   entries: z.array(

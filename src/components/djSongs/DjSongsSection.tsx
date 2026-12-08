@@ -18,6 +18,7 @@ import {
   NO_CONTEST,
   choiceOfList,
   contestList,
+  contestText,
   groupByDivision,
   heatNumber,
   importEntries,
@@ -46,7 +47,8 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
 
 /**
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
- * event, a list per contest, by heat. Songs come in from their DJ software (an
+ * event, a list per contest, by heat. A song can be checked against every list
+ * at the event before it is on one. Songs come in from their DJ software (an
  * export or a paste), each with the contest and heat it is for, are reviewed
  * and fixed, then imported as the whole list of every contest's round among
  * them, leaving its other rounds alone: importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
@@ -128,6 +130,7 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
 
   return (
     <div className="space-y-4">
+      <CheckCard of={list} name={name} />
       <ImportCard list={list} songs={songs} groups={groups} />
       <Card>
         <CardHeader>
@@ -169,6 +172,67 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Whether a song is already planned at the event, asked before it is on a list. Saves nothing. */
+function CheckCard({ of, name }: { of: DjListParams; name?: string }) {
+  const [title, setTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const check = useEndpointMutation(endpoints.events.checkDjSong);
+  // An answer is about the song it was asked for: typing another takes it away.
+  const type = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    check.reset();
+  };
+  const asked = check.variables?.params;
+  const found = check.data;
+  const strongest = found && strongestLevel([...found.matches, ...found.own_matches].map((m) => m.level));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Check a song</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          See whether a song is already planned at this event before you add it. Nothing is saved.
+        </p>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (title.trim()) check.mutate({ params: { ...of, title: title.trim(), artist: artist.trim() } });
+          }}
+        >
+          <Field label="Title to check" value={title} onChange={type(setTitle)} />
+          <Field label="Artist to check (optional)" value={artist} onChange={type(setArtist)} />
+          <Button type="submit" disabled={!title.trim() || check.isPending}>
+            {check.isPending ? "Checking…" : "Check"}
+          </Button>
+        </form>
+        <div role="status">
+          {check.error && <p className="text-destructive">Could not check the song: {check.error.message}</p>}
+          {found && asked && !strongest && <p>No one has {songText(asked)} on their list yet.</p>}
+          {found && asked && strongest && (
+            <ul className={cn("space-y-1 p-2", MATCH_STYLES[strongest].row)} aria-label="Already planned">
+              {found.matches.map((m, i) => (
+                <li key={`${m.text}-${i}`}>
+                  <Badge {...MATCH_STYLES[m.level].badge}>Another DJ: {MATCH_LEVEL_LABELS[m.level].toLowerCase()}</Badge> {m.text}
+                </li>
+              ))}
+              {found.own_matches.map((m) => (
+                <li key={m.id}>
+                  <Badge {...MATCH_STYLES[m.level].badge}>
+                    {name ?? "You"}: {MATCH_LEVEL_LABELS[m.level].toLowerCase()}
+                  </Badge>{" "}
+                  {m.text} · {contestText(m)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

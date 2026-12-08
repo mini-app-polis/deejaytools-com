@@ -1189,6 +1189,18 @@ describe("contract", () => {
       const theirs = await call(as, endpoints.events.myDjSongs, ev);
       expect(theirs).toHaveLength(1);
       expect(theirs[0].matches).toEqual([{ level: "exact", text: "Contract Anthem (Radio Edit) - Contract Band" }]);
+      // A song is checked before it is on a list: someone else's as text only, one's own with where it is.
+      const opener = { id: eventId, title: "contract opener", artist: "Contract Artist" };
+      expect(await call(as, endpoints.events.checkDjSong, { params: opener })).toEqual({
+        matches: [{ level: "exact", text: "Contract Opener - Contract Artist" }],
+        own_matches: [],
+      });
+      const ownCheck = await ledger.hit(endpoints.events.checkDjSong, { params: opener });
+      expect(ownCheck).toMatchObject({ matches: [], own_matches: [{ level: "exact", division: "Contract Division", round: "prelims", heat: 1 }] });
+      expect(await call(as, endpoints.events.checkDjSong, { params: { ...opener, title: "Contract Nothing Like It", artist: "Nobody" } })).toEqual({
+        matches: [],
+        own_matches: [],
+      });
       // The DJ is told of a round the admin has songs for, before and after importing there; heats aside.
       const asDj = { id: eventId, division: "contract division" };
       expect(await ledger.hit(endpoints.events.djSongsRoundShared, { params: { ...asDj, round: "prelims" } })).toEqual({ shared: false });
