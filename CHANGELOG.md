@@ -1,3 +1,10 @@
+# [2.74.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.73.0...v2.74.0) (2026-12-08)
+
+
+### Features
+
+* **dj-songs:** check a song before adding it ([28eef07](https://github.com/mini-app-polis/deejaytools-com/commit/28eef07d80d4ca24179277d1081d27eb0692d479))
+
 # [2.73.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.72.0...v2.73.0) (2026-12-08)
 
 
