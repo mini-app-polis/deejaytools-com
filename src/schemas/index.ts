@@ -1054,7 +1054,8 @@ export type DjSongImportEntry = z.infer<typeof djSongImportEntrySchema>;
 
 /**
  * PUT /v1/events/:id/dj-songs/import and its preview: the caller's whole list
- * for each division its songs name; the import's own is for songs that name none.
+ * for each round of a division its songs name; the import's own division is for
+ * songs that name none.
  */
 export const importDjSongsBodySchema = z.object({
   division: z.string().trim().min(1).max(200).optional(),
@@ -1089,6 +1090,7 @@ export type DjSongMatchLevel = z.infer<typeof DjSongMatchLevelSchema>;
  * people's songs at the event that may be the same: only their text and the
  * match level, never whose they are or their division. `own_matches` are the
  * caller's own other songs that may be the same, with what each is for.
+ * `round_shared`: someone else has songs for the same division and round.
  */
 export const ApiMyDjSongSchema = z.object({
   id: z.string(),
@@ -1113,6 +1115,7 @@ export const ApiMyDjSongSchema = z.object({
       heat: z.number().nullable(),
     })
   ),
+  round_shared: z.boolean(),
   created_at: z.number(),
   updated_at: z.number(),
 });
@@ -1139,10 +1142,14 @@ export const ApiDjSongImportPlanSchema = z.object({
   ),
   added: z.array(PlanSongSchema.extend({ position: z.number() })),
   removed: z.array(PlanSongSchema.extend({ id: z.string() })),
+  shared_rounds: z.array(z.object({ division: z.string(), round: DjSongRoundSchema.nullable() })),
 });
 export type ApiDjSongImportPlan = z.infer<typeof ApiDjSongImportPlanSchema>;
 
-/** GET /v1/events/:id/dj-songs: every list at the event, for its managers, and the matches across them. */
+/** GET /v1/events/:id/dj-songs/round-shared: whether someone else has songs for a division and round. */
+export const ApiDjSongRoundSharedSchema = z.object({ shared: z.boolean() });
+
+/** GET /v1/events/:id/dj-songs: every list at the event, for its managers, the matches across them, and each person's own repeats. */
 export const ApiEventDjSongsSchema = z.object({
   entries: z.array(
     z.object({
@@ -1161,5 +1168,6 @@ export const ApiEventDjSongsSchema = z.object({
     })
   ),
   matches: z.array(z.object({ level: DjSongMatchLevelSchema, a: z.string(), b: z.string() })),
+  own_matches: z.array(z.object({ level: DjSongMatchLevelSchema, a: z.string(), b: z.string() })),
 });
 export type ApiEventDjSongs = z.infer<typeof ApiEventDjSongsSchema>;

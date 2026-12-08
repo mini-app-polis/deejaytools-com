@@ -30,6 +30,8 @@ import {
   ApiPartnerSchema,
   ApiQueueEntrySchema,
   ApiDjSongImportPlanSchema,
+  ApiDjSongRoundSharedSchema,
+  type DjSongRound,
   ApiEventDjSongsSchema,
   ApiMyDjSongSchema,
   ApiParsedDjSongsSchema,
@@ -369,6 +371,21 @@ export const endpoints = {
       path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/mine`),
       response: z.array(ApiMyDjSongSchema),
     }),
+    /** Whether someone else at the event has songs for a division and round; never who. */
+    djSongsRoundShared: endpoint<
+      DjListParams & { division: string; round: DjSongRound | null },
+      void,
+      z.infer<typeof ApiDjSongRoundSharedSchema>
+    >({
+      id: "events.djSongsRoundShared", method: "GET", access: "event-staff",
+      path: (p) => {
+        const query = new URLSearchParams({ division: p.division });
+        if (p.round) query.set("round", p.round);
+        if (p.onBehalfOf) query.set("on_behalf_of_user_id", p.onBehalfOf);
+        return withQuery(`/v1/events/${id(p)}/dj-songs/round-shared`, query.toString());
+      },
+      response: ApiDjSongRoundSharedSchema,
+    }),
     /** What importing the caller's list would do to the list of each division its songs name; changes nothing. */
     previewDjSongsImport: endpoint<
       DjListParams,
@@ -380,7 +397,7 @@ export const endpoints = {
       request: importDjSongsBodySchema,
       response: ApiDjSongImportPlanSchema,
     }),
-    /** Import the caller's songs as the whole list of each division they name, reconciled with what is there. */
+    /** Import the caller's songs as the whole list of each round of a division they name, reconciled with what is there. */
     importDjSongs: endpoint<DjListParams, z.input<typeof importDjSongsBodySchema>, z.infer<typeof ApiMyDjSongSchema>[]>({
       id: "events.importDjSongs", method: "PUT", access: "event-staff",
       path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/import`),

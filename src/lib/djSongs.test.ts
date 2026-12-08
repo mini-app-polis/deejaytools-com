@@ -15,7 +15,11 @@ import {
   ownMatchText,
   planViewProps,
   readHeading,
+  replacedLists,
+  roundName,
+  roundsOf,
   rowsFromParsed,
+  sharedRounds,
   songText,
   strongestLevel,
   swapTitleAndArtist,
@@ -38,6 +42,7 @@ function mine(over: Partial<ApiMyDjSong>): ApiMyDjSong {
     remix: "",
     matches: [],
     own_matches: [],
+    round_shared: false,
     created_at: 0,
     updated_at: 0,
     ...over,
@@ -138,7 +143,7 @@ describe("djSongs", () => {
     const list = parsed(
       [
         entry(2, "One"),
-        // "Artist - Title" to the parser, a heading to a person.
+        // "Title - Artist" to the parser, a heading to a person.
         entry(4, "Heat 1", "Advanced Strictly - Heat 1"),
         entry(5, "Two"),
         entry(7, "Three"),
@@ -219,6 +224,43 @@ describe("djSongs", () => {
     expect(rowsFromParsed(plain, [mine({ title: "One", artist: "A", round: "semifinals", heat: 2 })])[0]).toMatchObject({ round: "semifinals", heat: "2" });
   });
 
+  it("keeps a song's round under a heading that names only the contest it is in", () => {
+    const under = (heading: string) =>
+      rowsFromParsed(
+        {
+          format: "text",
+          entries: [{ line: 2, raw: "A - One", title: "One", artist: "A", remix: "", path: "" }],
+          unreadable: [{ line: 1, text: heading, reason: "" }],
+          skipped: 0,
+          notes: [],
+        },
+        [mine({ title: "One", artist: "A", division: "Novice JnJ", level: "Novice", contest_type: "JnJ", round: "semifinals", heat: 2 })]
+      )[0];
+    expect(under("Novice JnJ")).toMatchObject({ round: "semifinals", heat: "2" });
+    expect(under("Novice JnJ heat 3")).toMatchObject({ round: "semifinals", heat: "3" });
+    expect(under("Novice JnJ finals")).toMatchObject({ round: "finals", heat: "" });
+    expect(under("Advanced JnJ")).toMatchObject({ round: "", heat: "" });
+  });
+
+  it("names the rounds an import replaces, and the contests with songs that stay", () => {
+    const now = groupByDivision([
+      mine({ id: "1", division: "Novice JnJ", round: "prelims" }),
+      mine({ id: "2", division: "Novice JnJ", round: "prelims" }),
+      mine({ id: "3", division: "Novice JnJ", round: null }),
+      mine({ id: "4", division: "Showcase", round: null }),
+    ]);
+    const of = (...songs: [string, "prelims" | "finals" | null][]) =>
+      replacedLists(songs.map(([division, round]) => ({ division, round })), now);
+    expect(of(["novice jnj", "finals"])).toEqual({ replaced: ["novice jnj finals (new)"], partly: ["novice jnj"] });
+    expect(of(["Novice JnJ", "finals"], ["Novice JnJ", "prelims"], ["Novice JnJ", null])).toEqual({
+      replaced: ["Novice JnJ prelims (2 now)", "Novice JnJ finals (new)", "Novice JnJ with no round (1 now)"],
+      partly: [],
+    });
+    // No rounds on either side: just the contest.
+    expect(of(["Showcase", null], ["Strictly", null])).toEqual({ replaced: ["Showcase (1 now)", "Strictly (new)"], partly: [] });
+    expect(of()).toEqual({ replaced: [], partly: [] });
+  });
+
   it("fills a row's contest and heat down to every row below it", () => {
     const rows = rowsFromParsed({
       format: "text",
@@ -246,16 +288,17 @@ describe("djSongs", () => {
 
   it("says where else the caller has a song, and what differs", () => {
     const song = mine({ title: "Neon", artist: "Juno" });
-    const match = { level: "exact" as const, id: "x", text: "Juno - Neon", division: "Novice JnJ", round: null, heat: 2 };
+    const match = { level: "exact" as const, id: "x", text: "Neon - Juno", division: "Novice JnJ", round: null, heat: 2 };
     expect(ownMatchText(song, match)).toBe("Also in Novice JnJ, heat 2");
     expect(ownMatchText(song, { ...match, round: "semifinals" })).toBe("Also in Novice JnJ, semifinals, heat 2");
-    expect(ownMatchText(song, { ...match, level: "likely", heat: null, text: "Juno - Neon (Club)" })).toBe(
-      "Also in Novice JnJ: Juno - Neon (Club) (likely the same)"
+    expect(ownMatchText(song, { ...match, level: "likely", heat: null, text: "Neon (Club) - Juno" })).toBe(
+      "Also in Novice JnJ: Neon (Club) - Juno (likely the same)"
     );
   });
 
   it("writes a song as one line", () => {
-    expect(songText({ title: "Neon", artist: "Juno" })).toBe("Juno - Neon");
+    expect(songText({ title: "Neon", artist: "Juno" })).toBe("Neon - Juno");
+    expect(songText({ title: "Neon", artist: "Juno", remix: "Club" })).toBe("Neon (Club) - Juno");
     expect(songText({ title: "Neon", artist: "", remix: "Club" })).toBe("Neon (Club)");
   });
 
@@ -335,13 +378,42 @@ describe("djSongs", () => {
       renamed: [{ id: "r", position: 0, from: { title: "A", artist: "X", remix: "", ...where }, to: { title: "B", artist: "X", remix: "", ...where }, ambiguous: true }],
       added: [{ position: 1, title: "C", artist: "", remix: "", ...where }],
       removed: [{ id: "d", title: "D", artist: "Y", remix: "Mix", division: "Masters", round: null, heat: null }],
+      shared_rounds: [],
     });
-    expect(props.renamed[0]).toEqual({ id: "r", from: { text: "X - A · Novice JnJ, heat 1" }, to: { text: "X - B · Novice JnJ, heat 1" }, ambiguous: true });
+    expect(props.renamed[0]).toEqual({ id: "r", from: { text: "A - X · Novice JnJ, heat 1" }, to: { text: "B - X · Novice JnJ, heat 1" }, ambiguous: true });
     expect(props.added).toEqual([{ text: "C · Novice JnJ, heat 1" }]);
-    expect(props.removed).toEqual([{ id: "d", text: "Y - D (Mix) · Masters" }]);
+    expect(props.removed).toEqual([{ id: "d", text: "D (Mix) - Y · Masters" }]);
     expect(props.moved).toEqual([
-      { id: "m", from: { text: "in no round or heat" }, to: { text: "Z - M · Novice JnJ, finals, heat 2" }, ambiguous: false },
+      { id: "m", from: { text: "in no round or heat" }, to: { text: "M - Z · Novice JnJ, finals, heat 2" }, ambiguous: false },
     ]);
+  });
+
+  it("finds the rounds more than one DJ has songs for, heats and case aside", () => {
+    const entry = (dj: string, division: string, round: "prelims" | "finals" | null, heat: number | null = null) => ({
+      ...{ id: `${dj}-${division}-${round}-${heat}`, dj: { id: dj, name: dj.toUpperCase() }, division, round, heat },
+      ...{ level: null, contest_type: null, position: 0, title: "T", artist: "A", remix: "", updated_at: 0 },
+    });
+    const data: ApiEventDjSongs = {
+      entries: [
+        entry("cy", "Novice JnJ", null),
+        entry("bo", "Novice JnJ", null),
+        entry("bo", "Novice JnJ", "prelims", 1),
+        entry("al", "novice jnj", "prelims", 2),
+        // One DJ twice, a round against no round, and another contest are not shared.
+        entry("al", "Novice JnJ", "finals", 1),
+        entry("al", "Novice JnJ", "finals", 2),
+        entry("cy", "Novice Strictly", "finals"),
+      ],
+      matches: [],
+      own_matches: [],
+    };
+    expect(sharedRounds(data)).toEqual([
+      { name: "Novice JnJ prelims", djs: ["AL", "BO"] },
+      { name: "Novice JnJ", djs: ["BO", "CY"] },
+    ]);
+    expect(sharedRounds(data, (e) => e.dj.id === "cy").map((r) => r.name)).toEqual(["Novice JnJ"]);
+    expect(roundsOf(data.entries)).toHaveLength(4);
+    expect(roundName({ division: "Showcase", round: null })).toBe("Showcase");
   });
 
   it("lists the managers' view: DJs, divisions and matches kept by a filter", () => {
@@ -361,6 +433,7 @@ describe("djSongs", () => {
     });
     const data: ApiEventDjSongs = {
       entries: [entry("1", "bo", "Novice"), entry("2", "al", "novice"), entry("3", "cy", "Masters")],
+      own_matches: [],
       matches: [
         { level: "exact", a: "1", b: "2" },
         { level: "likely", a: "2", b: "3" },
@@ -369,7 +442,7 @@ describe("djSongs", () => {
     };
     expect(djsOf(data).map((d) => d.name)).toEqual(["AL", "BO", "CY"]);
     expect(divisionsOf(data.entries)).toEqual(["Masters", "Novice"]);
-    expect(matchRows(data).map((m) => m.level)).toEqual(["exact", "likely"]);
-    expect(matchRows(data, (e) => e.dj.id === "cy").map((m) => m.level)).toEqual(["likely"]);
+    expect(matchRows(data, "matches").map((m) => m.level)).toEqual(["exact", "likely"]);
+    expect(matchRows(data, "matches", (e) => e.dj.id === "cy").map((m) => m.level)).toEqual(["likely"]);
   });
 });

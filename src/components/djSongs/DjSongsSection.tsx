@@ -18,7 +18,6 @@ import {
   NO_CONTEST,
   choiceOfList,
   contestList,
-  divisionsOf,
   groupByDivision,
   heatNumber,
   importEntries,
@@ -26,7 +25,10 @@ import {
   listText,
   ownMatchText,
   planViewProps,
+  replacedLists,
+  roundName,
   roundText,
+  roundsOf,
   rowsFromParsed,
   rowsToImport,
   songText,
@@ -37,6 +39,7 @@ import {
   type ImportRow,
 } from "@/lib/djSongs";
 import { useAuthMe } from "@/hooks/useAuthMe";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FIELD_INPUT_CLASS } from "@/lib/formFields";
 import { cn } from "@/lib/utils";
 import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSongRound } from "@/schemas";
@@ -45,11 +48,13 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
  * event, a list per contest, by heat. Songs come in from their DJ software (an
  * export or a paste), each with the contest and heat it is for, are reviewed
- * and fixed, then imported as the whole list of every contest among them:
- * importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
+ * and fixed, then imported as the whole list of every contest's round among
+ * them, leaving its other rounds alone: importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
  * song's text only, never who or for which division, and whether they have
  * planned it twice themselves; either way its row has a border, red or yellow
- * by how sure the strongest match is.
+ * by how sure the strongest match is. A round someone else has songs for too is
+ * pointed out, on the list and before songs are imported or added to it; it
+ * never stops either.
  *
  * An admin may also do all of it on the list of one of the event's DJs or
  * event managers, picked in a row of its own above the page.
@@ -144,6 +149,7 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
                   {listText(g)}
                   <span className="text-sm font-normal text-muted-foreground"> · {g.songs.length} songs</span>
                 </h3>
+                <SharedRoundNotice rounds={roundsOf(g.songs.filter((s) => s.round_shared)).map(([s]) => s)} />
                 <ul className="divide-y rounded-md border">
                   {g.songs.map((s, i) => (
                     <Fragment key={s.id}>
@@ -163,6 +169,16 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The rounds someone else has songs for too, or nothing. */
+function SharedRoundNotice({ rounds }: { rounds: readonly { division: string; round: DjSongRound | null }[] }) {
+  if (rounds.length === 0) return null;
+  return (
+    <p role="status" className="rounded-md border border-yellow-500 p-2 text-sm">
+      Another DJ also has songs for {rounds.map(roundName).join(", ")}.
+    </p>
   );
 }
 
@@ -303,6 +319,13 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
   const [heat, setHeat] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
+  // A contest named under Other is typed: ask once it settles, and only about what is picked now.
+  const division = list?.division ?? "";
+  const asked = useDebouncedValue(division, 300);
+  const taken = useEndpointQuery(endpoints.events.djSongsRoundShared, {
+    params: { ...of, division: asked, round: round || null },
+    enabled: asked !== "" && asked === division,
+  });
   const add = useEndpointMutation(endpoints.events.addDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const submit = async () => {
     if (!list) return;
@@ -318,6 +341,7 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
     <div className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Add a song by hand</h3>
       <ContestPicker value={choice} onChange={setChosen} round={round} onRound={setRound} heat={heat} onHeat={setHeat} />
+      {asked === division && taken.data?.shared && <SharedRoundNotice rounds={[{ division, round: round || null }]} />}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Song title" value={title} onChange={setTitle} />
         <Field label="Song artist" value={artist} onChange={setArtist} />
@@ -348,11 +372,13 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
   const ready = entries !== null && entries.length > 0;
   const unplaced = kept.filter((r) => !contestList(r.contest)).length;
   const unread = parsed ? unreadLines(parsed) : [];
-  // Each contest among the songs, and what the caller has for it now.
-  const contests = divisionsOf(kept.flatMap((r) => contestList(r.contest) ?? [])).map((name) => {
-    const now = groups.find((g) => g.division.toLocaleLowerCase() === name.toLocaleLowerCase())?.songs.length;
-    return `${name} (${now ? `${now} now` : "new"})`;
-  });
+  const { replaced, partly } = replacedLists(
+    kept.flatMap((r) => {
+      const contest = contestList(r.contest);
+      return contest ? [{ division: contest.division, round: r.round || null }] : [];
+    }),
+    groups
+  );
 
   const readFile = async (file: File | undefined) => {
     if (!file) return;
@@ -432,7 +458,7 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
           <div className="space-y-2">
             <p className="text-muted-foreground">
               Export the playlist from your DJ software (VirtualDJ .m3u or .csv, any .m3u, a CSV with title and artist
-              columns) or copy its rows and paste them. One list can hold several contests, rounds and heats: a line on
+              columns) or copy its rows and paste them. Plain lines are read as &quot;Title - Artist&quot;. One list can hold several contests, rounds and heats: a line on
               its own such as &quot;Novice JnJ Prelims&quot; or &quot;Heat 2&quot; is taken for the songs under it, and you can set them
               song by song next. From a spreadsheet with a contest in each column, copy one column at a time.
             </p>
@@ -499,7 +525,8 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
               </div>
             )}
             <p className="text-muted-foreground">
-              {contests.length > 0 && <>This becomes the whole list for {contests.join(", ")}. </>}
+              {replaced.length > 0 && <>This becomes the whole list for {replaced.join(", ")}. </>}
+              {partly.length > 0 && <>Your other songs for {partly.join(", ")} stay. </>}
               Next you&apos;ll see what changes. Nothing is saved until you apply it.
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -521,6 +548,7 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
         {step === "plan" && plan && (
           <div className="space-y-3">
             <ReconcilePlanView {...planViewProps(plan)} split={split} onToggleSplit={toggleSplit} noun="songs" disabled={busy} />
+            <SharedRoundNotice rounds={plan.shared_rounds} />
             <div className="flex gap-2">
               <Button variant="outline" disabled={busy} onClick={() => setStep("review")}>
                 Back

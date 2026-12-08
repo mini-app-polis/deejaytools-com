@@ -106,16 +106,27 @@ jobs:
           SITE="${SITE%/}"
           API="${API%/}"
 
-          html=$(curl -fsSL --retry 3 "$SITE/") || fail "$SITE/ did not load."
-          grep -qE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" \
-            || fail "$SITE/ did not reference an app bundle."
           # Every script the page loads up front (the entry and its preloaded
           # chunks): the bundler puts app code shared by several pages, such
           # as Sentry's setup, in a chunk of its own rather than the entry.
-          js=""
-          for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' <<<"$html" | sort -u); do
-            js+=$(curl -fsSL --retry 3 "$SITE$asset") || fail "$SITE$asset did not load."
-            js+=$'\n'
+          # The site answers a path it does not have with the page itself and
+          # a 200, so just after a deploy a script can come back as HTML from
+          # an edge that does not have it yet: wait, and load it all again.
+          for attempt in 1 2 3 4 5 6; do
+            html=$(curl -fsSL --retry 3 "$SITE/") || fail "$SITE/ did not load."
+            grep -qE '/assets/index-[A-Za-z0-9_-]+\.js' <<<"$html" \
+              || fail "$SITE/ did not reference an app bundle."
+            js=""
+            missing=""
+            for asset in $(grep -oE '/assets/[A-Za-z0-9_-]+\.js' <<<"$html" | sort -u); do
+              script=$(curl -fsSL --retry 3 "$SITE$asset") || fail "$SITE$asset did not load."
+              case "$script" in "<!doctype"*|"<!DOCTYPE"*) missing="$asset" ;; esac
+              js+="$script"$'\n'
+            done
+            [ -n "$missing" ] || break
+            [ "$attempt" -lt 6 ] || fail "$SITE$missing still answers with the page, not a script."
+            echo "$missing is not served yet (attempt $attempt); trying again in 15 s."
+            sleep 15
           done
 
           # Match real keys (prefix plus the encoded instance), not the bare
