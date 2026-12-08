@@ -6798,7 +6798,7 @@
           "dj-songs"
         ],
         "summary": "Preview importing the caller's songs",
-        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each division the import names kept, given another round or heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each round of a division the import names kept, given another round or heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "preview_dj_songs_import_v1_events__id__dj_songs_import_preview_post",
         "parameters": [
           {
@@ -6927,7 +6927,7 @@
           "dj-songs"
         ],
         "summary": "Import the caller's songs",
-        "description": "Each song names the division, round and heat it is for (or takes the import's division). Replaces the caller's list for each division named with its songs, in order, as the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for those divisions are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "description": "Each song names the division, round and heat it is for (or takes the import's division). Replaces the caller's list for each round of a division named, and leaves the division's other rounds alone; songs with no round are a group of their own, but one that is also in the import for a round is given that round. When a song leaves its round out, its division's whole list is replaced. As the preview plans it: kept entries keep their hand edits, renamed ones take the imported name, the rest are added or removed. Only the caller's own entries for those rounds are touched. With the preview's fingerprint, a list changed since is refused (409); split turns proposed renames into a remove and an add. Answers the caller's whole list at the event, as GET .../dj-songs/mine. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "import_dj_songs_v1_events__id__dj_songs_import_put",
         "parameters": [
           {
@@ -19628,7 +19628,7 @@
               }
             ],
             "default": null,
-            "description": "Round; null for none. Absent: a kept song keeps its round.",
+            "description": "Round; null for none. The import replaces only the rounds its songs name. Absent on any of a division's songs: it replaces the division's whole list, and a kept song keeps its round.",
             "title": "Round"
           },
           "heat": {
@@ -19683,7 +19683,7 @@
         "type": "object"
       },
       "ImportBody": {
-        "description": "Body of ``PUT .../dj-songs/import`` and of its preview: the whole list,\nin order, for each division it names.",
+        "description": "Body of ``PUT .../dj-songs/import`` and of its preview: the whole list,\nin order, for each round of a division it names.",
         "properties": {
           "division": {
             "anyOf": [
@@ -19725,7 +19725,7 @@
             "title": "Contest Type"
           },
           "entries": {
-            "description": "The whole list, in order.",
+            "description": "The whole list of each round of a division named, in order.",
             "items": {
               "$ref": "#/components/schemas/ImportSong"
             },

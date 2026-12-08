@@ -229,7 +229,9 @@ const songKey = (s: { title: string; artist: string }) => `${s.title}\n${s.artis
  * The parser's songs as rows to review, each with what it is for as far as
  * that is known: from the headings above it in the list, else from where the
  * caller already has that song (`mine`), so importing a list again does not
- * ask for it all again. A song they have in two places is left to them.
+ * ask for it all again. Under a heading that names only its contest, a song
+ * already in that contest keeps its round and heat. A song they have in two
+ * places is left to them.
  */
 export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjSong[] = []): ImportRow[] {
   const known = new Map<string, ApiMyDjSong | null>();
@@ -255,6 +257,8 @@ export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjS
     const was = known.get(songKey(e));
     const wasFor = was && choiceOfList({ division: was.division, level: was.level, contestType: was.contest_type });
     const named = above.contestType || above.division;
+    const contest = named ? choiceOfHeading(above) : (wasFor ?? NO_CONTEST);
+    const stays = !named || contestList(contest)?.division.toLocaleLowerCase() === was?.division.toLocaleLowerCase();
     rows.push({
       key: `${line}-${i}`,
       title: e.title,
@@ -262,10 +266,10 @@ export function rowsFromParsed(parsed: ApiParsedDjSongs, mine: readonly ApiMyDjS
       remix: e.remix,
       raw: e.raw,
       path: e.path,
-      contest: named ? choiceOfHeading(above) : (wasFor ?? NO_CONTEST),
-      round: above.round ?? (named ? "" : (was?.round ?? "")),
+      contest,
+      round: above.round ?? ((stays && was?.round) || ""),
       roundFromHeading: above.round !== undefined,
-      heat: above.heat ?? (named || above.round || !was?.heat ? "" : String(was.heat)),
+      heat: above.heat ?? (stays && !above.round && was?.heat ? String(was.heat) : ""),
       heatFromHeading: above.heat !== undefined,
       dropped: false,
     });
@@ -366,6 +370,33 @@ export function groupByDivision(songs: readonly ApiMyDjSong[]): DivisionGroup[] 
   return [...groups.values()]
     .map((g) => ({ ...g, songs: [...g.songs].sort(byRoundAndHeat) }))
     .sort((a, b) => a.division.localeCompare(b.division));
+}
+
+/**
+ * What an import of `entries` replaces, for the person to check before it: the
+ * rounds its songs name, each with how many songs the caller has there now, and
+ * the contests with other songs, which stay. A contest with no rounds at all is
+ * named on its own.
+ */
+export function replacedLists(
+  entries: readonly { division: string; round?: DjSongRound | null }[],
+  groups: readonly DivisionGroup[]
+): { replaced: string[]; partly: string[] } {
+  const replaced: string[] = [];
+  const partly: string[] = [];
+  for (const name of divisionsOf(entries)) {
+    const same = (d: { division: string }) => d.division.toLocaleLowerCase() === name.toLocaleLowerCase();
+    const now = groups.find(same)?.songs ?? [];
+    const named = new Set(entries.filter(same).map((e) => e.round ?? null));
+    const inRounds = [...named, ...now.map((s) => s.round)].some((r) => r !== null);
+    for (const round of [...ROUNDS, null].filter((r) => named.has(r))) {
+      const count = now.filter((s) => s.round === round).length;
+      const where = round ? ` ${ROUND_LABELS[round].toLowerCase()}` : inRounds ? " with no round" : "";
+      replaced.push(`${name}${where} (${count ? `${count} now` : "new"})`);
+    }
+    if (now.some((s) => !named.has(s.round))) partly.push(name);
+  }
+  return { replaced, partly };
 }
 
 /** How a match level reads. */

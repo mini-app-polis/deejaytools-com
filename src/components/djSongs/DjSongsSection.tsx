@@ -18,7 +18,6 @@ import {
   NO_CONTEST,
   choiceOfList,
   contestList,
-  divisionsOf,
   groupByDivision,
   heatNumber,
   importEntries,
@@ -26,6 +25,7 @@ import {
   listText,
   ownMatchText,
   planViewProps,
+  replacedLists,
   roundText,
   rowsFromParsed,
   rowsToImport,
@@ -45,8 +45,8 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
  * event, a list per contest, by heat. Songs come in from their DJ software (an
  * export or a paste), each with the contest and heat it is for, are reviewed
- * and fixed, then imported as the whole list of every contest among them:
- * importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
+ * and fixed, then imported as the whole list of every contest's round among
+ * them, leaving its other rounds alone: importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
  * song's text only, never who or for which division, and whether they have
  * planned it twice themselves; either way its row has a border, red or yellow
  * by how sure the strongest match is.
@@ -348,11 +348,13 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
   const ready = entries !== null && entries.length > 0;
   const unplaced = kept.filter((r) => !contestList(r.contest)).length;
   const unread = parsed ? unreadLines(parsed) : [];
-  // Each contest among the songs, and what the caller has for it now.
-  const contests = divisionsOf(kept.flatMap((r) => contestList(r.contest) ?? [])).map((name) => {
-    const now = groups.find((g) => g.division.toLocaleLowerCase() === name.toLocaleLowerCase())?.songs.length;
-    return `${name} (${now ? `${now} now` : "new"})`;
-  });
+  const { replaced, partly } = replacedLists(
+    kept.flatMap((r) => {
+      const contest = contestList(r.contest);
+      return contest ? [{ division: contest.division, round: r.round || null }] : [];
+    }),
+    groups
+  );
 
   const readFile = async (file: File | undefined) => {
     if (!file) return;
@@ -499,7 +501,8 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
               </div>
             )}
             <p className="text-muted-foreground">
-              {contests.length > 0 && <>This becomes the whole list for {contests.join(", ")}. </>}
+              {replaced.length > 0 && <>This becomes the whole list for {replaced.join(", ")}. </>}
+              {partly.length > 0 && <>Your other songs for {partly.join(", ")} stay. </>}
               Next you&apos;ll see what changes. Nothing is saved until you apply it.
             </p>
             <div className="flex flex-wrap items-center gap-2">

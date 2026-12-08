@@ -380,7 +380,7 @@ export const endpoints = {
       request: importDjSongsBodySchema,
       response: ApiDjSongImportPlanSchema,
     }),
-    /** Import the caller's songs as the whole list of each division they name, reconciled with what is there. */
+    /** Import the caller's songs as the whole list of each round of a division they name, reconciled with what is there. */
     importDjSongs: endpoint<DjListParams, z.input<typeof importDjSongsBodySchema>, z.infer<typeof ApiMyDjSongSchema>[]>({
       id: "events.importDjSongs", method: "PUT", access: "event-staff",
       path: (p) => djListPath(p, `/v1/events/${id(p)}/dj-songs/import`),

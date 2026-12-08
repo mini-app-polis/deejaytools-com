@@ -1140,6 +1140,20 @@ describe("contract", () => {
     });
     expect(moved.counts).toEqual({ kept: 2, moved: 1, renamed: 0, added: 0, removed: 0 });
     expect(moved.moved).toMatchObject([{ title: "Contract Anthem", from_round: "prelims", from_heat: 2, round: "semifinals", heat: 1 }]);
+    // Another round on its own: the one already there is left alone, and importing it again changes nothing.
+    const finals = { entries: [{ ...entries[1], ...inDivision, round: "finals" as const, heat: null }] };
+    const finalsPlan = await ledger.hit(endpoints.events.previewDjSongsImport, { ...ev, body: finals });
+    expect(finalsPlan.counts).toEqual({ kept: 0, moved: 0, renamed: 0, added: 1, removed: 0 });
+    const withFinals = await ledger.hit(endpoints.events.importDjSongs, { ...ev, body: { ...finals, fingerprint: finalsPlan.fingerprint } });
+    const rounds = withFinals.filter((r) => r.division === "Contract Division");
+    expect(rounds.map((r) => [r.round, r.heat, r.title, r.position])).toEqual([
+      ["prelims", 1, "Contract Opener", 0],
+      ["prelims", 2, "Contract Anthem", 1],
+      ["finals", null, "Contract Anthem", 2],
+    ]);
+    const finalsAgain = await ledger.hit(endpoints.events.previewDjSongsImport, { ...ev, body: finals });
+    expect(finalsAgain.counts).toEqual({ kept: 1, moved: 0, renamed: 0, added: 0, removed: 0 });
+    await ledger.hit(endpoints.events.removeDjSong, { params: { id: eventId, entryId: rounds[2].id } });
     await ledger.hit(endpoints.events.importDjSongs, { ...ev, body: { division: "Contract Strictly", entries: [] } });
     // A song by hand: added, edited, removed.
     const added = await ledger.hit(endpoints.events.addDjSong, {

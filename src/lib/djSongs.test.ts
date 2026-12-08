@@ -15,6 +15,7 @@ import {
   ownMatchText,
   planViewProps,
   readHeading,
+  replacedLists,
   rowsFromParsed,
   songText,
   strongestLevel,
@@ -217,6 +218,43 @@ describe("djSongs", () => {
     // Importing the songs again without headings: each back where it was.
     const plain = { format: "text", entries: [{ line: 1, raw: "x", title: "One", artist: "A", remix: "", path: "" }], unreadable: [], skipped: 0, notes: [] };
     expect(rowsFromParsed(plain, [mine({ title: "One", artist: "A", round: "semifinals", heat: 2 })])[0]).toMatchObject({ round: "semifinals", heat: "2" });
+  });
+
+  it("keeps a song's round under a heading that names only the contest it is in", () => {
+    const under = (heading: string) =>
+      rowsFromParsed(
+        {
+          format: "text",
+          entries: [{ line: 2, raw: "A - One", title: "One", artist: "A", remix: "", path: "" }],
+          unreadable: [{ line: 1, text: heading, reason: "" }],
+          skipped: 0,
+          notes: [],
+        },
+        [mine({ title: "One", artist: "A", division: "Novice JnJ", level: "Novice", contest_type: "JnJ", round: "semifinals", heat: 2 })]
+      )[0];
+    expect(under("Novice JnJ")).toMatchObject({ round: "semifinals", heat: "2" });
+    expect(under("Novice JnJ heat 3")).toMatchObject({ round: "semifinals", heat: "3" });
+    expect(under("Novice JnJ finals")).toMatchObject({ round: "finals", heat: "" });
+    expect(under("Advanced JnJ")).toMatchObject({ round: "", heat: "" });
+  });
+
+  it("names the rounds an import replaces, and the contests with songs that stay", () => {
+    const now = groupByDivision([
+      mine({ id: "1", division: "Novice JnJ", round: "prelims" }),
+      mine({ id: "2", division: "Novice JnJ", round: "prelims" }),
+      mine({ id: "3", division: "Novice JnJ", round: null }),
+      mine({ id: "4", division: "Showcase", round: null }),
+    ]);
+    const of = (...songs: [string, "prelims" | "finals" | null][]) =>
+      replacedLists(songs.map(([division, round]) => ({ division, round })), now);
+    expect(of(["novice jnj", "finals"])).toEqual({ replaced: ["novice jnj finals (new)"], partly: ["novice jnj"] });
+    expect(of(["Novice JnJ", "finals"], ["Novice JnJ", "prelims"], ["Novice JnJ", null])).toEqual({
+      replaced: ["Novice JnJ prelims (2 now)", "Novice JnJ finals (new)", "Novice JnJ with no round (1 now)"],
+      partly: [],
+    });
+    // No rounds on either side: just the contest.
+    expect(of(["Showcase", null], ["Strictly", null])).toEqual({ replaced: ["Showcase (1 now)", "Strictly (new)"], partly: [] });
+    expect(of()).toEqual({ replaced: [], partly: [] });
   });
 
   it("fills a row's contest and heat down to every row below it", () => {

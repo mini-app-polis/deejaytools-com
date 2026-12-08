@@ -1054,7 +1054,8 @@ export type DjSongImportEntry = z.infer<typeof djSongImportEntrySchema>;
 
 /**
  * PUT /v1/events/:id/dj-songs/import and its preview: the caller's whole list
- * for each division its songs name; the import's own is for songs that name none.
+ * for each round of a division its songs name; the import's own division is for
+ * songs that name none.
  */
 export const importDjSongsBodySchema = z.object({
   division: z.string().trim().min(1).max(200).optional(),

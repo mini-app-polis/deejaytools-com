@@ -207,6 +207,31 @@ describe("DjSongsSection", () => {
     expect(await screen.findByRole("button", { name: "Read songs" })).toBeInTheDocument();
   });
 
+  it("says which rounds an import replaces, and that the contest's other songs stay", async () => {
+    apiGet.mockResolvedValue([
+      song({ id: "a", round: "prelims", heat: 1 }),
+      song({ id: "b", round: "prelims", heat: 2, title: "Stand By Me" }),
+      song({ id: "c", round: "finals", title: "Slow Copper" }),
+    ]);
+    const button = await readList();
+    pick(0, "JnJ", "Novice");
+    pick(1, "JnJ", "Novice");
+    fireEvent.change(screen.getByLabelText("Round for every ticked song"), { target: { value: "finals" } });
+    expect(
+      screen.getByText(/This becomes the whole list for Novice JnJ finals \(1 now\)\. Your other songs for Novice JnJ stay\./)
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getAllByRole("combobox", { name: "Round" })[0], { target: { value: "prelims" } });
+    expect(screen.getByText(/for Novice JnJ prelims \(2 now\), Novice JnJ finals \(1 now\)\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Your other songs/)).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", {
+        split: [],
+        entries: [expect.objectContaining({ round: "prelims" }), expect.objectContaining({ round: "finals" })],
+      })
+    );
+  });
+
   it("fills a contest and heat down, and needs none for a song left out", async () => {
     const button = await readList();
     pick(0, OTHER, "", "3x");
@@ -386,7 +411,7 @@ describe("DjSongsSection", () => {
     const whose = screen.getByRole("combobox", { name: "Whose songs" });
     await screen.findByRole("option", { name: "Bo" });
     expect([...whose.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Mine", "Bo"]);
-    // Typed for their own list; not carried over to Bo's.
+    // Typed for their own list, so absent from Bo's.
     fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "mine" } });
 
     fireEvent.change(whose, { target: { value: "u-bo" } });
