@@ -6792,6 +6792,151 @@
         }
       }
     },
+    "/v1/events/{id}/dj-songs/check": {
+      "get": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Whether a song is already on a list at the event",
+        "description": "For the caller to know before planning a song; saves nothing. matches are other people's entries at the event that may be the song: only the entry's song text and the match level (exact, likely or possible), never whose it is or its division. own_matches are the caller's own, with the division, round and heat of each. Without an artist, a song with the same or nearly the same title is a possible match. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "operationId": "check_dj_song_v1_events__id__dj_songs_check_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "Title.",
+              "title": "Title"
+            },
+            "description": "Title."
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Artist; may be left out.",
+              "default": "",
+              "title": "Artist"
+            },
+            "description": "Artist; may be left out."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongCheckResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/{id}/dj-songs/round-shared": {
       "get": {
         "tags": [
@@ -16770,6 +16915,52 @@
         ],
         "title": "SessionResponse",
         "description": "One session, as a write returns it."
+      },
+      "SongCheckData": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/OtherMatch"
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "Other people's entries that may be it, strongest first."
+          },
+          "own_matches": {
+            "items": {
+              "$ref": "#/components/schemas/OwnMatch"
+            },
+            "type": "array",
+            "title": "Own Matches",
+            "description": "The caller's own entries that may be it, strongest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "matches",
+          "own_matches"
+        ],
+        "title": "SongCheckData",
+        "description": "Who may already have a song at the event."
+      },
+      "SongCheckResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SongCheckData",
+            "description": "What may match."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "SongCheckResponse",
+        "description": "A song check."
       },
       "SongData": {
         "properties": {

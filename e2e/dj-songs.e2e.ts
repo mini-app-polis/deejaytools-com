@@ -212,6 +212,22 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(jnj.getByText("Finals", { exact: true })).toBeVisible();
   await expect(jnj).toContainText("Tinsel Town - Otis Reed");
 
+  // A song checked before it is added: one no one has, one of the DJ's own, and one the other DJ has.
+  const check = async (title: string, artist = "") => {
+    await page.getByLabel("Title to check").fill(title);
+    await page.getByLabel("Artist to check (optional)").fill(artist);
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+  };
+  const planned = page.getByRole("list", { name: "Already planned" });
+  await check("Slow Copper", "Mira Lund");
+  await expect(page.getByText("No one has Slow Copper - Mira Lund on their list yet.")).toBeVisible();
+  await check("tinsel town", "otis reed");
+  await expect(planned).toContainText("You: same song");
+  await expect(planned).toContainText("Novice JnJ, finals");
+  await check("Neil Marsh & Lena Tsang", "ProAm FollowerAm - 2026 - Be A Man");
+  await expect(planned).toContainText("Another DJ: same song");
+  await expect(planned).not.toContainText(OTHER_DIVISION);
+
   // The other DJ's contest, picked to add a song by hand: flagged before it is saved, and still allowed.
   // The form starts on the DJ's first contest, whose division this one does not have.
   await page.getByLabel("Contest type", { exact: true }).selectOption({ label: "Other" });
