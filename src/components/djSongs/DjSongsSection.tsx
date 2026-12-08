@@ -26,7 +26,9 @@ import {
   ownMatchText,
   planViewProps,
   replacedLists,
+  roundName,
   roundText,
+  roundsOf,
   rowsFromParsed,
   rowsToImport,
   songText,
@@ -37,6 +39,7 @@ import {
   type ImportRow,
 } from "@/lib/djSongs";
 import { useAuthMe } from "@/hooks/useAuthMe";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FIELD_INPUT_CLASS } from "@/lib/formFields";
 import { cn } from "@/lib/utils";
 import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSongRound } from "@/schemas";
@@ -49,7 +52,9 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
  * them, leaving its other rounds alone: importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
  * song's text only, never who or for which division, and whether they have
  * planned it twice themselves; either way its row has a border, red or yellow
- * by how sure the strongest match is.
+ * by how sure the strongest match is. A round someone else has songs for too is
+ * pointed out, on the list and before songs are imported or added to it; it
+ * never stops either.
  *
  * An admin may also do all of it on the list of one of the event's DJs or
  * event managers, picked in a row of its own above the page.
@@ -144,6 +149,7 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
                   {listText(g)}
                   <span className="text-sm font-normal text-muted-foreground"> · {g.songs.length} songs</span>
                 </h3>
+                <SharedRoundNotice rounds={roundsOf(g.songs.filter((s) => s.round_shared)).map(([s]) => s)} />
                 <ul className="divide-y rounded-md border">
                   {g.songs.map((s, i) => (
                     <Fragment key={s.id}>
@@ -163,6 +169,16 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The rounds someone else has songs for too, or nothing. */
+function SharedRoundNotice({ rounds }: { rounds: readonly { division: string; round: DjSongRound | null }[] }) {
+  if (rounds.length === 0) return null;
+  return (
+    <p role="status" className="rounded-md border border-yellow-500 p-2 text-sm">
+      Another DJ also has songs for {rounds.map(roundName).join(", ")}.
+    </p>
   );
 }
 
@@ -303,6 +319,13 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
   const [heat, setHeat] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
+  // A contest named under Other is typed: ask once it settles, and only about what is picked now.
+  const division = list?.division ?? "";
+  const asked = useDebouncedValue(division, 300);
+  const taken = useEndpointQuery(endpoints.events.djSongsRoundShared, {
+    params: { ...of, division: asked, round: round || null },
+    enabled: asked !== "" && asked === division,
+  });
   const add = useEndpointMutation(endpoints.events.addDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const submit = async () => {
     if (!list) return;
@@ -318,6 +341,7 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
     <div className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Add a song by hand</h3>
       <ContestPicker value={choice} onChange={setChosen} round={round} onRound={setRound} heat={heat} onHeat={setHeat} />
+      {asked === division && taken.data?.shared && <SharedRoundNotice rounds={[{ division, round: round || null }]} />}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Song title" value={title} onChange={setTitle} />
         <Field label="Song artist" value={artist} onChange={setArtist} />
@@ -524,6 +548,7 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
         {step === "plan" && plan && (
           <div className="space-y-3">
             <ReconcilePlanView {...planViewProps(plan)} split={split} onToggleSplit={toggleSplit} noun="songs" disabled={busy} />
+            <SharedRoundNotice rounds={plan.shared_rounds} />
             <div className="flex gap-2">
               <Button variant="outline" disabled={busy} onClick={() => setStep("review")}>
                 Back

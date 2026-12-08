@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText, type MatchRow } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, sharedRounds, songText, type MatchRow } from "@/lib/djSongs";
 import { cn } from "@/lib/utils";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
@@ -19,7 +19,8 @@ type Entry = ApiEventDjSongs["entries"][number];
  * All DJ songs (Music Reporting, event managers and admins): every DJ's
  * planned songs at the event, filterable by DJ and contest, and the songs
  * more than one DJ has, and those one DJ has planned twice, with who has each
- * and for which contest: certain, likely and possible matches. Read only:
+ * and for which contest: certain, likely and possible matches; and the rounds
+ * more than one DJ has songs for. Read only:
  * each person changes only their own list (My DJ songs).
  */
 export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
@@ -40,6 +41,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
   const entries = data.entries.filter(keep);
   const matches = matchRows(data, "matches", keep);
   const repeats = matchRows(data, "own_matches", keep);
+  const shared = sharedRounds(data, keep);
 
   return (
     <div className="space-y-4">
@@ -85,6 +87,24 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
         label="Repeats on one DJ's lists"
         matches={repeats}
       />
+      <Card>
+        <CardHeader>
+          <CardTitle>{`Rounds more than one DJ has songs for (${shared.length})`}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {shared.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No round has songs from more than one DJ.</p>
+          ) : (
+            <ul className="divide-y rounded-md border text-sm" aria-label="Shared rounds">
+              {shared.map((r) => (
+                <li key={r.name} className="p-2">
+                  {r.name} <span className="text-muted-foreground">— {r.djs.join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

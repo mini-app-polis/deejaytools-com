@@ -57,6 +57,7 @@ describe("AllDjSongsSection", () => {
     expect(screen.getAllByText("— DJ bob · Masters, prelims, heat 2")).toHaveLength(2);
     expect(screen.getAllByText("Prelims")).toHaveLength(2);
     expect(screen.getByText("Every song (3)")).toBeInTheDocument();
+    expect(screen.getByText("Rounds more than one DJ has songs for (0)")).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs");
   });
 
@@ -82,6 +83,17 @@ describe("AllDjSongsSection", () => {
     expect(certain).toHaveTextContent("Neon Harbor - Juno Park — DJ ann · Masters, prelims, heat 2");
     expect(possible).toHaveClass("border-yellow-500");
     expect(possible).toHaveTextContent("Possibly the same");
+  });
+
+  it("shows the rounds more than one DJ has songs for, with who", async () => {
+    apiGet.mockResolvedValue({
+      entries: [entry("1", "bob", "Masters", "Fade"), entry("2", "ann", "Masters", "Danger"), entry("3", "ann", "Novice JnJ", "Neon")],
+      matches: [],
+      own_matches: [],
+    });
+    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    expect(await screen.findByText("Rounds more than one DJ has songs for (1)")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Shared rounds" })).toHaveTextContent("Masters prelims — DJ ann, DJ bob");
   });
 
   it("says when there is nothing yet", async () => {

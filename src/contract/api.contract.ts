@@ -1189,6 +1189,17 @@ describe("contract", () => {
       const theirs = await call(as, endpoints.events.myDjSongs, ev);
       expect(theirs).toHaveLength(1);
       expect(theirs[0].matches).toEqual([{ level: "exact", text: "Contract Anthem (Radio Edit) - Contract Band" }]);
+      // The DJ is told of a round the admin has songs for, before and after importing there; heats aside.
+      const asDj = { id: eventId, division: "contract division" };
+      expect(await ledger.hit(endpoints.events.djSongsRoundShared, { params: { ...asDj, round: "prelims" } })).toEqual({ shared: false });
+      expect(await call(as, endpoints.events.djSongsRoundShared, { params: { ...asDj, round: "prelims" } })).toEqual({ shared: true });
+      expect(await call(as, endpoints.events.djSongsRoundShared, { params: { ...asDj, round: "finals" } })).toEqual({ shared: false });
+      const there = { entries: [{ ...inDivision, title: "Contract Guest", round: "prelims" as const, heat: 3 }] };
+      const sharedPlan = await call(as, endpoints.events.previewDjSongsImport, { ...ev, body: there });
+      expect(sharedPlan.shared_rounds).toEqual([{ division: "Contract Division", round: "prelims" }]);
+      const guests = await call(as, endpoints.events.importDjSongs, { ...ev, body: there });
+      expect(guests.map((r) => [r.title, r.round_shared])).toEqual([["Contract Guest", true], ["contract anthem", false]]);
+      await call(as, endpoints.events.removeDjSong, { params: { id: eventId, entryId: guests[0].id } });
       const mine = await ledger.hit(endpoints.events.myDjSongs, ev);
       const anthem = mine.find((r) => r.title === "Contract Anthem")!;
       expect(anthem.matches).toEqual([{ level: "exact", text: "contract anthem (Radio Edit) - CONTRACT BAND" }]);

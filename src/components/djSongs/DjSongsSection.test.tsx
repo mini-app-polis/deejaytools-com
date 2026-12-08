@@ -44,6 +44,7 @@ function song(over: Record<string, unknown>) {
     remix: "",
     matches: [],
     own_matches: [],
+    round_shared: false,
     created_at: 0,
     updated_at: 0,
     ...over,
@@ -71,6 +72,7 @@ const PLAN = {
     { position: 1, title: "Fade", artist: "Kit Marlowe", remix: "", division: "Advanced Strictly", round: null, heat: null },
   ],
   removed: [{ id: "s1", title: "Neon Harbor", artist: "Juno Park", remix: "", division: "Novice JnJ", round: null, heat: null }],
+  shared_rounds: [{ division: "Novice JnJ", round: "prelims" }],
 };
 
 /** Picks a row's contest while reviewing: the rows come before the form that adds one song. */
@@ -104,6 +106,7 @@ beforeEach(() => {
         song({ id: "s2", position: 1, title: "Stand By Me", artist: "Ben King" }),
       ]);
     }
+    if (path.startsWith("/v1/events/ev-1/dj-songs/round-shared?")) return Promise.resolve({ shared: false });
     return Promise.reject(new Error(`unexpected GET ${path}`));
   });
 });
@@ -199,6 +202,8 @@ describe("DjSongsSection", () => {
     expect(await screen.findByText("Danger - Blake Hart · Novice JnJ, heat 1")).toBeInTheDocument();
     expect(screen.getByText("Fade - Kit Marlowe · Advanced Strictly")).toBeInTheDocument();
     expect(screen.getByText(/was prelims, heat 1/)).toBeInTheDocument();
+    // Pointed out, and not in the way.
+    expect(screen.getByText("Another DJ also has songs for Novice JnJ prelims.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
       expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import", { entries, split: [], fingerprint: "fp-1" })
@@ -432,6 +437,44 @@ describe("DjSongsSection", () => {
     await waitFor(() =>
       expect(apiDel).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/bo-1?on_behalf_of_user_id=u-bo")
     );
+  });
+
+  it("points out the rounds another DJ has songs for too, once each", async () => {
+    apiGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith("/mine")
+          ? [
+              song({ id: "a", round: "prelims", heat: 1, round_shared: true }),
+              song({ id: "b", round: "prelims", heat: 2, title: "Fade", round_shared: true }),
+              song({ id: "c", round: "finals", title: "Danger" }),
+            ]
+          : { shared: false }
+      )
+    );
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    expect(await screen.findByText("Another DJ also has songs for Novice JnJ prelims.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Another DJ also has/)).toHaveLength(1);
+  });
+
+  it("says before a song is added that another DJ has songs for that round", async () => {
+    const asked: string[] = [];
+    apiGet.mockImplementation((path: string) => {
+      if (path.endsWith("/mine")) return Promise.resolve([song({})]);
+      asked.push(path);
+      return Promise.resolve({ shared: path.endsWith("division=Novice+JnJ&round=finals") });
+    });
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    await screen.findByText("Neon Harbor - Juno Park");
+    await waitFor(() => expect(asked).toEqual(["/v1/events/ev-1/dj-songs/round-shared?division=Novice+JnJ"]));
+    expect(screen.queryByText(/Another DJ also has/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Round" }), { target: { value: "finals" } });
+    expect(await screen.findByText("Another DJ also has songs for Novice JnJ finals.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Song title"), { target: { value: "Fade" } });
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    // Another contest is asked about before anything is said of it.
+    fireEvent.change(screen.getByRole("combobox", { name: "Contest type" }), { target: { value: "Strictly" } });
+    expect(screen.queryByText(/Another DJ also has/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked).toContain("/v1/events/ev-1/dj-songs/round-shared?division=Novice+Strictly&round=finals"));
   });
 
   it("offers no one else's list to anyone but an admin", async () => {

@@ -12,7 +12,8 @@ import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
  * them, then sees the routines another DJ has too, as song text only. They
  * import an edited export again and see it reconciled, then a djay Pro set
  * across two contests and rounds, then one more round on its own, which
- * leaves the others as they are. The admin then sees
+ * leaves the others as they are. They are told when another DJ has songs for
+ * the round they are adding to. The admin then sees
  * both lists and the matches on All DJ songs.
  */
 const TIMEZONE = "America/Chicago";
@@ -211,6 +212,16 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(jnj.getByText("Finals", { exact: true })).toBeVisible();
   await expect(jnj).toContainText("Tinsel Town - Otis Reed");
 
+  // The other DJ's contest, picked to add a song by hand: flagged before it is saved, and still allowed.
+  await page.getByLabel("Contest type", { exact: true }).selectOption({ label: "Other" });
+  await page.getByLabel("Contest type name").fill(OTHER_DIVISION);
+  await expect(page.getByText(`Another DJ also has songs for ${OTHER_DIVISION}.`)).toBeVisible();
+  await page.getByLabel("Song title").fill("Slow Copper");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const showcase = page.getByRole("region", { name: OTHER_DIVISION, exact: true });
+  await expect(showcase).toContainText("Slow Copper");
+  await expect(showcase).toContainText(`Another DJ also has songs for ${OTHER_DIVISION}.`);
+
   // A column of an event's song log, title first, for a division of its own. Read, not applied.
   await page
     .getByLabel("Or paste the songs")
@@ -232,7 +243,9 @@ test("the admin sees every DJ's list and the matches across them", async ({ page
   // The song the djay Pro set has on both decks.
   await expect(page.getByText(/^Songs one DJ has planned twice \([1-9]\d*\)$/)).toBeVisible();
   await expect(page.getByRole("list", { name: "Repeats on one DJ's lists" })).toContainText("JustMightChoreo");
-  await expect(page.getByText("Every song (51)")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Shared rounds" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Shared rounds" })).toContainText(OTHER_DIVISION);
+  await expect(page.getByText("Every song (52)")).toBeVisible();
 });
 
 test("the admin adds a song to a DJ's list for them, and takes it off", async ({ page }) => {

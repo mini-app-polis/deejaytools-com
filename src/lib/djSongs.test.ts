@@ -16,7 +16,10 @@ import {
   planViewProps,
   readHeading,
   replacedLists,
+  roundName,
+  roundsOf,
   rowsFromParsed,
+  sharedRounds,
   songText,
   strongestLevel,
   swapTitleAndArtist,
@@ -39,6 +42,7 @@ function mine(over: Partial<ApiMyDjSong>): ApiMyDjSong {
     remix: "",
     matches: [],
     own_matches: [],
+    round_shared: false,
     created_at: 0,
     updated_at: 0,
     ...over,
@@ -374,6 +378,7 @@ describe("djSongs", () => {
       renamed: [{ id: "r", position: 0, from: { title: "A", artist: "X", remix: "", ...where }, to: { title: "B", artist: "X", remix: "", ...where }, ambiguous: true }],
       added: [{ position: 1, title: "C", artist: "", remix: "", ...where }],
       removed: [{ id: "d", title: "D", artist: "Y", remix: "Mix", division: "Masters", round: null, heat: null }],
+      shared_rounds: [],
     });
     expect(props.renamed[0]).toEqual({ id: "r", from: { text: "A - X · Novice JnJ, heat 1" }, to: { text: "B - X · Novice JnJ, heat 1" }, ambiguous: true });
     expect(props.added).toEqual([{ text: "C · Novice JnJ, heat 1" }]);
@@ -381,6 +386,34 @@ describe("djSongs", () => {
     expect(props.moved).toEqual([
       { id: "m", from: { text: "in no round or heat" }, to: { text: "M - Z · Novice JnJ, finals, heat 2" }, ambiguous: false },
     ]);
+  });
+
+  it("finds the rounds more than one DJ has songs for, heats and case aside", () => {
+    const entry = (dj: string, division: string, round: "prelims" | "finals" | null, heat: number | null = null) => ({
+      ...{ id: `${dj}-${division}-${round}-${heat}`, dj: { id: dj, name: dj.toUpperCase() }, division, round, heat },
+      ...{ level: null, contest_type: null, position: 0, title: "T", artist: "A", remix: "", updated_at: 0 },
+    });
+    const data: ApiEventDjSongs = {
+      entries: [
+        entry("cy", "Novice JnJ", null),
+        entry("bo", "Novice JnJ", null),
+        entry("bo", "Novice JnJ", "prelims", 1),
+        entry("al", "novice jnj", "prelims", 2),
+        // One DJ twice, a round against no round, and another contest are not shared.
+        entry("al", "Novice JnJ", "finals", 1),
+        entry("al", "Novice JnJ", "finals", 2),
+        entry("cy", "Novice Strictly", "finals"),
+      ],
+      matches: [],
+      own_matches: [],
+    };
+    expect(sharedRounds(data)).toEqual([
+      { name: "Novice JnJ prelims", djs: ["AL", "BO"] },
+      { name: "Novice JnJ", djs: ["BO", "CY"] },
+    ]);
+    expect(sharedRounds(data, (e) => e.dj.id === "cy").map((r) => r.name)).toEqual(["Novice JnJ"]);
+    expect(roundsOf(data.entries)).toHaveLength(4);
+    expect(roundName({ division: "Showcase", round: null })).toBe("Showcase");
   });
 
   it("lists the managers' view: DJs, divisions and matches kept by a filter", () => {

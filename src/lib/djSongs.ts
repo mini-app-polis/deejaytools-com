@@ -399,6 +399,21 @@ export function replacedLists(
   return { replaced, partly };
 }
 
+/** A contest's round as it reads in a sentence: "Novice JnJ prelims"; the contest alone for no round. */
+export function roundName(r: { division: string; round: DjSongRound | null }): string {
+  return r.round ? `${r.division} ${ROUND_LABELS[r.round].toLowerCase()}` : r.division;
+}
+
+/** The rounds among `songs`, each once (contests compared ignoring case), in the order they come. */
+export function roundsOf<T extends { division: string; round: DjSongRound | null }>(songs: readonly T[]): T[][] {
+  const rounds = new Map<string, T[]>();
+  for (const s of songs) {
+    const key = `${s.division.toLocaleLowerCase()}\n${s.round ?? ""}`;
+    rounds.set(key, [...(rounds.get(key) ?? []), s]);
+  }
+  return [...rounds.values()];
+}
+
 /** How a match level reads. */
 export const MATCH_LEVEL_LABELS: Record<DjSongMatchLevel, string> = {
   exact: "Same song",
@@ -472,8 +487,23 @@ export function matchRows(
   return rows;
 }
 
+/** A round more than one DJ has songs for, and who. */
+export interface SharedRound {
+  name: string;
+  djs: string[];
+}
+
+/** The rounds more than one DJ has songs for, by contest then round. Only those with an entry that passes `keep`. */
+export function sharedRounds(data: ApiEventDjSongs, keep: (e: EventEntry) => boolean = () => true): SharedRound[] {
+  const order = (r: DjSongRound | null) => (r ? ROUNDS.indexOf(r) : ROUNDS.length);
+  return roundsOf(data.entries)
+    .filter((songs) => new Set(songs.map((e) => e.dj.id)).size > 1 && songs.some(keep))
+    .sort(([a], [b]) => a.division.localeCompare(b.division) || order(a.round) - order(b.round))
+    .map((songs) => ({ name: roundName(songs[0]), djs: djsOf({ entries: songs }).map((d) => d.name) }));
+}
+
 /** The DJs with a list at the event, by name. */
-export function djsOf(data: ApiEventDjSongs): { id: string; name: string }[] {
+export function djsOf(data: Pick<ApiEventDjSongs, "entries">): { id: string; name: string }[] {
   const byId = new Map(data.entries.map((e) => [e.dj.id, e.dj]));
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

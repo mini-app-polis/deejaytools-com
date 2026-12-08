@@ -6679,7 +6679,7 @@
           "dj-songs"
         ],
         "summary": "The caller's song list at an event, with what may match",
-        "description": "The caller's entries at the event, by division then position, each with the other people's entries at the event that may be the same song: only that entry's song text and the match level (exact, likely or possible), never whose it is or its division. own_matches are the caller's own other entries that may be the same song, with the division, round and heat of each. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "description": "The caller's entries at the event, by division then position, each with the other people's entries at the event that may be the same song: only that entry's song text and the match level (exact, likely or possible), never whose it is or its division. own_matches are the caller's own other entries that may be the same song, with the division, round and heat of each. round_shared says whether someone else has songs for the same division and round, never who. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "my_dj_songs_v1_events__id__dj_songs_mine_get",
         "parameters": [
           {
@@ -6792,13 +6792,169 @@
         }
       }
     },
+    "/v1/events/{id}/dj-songs/round-shared": {
+      "get": {
+        "tags": [
+          "dj-songs"
+        ],
+        "summary": "Whether someone else has songs for a division and round",
+        "description": "For the caller to know before adding songs there: whether anyone else at the event has songs for the division (compared ignoring case) and round, never who or which. Without round, songs with no round. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "operationId": "dj_songs_round_shared_v1_events__id__dj_songs_round_shared_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "division",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Division.",
+              "title": "Division"
+            },
+            "description": "Division."
+          },
+          {
+            "name": "round",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "prelims",
+                    "quarterfinals",
+                    "semifinals",
+                    "finals"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Round; absent for songs with none.",
+              "title": "Round"
+            },
+            "description": "Round; absent for songs with none."
+          },
+          {
+            "name": "on_behalf_of_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own.",
+              "title": "On Behalf Of User Id"
+            },
+            "description": "Admins only: whose list it is, one of the event's DJs or event managers. Absent: the caller's own."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundSharedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on the event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The query or write failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/{id}/dj-songs/import/preview": {
       "post": {
         "tags": [
           "dj-songs"
         ],
         "summary": "Preview importing the caller's songs",
-        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each round of a division the import names kept, given another round or heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
+        "description": "What PUT .../dj-songs/import would do with the same body, changing nothing: the caller's entries for each round of a division the import names kept, given another round or heat, renamed (the same file, or a likely match on title and artist), added and removed, and the fingerprint to send with the import. shared_rounds are the rounds its songs go to that someone else also has songs for, never who: they do not stop the import. Requires deejaytools.dj-songs.write on the event. An admin may send on_behalf_of_user_id to do this on the list of one of the event's DJs or event managers (404 for anyone else).",
         "operationId": "preview_dj_songs_import_v1_events__id__dj_songs_import_preview_post",
         "parameters": [
           {
@@ -13853,6 +14009,14 @@
             "type": "array",
             "title": "Removed",
             "description": "Removed entries."
+          },
+          "shared_rounds": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRound"
+            },
+            "type": "array",
+            "title": "Shared Rounds",
+            "description": "The rounds the import's songs go to that someone else has songs for."
           }
         },
         "type": "object",
@@ -13862,7 +14026,8 @@
           "moved",
           "renamed",
           "added",
-          "removed"
+          "removed",
+          "shared_rounds"
         ],
         "title": "ImportPlanData",
         "description": "What an import would do, across every division it names."
@@ -14565,6 +14730,11 @@
             "title": "Own Matches",
             "description": "The caller's other entries at the event that may be the same song."
           },
+          "round_shared": {
+            "type": "boolean",
+            "title": "Round Shared",
+            "description": "Whether someone else has songs for its division and round."
+          },
           "created_at": {
             "type": "integer",
             "title": "Created At",
@@ -14587,6 +14757,7 @@
           "remix",
           "matches",
           "own_matches",
+          "round_shared",
           "created_at",
           "updated_at"
         ],
@@ -15218,6 +15389,39 @@
         ],
         "title": "PlanNames",
         "description": "An entry's division and dancers."
+      },
+      "PlanRound": {
+        "properties": {
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "description": "Division."
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "prelims",
+                  "quarterfinals",
+                  "semifinals",
+                  "finals"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round",
+            "description": "Round; null for none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "division"
+        ],
+        "title": "PlanRound",
+        "description": "A round of a division."
       },
       "PlanSong": {
         "properties": {
@@ -15962,6 +16166,40 @@
         ],
         "title": "RevokedResponse",
         "description": "Revoke confirmation envelope."
+      },
+      "RoundSharedData": {
+        "properties": {
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "True when another person has some."
+          }
+        },
+        "type": "object",
+        "required": [
+          "shared"
+        ],
+        "title": "RoundSharedData",
+        "description": "Whether someone else has songs for a division and round."
+      },
+      "RoundSharedResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoundSharedData",
+            "description": "The answer."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "RoundSharedResponse",
+        "description": "Whether a round is shared."
       },
       "RunData": {
         "properties": {
