@@ -25,6 +25,7 @@ import {
   listText,
   ownMatchText,
   planViewProps,
+  roundText,
   rowsFromParsed,
   rowsToImport,
   songText,
@@ -37,7 +38,7 @@ import {
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { FIELD_INPUT_CLASS } from "@/lib/formFields";
 import { cn } from "@/lib/utils";
-import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs } from "@/schemas";
+import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSongRound } from "@/schemas";
 
 /**
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
@@ -144,9 +145,9 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
                 <ul className="divide-y rounded-md border">
                   {g.songs.map((s, i) => (
                     <Fragment key={s.id}>
-                      {s.heat !== (g.songs[i - 1]?.heat ?? null) && (
+                      {roundText(s) !== (i > 0 ? roundText(g.songs[i - 1]) : "") && (
                         <li className="bg-muted/40 px-2 py-1 text-xs font-semibold text-muted-foreground">
-                          {s.heat ? `Heat ${s.heat}` : "No heat"}
+                          {roundText(s) || "No round or heat"}
                         </li>
                       )}
                       <SongRow of={list} song={s} />
@@ -168,6 +169,7 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
   const [title, setTitle] = useState(song.title);
   const [artist, setArtist] = useState(song.artist);
   const [remix, setRemix] = useState(song.remix);
+  const [round, setRound] = useState<DjSongRound | "">(song.round ?? "");
   const [heat, setHeat] = useState(song.heat ? String(song.heat) : "");
   // Until another contest is picked, the song stays on the list it is on.
   const [chosen, setChosen] = useState<ContestChoice | null>(null);
@@ -184,6 +186,7 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
     setTitle(song.title);
     setArtist(song.artist);
     setRemix(song.remix);
+    setRound(song.round ?? "");
     setHeat(song.heat ? String(song.heat) : "");
     setChosen(null);
     setEditing(true);
@@ -192,7 +195,7 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
     try {
       await update.mutateAsync({
         params: { ...of, entryId: song.id },
-        body: { title, artist, remix, heat: heatNumber(heat), ...(chosen && list) },
+        body: { title, artist, remix, round: round || null, heat: heatNumber(heat), ...(chosen && list) },
       });
       setEditing(false);
     } catch (err) {
@@ -213,7 +216,7 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
         <Field label="Title" value={title} onChange={setTitle} />
         <Field label="Artist" value={artist} onChange={setArtist} />
         <Field label="Remix" value={remix} onChange={setRemix} />
-        <ContestPicker value={choice} onChange={setChosen} heat={heat} onHeat={setHeat} />
+        <ContestPicker value={choice} onChange={setChosen} round={round} onRound={setRound} heat={heat} onHeat={setHeat} />
         <Button size="sm" disabled={!list || !title.trim() || update.isPending} onClick={() => void save()}>
           Save
         </Button>
@@ -293,6 +296,7 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
   const [chosen, setChosen] = useState<ContestChoice | null>(null);
   const choice = chosen ?? (groups[0] ? choiceOfList(groups[0]) : NO_CONTEST);
   const list = contestList(choice);
+  const [round, setRound] = useState<DjSongRound | "">("");
   const [heat, setHeat] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
@@ -300,7 +304,7 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
   const submit = async () => {
     if (!list) return;
     try {
-      await add.mutateAsync({ params: of, body: { ...list, heat: heatNumber(heat), title, artist } });
+      await add.mutateAsync({ params: of, body: { ...list, round: round || null, heat: heatNumber(heat), title, artist } });
       setTitle("");
       setArtist("");
     } catch (err) {
@@ -310,7 +314,7 @@ function AddSongForm({ of, groups }: { of: DjListParams; groups: Groups }) {
   return (
     <div className="space-y-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Add a song by hand</h3>
-      <ContestPicker value={choice} onChange={setChosen} heat={heat} onHeat={setHeat} />
+      <ContestPicker value={choice} onChange={setChosen} round={round} onRound={setRound} heat={heat} onHeat={setHeat} />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Song title" value={title} onChange={setTitle} />
         <Field label="Song artist" value={artist} onChange={setArtist} />
@@ -425,9 +429,9 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
           <div className="space-y-2">
             <p className="text-muted-foreground">
               Export the playlist from your DJ software (VirtualDJ .m3u or .csv, any .m3u, a CSV with title and artist
-              columns) or copy its rows and paste them. One list can hold several contests and heats: a line on its own
-              such as &quot;Novice JnJ&quot; or &quot;Heat 2&quot; is taken for the songs under it, and you can set them
-              song by song next.
+              columns) or copy its rows and paste them. One list can hold several contests, rounds and heats: a line on
+              its own such as &quot;Novice JnJ Prelims&quot; or &quot;Heat 2&quot; is taken for the songs under it, and you can set them
+              song by song next. From a spreadsheet with a contest in each column, copy one column at a time.
             </p>
             <Label htmlFor="dj-songs-file">Playlist file</Label>
             <Input

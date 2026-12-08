@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ContestTypeChoice, DivisionChoice, HeatInput } from "@/components/djSongs/ContestPicker";
+import { ContestTypeChoice, DivisionChoice, HeatInput, RoundChoice } from "@/components/djSongs/ContestPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NO_CONTEST, OTHER, fillDown, setKept, type ContestChoice, type ImportRow } from "@/lib/djSongs";
@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * The songs read from a list, to check and fix before importing: each row
- * has the song and what it is for. The heading sets a contest type, division
- * or heat for every ticked row, and Fill down gives every row below what that
- * one is for, so a run of songs for one contest and heat is set once.
+ * has the song and what it is for. The heading sets a contest type, division,
+ * round or heat for every ticked row, and Fill down gives every row below what that
+ * one is for, so a run of songs for one heat is set once.
  */
 export function ImportRowsTable({
   rows,
@@ -35,6 +35,9 @@ export function ImportRowsTable({
     setAll((a) => ({ ...a, division: other ? OTHER : "", otherDivision: other ? otherDivision : "" }));
     if (division) onChange((rows) => setKept(rows, (r) => ({ contest: { ...r.contest, division, otherDivision } })));
   };
+  const setRound = (round: ImportRow["round"]) => {
+    if (round) onChange((rows) => setKept(rows, () => ({ round, roundFromHeading: false })));
+  };
   const setHeat = (heat: string) => {
     setAllHeat(heat);
     onChange((rows) => setKept(rows, () => ({ heat, heatFromHeading: false })));
@@ -43,7 +46,7 @@ export function ImportRowsTable({
 
   return (
     <div className="max-h-[32rem] overflow-auto rounded-md border">
-      <table className="w-full min-w-[60rem] text-left text-xs">
+      <table className="w-full min-w-[68rem] text-left text-xs">
         {/* Stays in view as the songs scroll: which column is which is what Swap is judged by. */}
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b">
@@ -53,6 +56,7 @@ export function ImportRowsTable({
             <th className="w-32 p-1">Remix</th>
             <th className="w-32 p-1">Contest type</th>
             <th className="w-36 p-1">Division</th>
+            <th className="w-32 p-1">Round</th>
             <th className="w-16 p-1">Heat</th>
             <th className="p-1">
               <span className="sr-only">Fill down</span>
@@ -81,6 +85,9 @@ export function ImportRowsTable({
             </td>
             <td className="p-1">
               <DivisionChoice inTable forAll value={all} onChange={setDivision} />
+            </td>
+            <td className="p-1">
+              <RoundChoice inTable forAll value="" onChange={setRound} />
             </td>
             <td className="p-1">
               <HeatInput inTable forAll value={allHeat} onChange={setHeat} />
@@ -113,6 +120,9 @@ export function ImportRowsTable({
               </td>
               <td className="p-1">
                 <DivisionChoice inTable value={r.contest} onChange={(contest) => setRow(r.key, { contest })} />
+              </td>
+              <td className="p-1">
+                <RoundChoice inTable value={r.round} onChange={(round) => setRow(r.key, { round })} />
               </td>
               <td className="p-1">
                 <HeatInput inTable value={r.heat} onChange={(heat) => setRow(r.key, { heat })} />

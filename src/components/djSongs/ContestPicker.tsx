@@ -5,6 +5,8 @@ import {
   CONTEST_TYPES,
   DIVISIONS,
   OTHER,
+  ROUNDS,
+  ROUND_LABELS,
   contestList,
   divisionOptional,
   heatDigits,
@@ -12,21 +14,26 @@ import {
 } from "@/lib/djSongs";
 import { FIELD_INPUT_CLASS } from "@/lib/formFields";
 import { cn } from "@/lib/utils";
+import type { DjSongRound } from "@/schemas";
 
 /**
  * What a song is for: the contest type and the division, each from the usual
- * ones or Other with a box to name it, and the heat's number. A contest named
- * under Other (a showcase, say) may have no division; a heat is always
- * optional.
+ * ones or Other with a box to name it, the round, and the heat's number in it.
+ * A contest named under Other (a showcase, say) may have no division; the
+ * round and heat are always optional.
  */
 export function ContestPicker({
   value,
   onChange,
+  round,
+  onRound,
   heat,
   onHeat,
 }: {
   value: ContestChoice;
   onChange: (v: ContestChoice) => void;
+  round: DjSongRound | "";
+  onRound: (v: DjSongRound | "") => void;
   heat: string;
   onHeat: (v: string) => void;
 }) {
@@ -37,6 +44,9 @@ export function ContestPicker({
       </div>
       <div className="w-full sm:w-48">
         <DivisionChoice value={value} onChange={onChange} />
+      </div>
+      <div className="w-40">
+        <RoundChoice value={round} onChange={onRound} />
       </div>
       <div className="w-20">
         <HeatInput value={heat} onChange={onHeat} />
@@ -91,6 +101,39 @@ export function DivisionChoice({ value, onChange, inTable = false, forAll = fals
         (value.division === OTHER ? !value.otherDivision.trim() : !value.division && !divisionOptional(value))
       }
     />
+  );
+}
+
+export function RoundChoice({
+  value,
+  onChange,
+  inTable = false,
+  forAll = false,
+}: {
+  value: DjSongRound | "";
+  onChange: (v: DjSongRound | "") => void;
+  inTable?: boolean;
+  forAll?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-1">
+      {!inTable && <Label htmlFor={id}>Round</Label>}
+      <select
+        id={id}
+        aria-label={forAll ? forEvery("Round") : inTable ? "Round" : undefined}
+        className={cn(FIELD_INPUT_CLASS, "h-10", inTable && "px-2")}
+        value={value}
+        onChange={(e) => onChange(e.target.value as DjSongRound | "")}
+      >
+        <option value="">{forAll ? "Set all" : "None"}</option>
+        {ROUNDS.map((r) => (
+          <option key={r} value={r}>
+            {ROUND_LABELS[r]}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
