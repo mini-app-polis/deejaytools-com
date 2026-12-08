@@ -1106,6 +1106,9 @@ describe("contract", () => {
     expect(djay.entries.map((e) => [e.title, e.artist, e.path])).toEqual([
       ["Contract Opener", "Contract Artist", "/Users/demo/Music/Contract Opener.mp3"],
     ]);
+    // Plain lines label nothing: title, then artist.
+    const plain = await ledger.hit(endpoints.events.parseDjSongs, { ...ev, body: { text: "Contract Opener - Contract Artist" } });
+    expect(plain.entries.map((e) => [e.title, e.artist])).toEqual([["Contract Opener", "Contract Artist"]]);
     // Each song names its own contest, round and heat: the second also in another contest.
     const inDivision = { division: "Contract Division", level: "Novice", contest_type: "Jack & Jill" };
     const inOther = { division: "Contract Strictly", level: "Advanced", contest_type: "Strictly" };
@@ -1185,10 +1188,10 @@ describe("contract", () => {
       });
       const theirs = await call(as, endpoints.events.myDjSongs, ev);
       expect(theirs).toHaveLength(1);
-      expect(theirs[0].matches).toEqual([{ level: "exact", text: "Contract Band - Contract Anthem (Radio Edit)" }]);
+      expect(theirs[0].matches).toEqual([{ level: "exact", text: "Contract Anthem (Radio Edit) - Contract Band" }]);
       const mine = await ledger.hit(endpoints.events.myDjSongs, ev);
       const anthem = mine.find((r) => r.title === "Contract Anthem")!;
-      expect(anthem.matches).toEqual([{ level: "exact", text: "CONTRACT BAND - contract anthem (Radio Edit)" }]);
+      expect(anthem.matches).toEqual([{ level: "exact", text: "contract anthem (Radio Edit) - CONTRACT BAND" }]);
       // An admin keeps a DJ's list for them; a DJ keeps only their own.
       const theirList = { id: eventId, onBehalfOf: staffId };
       const forThem = await ledger.hit(endpoints.events.addDjSong, {
@@ -1203,6 +1206,7 @@ describe("contract", () => {
       const all = await ledger.hit(endpoints.events.allDjSongs, ev);
       expect(all.entries).toHaveLength(3);
       expect(all.matches.map((m) => m.level)).toEqual(["exact"]);
+      expect(all.own_matches).toEqual([]);
       await call(as, endpoints.events.importDjSongs, {
         ...ev,
         body: { division: "Contract Other Division", entries: [] },

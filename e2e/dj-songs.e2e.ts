@@ -142,7 +142,7 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   // The three routines on the other DJ's list, as their song text only.
   const matches = list.getByRole("list", { name: "Matches from other DJs" });
   await expect(matches).toHaveCount(3);
-  await expect(list).toContainText("ProAm FollowerAm - 2026 - Be A Man - Neil Marsh & Lena Tsang");
+  await expect(list).toContainText("Neil Marsh & Lena Tsang - ProAm FollowerAm - 2026 - Be A Man");
   await expect(page.getByText(OTHER_DIVISION)).toHaveCount(0);
 
   // The set changes in VirtualDJ; the export is imported again.
@@ -197,7 +197,7 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   // The finals on their own, planned later: the contest's other rounds stay.
   await page
     .getByLabel("Or paste the songs")
-    .fill("Novice JnJ Finals\nOtis Reed - Tinsel Town\nThe Vale - Paper Lanterns\n");
+    .fill("Novice JnJ Finals\nTinsel Town - Otis Reed\nPaper Lanterns - The Vale\n");
   await page.getByRole("button", { name: "Read songs" }).click();
   await expect(
     page.getByText("This becomes the whole list for Novice JnJ finals (new). Your other songs for Novice JnJ stay.")
@@ -209,13 +209,13 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   await expect(jnj.getByRole("heading")).toContainText("10 songs");
   await expect(jnj.getByText("Prelims, heat 1", { exact: true })).toBeVisible();
   await expect(jnj.getByText("Finals", { exact: true })).toBeVisible();
+  await expect(jnj).toContainText("Tinsel Town - Otis Reed");
 
   // A column of an event's song log, title first, for a division of its own. Read, not applied.
   await page
     .getByLabel("Or paste the songs")
     .fill("JJ Finals - Masters \nRobin\nHeat 1\nNeon Harbor - Juno Park\nSlow Copper  - Mira Lund\n");
   await page.getByRole("button", { name: "Read songs" }).click();
-  await page.getByRole("button", { name: "Swap title and artist" }).click();
   await expect(page.getByText("This becomes the whole list for Masters JnJ finals (new).")).toBeVisible();
   await expect(page.getByLabel("Keep Neon Harbor")).toBeChecked();
   await expect(page.getByLabel("Keep Slow Copper")).toBeChecked();
@@ -229,6 +229,9 @@ test("the admin sees every DJ's list and the matches across them", async ({ page
   await page.goto(`/staff/all-dj-songs?event=${encodeURIComponent(eventId!)}`);
   await expect(page.getByText("Songs more than one DJ has (3)")).toBeVisible();
   await expect(page.getByRole("list", { name: "Matches across DJs" }).getByRole("listitem")).toHaveCount(3);
+  // The song the djay Pro set has on both decks.
+  await expect(page.getByText(/^Songs one DJ has planned twice \([1-9]\d*\)$/)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Repeats on one DJ's lists" })).toContainText("JustMightChoreo");
   await expect(page.getByText("Every song (51)")).toBeVisible();
 });
 

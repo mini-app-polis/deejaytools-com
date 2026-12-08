@@ -1143,7 +1143,7 @@ export const ApiDjSongImportPlanSchema = z.object({
 });
 export type ApiDjSongImportPlan = z.infer<typeof ApiDjSongImportPlanSchema>;
 
-/** GET /v1/events/:id/dj-songs: every list at the event, for its managers, and the matches across them. */
+/** GET /v1/events/:id/dj-songs: every list at the event, for its managers, the matches across them, and each person's own repeats. */
 export const ApiEventDjSongsSchema = z.object({
   entries: z.array(
     z.object({
@@ -1162,5 +1162,6 @@ export const ApiEventDjSongsSchema = z.object({
     })
   ),
   matches: z.array(z.object({ level: DjSongMatchLevelSchema, a: z.string(), b: z.string() })),
+  own_matches: z.array(z.object({ level: DjSongMatchLevelSchema, a: z.string(), b: z.string() })),
 });
 export type ApiEventDjSongs = z.infer<typeof ApiEventDjSongsSchema>;

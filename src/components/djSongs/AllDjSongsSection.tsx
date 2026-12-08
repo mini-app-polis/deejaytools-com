@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText, type MatchRow } from "@/lib/djSongs";
 import { cn } from "@/lib/utils";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
@@ -18,7 +18,8 @@ type Entry = ApiEventDjSongs["entries"][number];
 /**
  * All DJ songs (Music Reporting, event managers and admins): every DJ's
  * planned songs at the event, filterable by DJ and contest, and the songs
- * more than one DJ has, with who has each and for which contest. Read only:
+ * more than one DJ has, and those one DJ has planned twice, with who has each
+ * and for which contest: certain, likely and possible matches. Read only:
  * each person changes only their own list (My DJ songs).
  */
 export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
@@ -37,8 +38,8 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
   const keep = (e: Entry) =>
     (dj === ALL || e.dj.id === dj) && (division === ALL || e.division.toLocaleLowerCase() === division.toLocaleLowerCase());
   const entries = data.entries.filter(keep);
-  const matches = matchRows(data, keep);
-  const where = (e: Entry) => `${e.dj.name} · ${contestText(e)}`;
+  const matches = matchRows(data, "matches", keep);
+  const repeats = matchRows(data, "own_matches", keep);
 
   return (
     <div className="space-y-4">
@@ -77,30 +78,13 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Songs more than one DJ has ({matches.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {matches.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No songs in common.</p>
-          ) : (
-            <ul className="divide-y rounded-md border text-sm" aria-label="Matches across DJs">
-              {matches.map((m) => (
-                <li key={`${m.a.id}-${m.b.id}`} className={cn("space-y-1 p-2", MATCH_STYLES[m.level].row)}>
-                  <Badge {...MATCH_STYLES[m.level].badge}>{MATCH_LEVEL_LABELS[m.level]}</Badge>
-                  <div>
-                    {songText(m.a)} <span className="text-muted-foreground">— {where(m.a)}</span>
-                  </div>
-                  <div>
-                    {songText(m.b)} <span className="text-muted-foreground">— {where(m.b)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <MatchesCard title="Songs more than one DJ has" none="No songs in common." label="Matches across DJs" matches={matches} />
+      <MatchesCard
+        title="Songs one DJ has planned twice"
+        none="No DJ has the same song twice."
+        label="Repeats on one DJ's lists"
+        matches={repeats}
+      />
 
       <Card>
         <CardHeader>
@@ -140,5 +124,35 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Pairs of songs that may be the same, each with whose it is and what it is for. */
+function MatchesCard({ title, none, label, matches }: { title: string; none: string; label: string; matches: MatchRow[] }) {
+  const where = (e: Entry) => `${e.dj.name} · ${contestText(e)}`;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{`${title} (${matches.length})`}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {matches.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{none}</p>
+        ) : (
+          <ul className="divide-y rounded-md border text-sm" aria-label={label}>
+            {matches.map((m) => (
+              <li key={`${m.a.id}-${m.b.id}`} className={cn("space-y-1 p-2", MATCH_STYLES[m.level].row)}>
+                <Badge {...MATCH_STYLES[m.level].badge}>{MATCH_LEVEL_LABELS[m.level]}</Badge>
+                {[m.a, m.b].map((e) => (
+                  <div key={e.id}>
+                    {songText(e)} <span className="text-muted-foreground">— {where(e)}</span>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

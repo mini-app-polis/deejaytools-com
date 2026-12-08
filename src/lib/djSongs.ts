@@ -337,10 +337,10 @@ export function importEntries(rows: readonly ImportRow[]): DjSongImportEntry[] |
   return entries;
 }
 
-/** A song as one line: "Artist - Title (Remix)", as the API shows other people's songs. */
+/** A song as one line: "Title (Remix) - Artist", as the API shows other people's songs. */
 export function songText(s: { title: string; artist: string; remix?: string }): string {
-  const base = s.artist ? `${s.artist} - ${s.title}` : s.title;
-  return s.remix ? `${base} (${s.remix})` : base;
+  const base = s.remix ? `${s.title} (${s.remix})` : s.title;
+  return s.artist ? `${base} - ${s.artist}` : base;
 }
 
 /** One division of the caller's list, in order. */
@@ -449,18 +449,22 @@ export function planViewProps(plan: ApiDjSongImportPlan) {
 
 type EventEntry = ApiEventDjSongs["entries"][number];
 
-/** A match across DJs as the managers' page shows it: both entries, strongest first. */
+/** A match as the managers' page shows it: both entries, strongest first. */
 export interface MatchRow {
   level: DjSongMatchLevel;
   a: EventEntry;
   b: EventEntry;
 }
 
-/** The matches with their entries, keeping only those whose entries both pass `keep`. */
-export function matchRows(data: ApiEventDjSongs, keep: (e: EventEntry) => boolean = () => true): MatchRow[] {
+/** The matches of one kind with their entries: between DJs, or on one DJ's own lists. Only those with an entry that passes `keep`. */
+export function matchRows(
+  data: ApiEventDjSongs,
+  kind: "matches" | "own_matches",
+  keep: (e: EventEntry) => boolean = () => true
+): MatchRow[] {
   const byId = new Map(data.entries.map((e) => [e.id, e]));
   const rows: MatchRow[] = [];
-  for (const m of data.matches) {
+  for (const m of data[kind]) {
     const a = byId.get(m.a);
     const b = byId.get(m.b);
     if (a && b && (keep(a) || keep(b))) rows.push({ level: m.level, a, b });

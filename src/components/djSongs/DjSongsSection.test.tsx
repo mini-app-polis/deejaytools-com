@@ -88,7 +88,7 @@ async function readList(parsed: unknown = PARSED) {
     return Promise.reject(new Error(path));
   });
   renderWithQueryClient(<DjSongsSection event={EVENT} />);
-  await screen.findByText("Juno Park - Neon Harbor");
+  await screen.findByText("Neon Harbor - Juno Park");
   fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
   fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
   return screen.findByRole("button", { name: "Review changes" });
@@ -100,7 +100,7 @@ beforeEach(() => {
   apiGet.mockImplementation((path: string) => {
     if (path === "/v1/events/ev-1/dj-songs/mine") {
       return Promise.resolve([
-        song({ matches: [{ level: "exact", text: "JUNO PARK - neon harbor" }] }),
+        song({ matches: [{ level: "exact", text: "neon harbor - JUNO PARK" }] }),
         song({ id: "s2", position: 1, title: "Stand By Me", artist: "Ben King" }),
       ]);
     }
@@ -111,14 +111,14 @@ beforeEach(() => {
 describe("DjSongsSection", () => {
   it("lists the caller's songs by division with other DJs' matches as text only", async () => {
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    expect(await screen.findByText("Juno Park - Neon Harbor")).toBeInTheDocument();
+    expect(await screen.findByText("Neon Harbor - Juno Park")).toBeInTheDocument();
     expect(screen.getByText(/Another DJ: same song/)).toBeInTheDocument();
-    expect(screen.getByText("Same song: JUNO PARK - neon harbor")).toBeInTheDocument();
+    expect(screen.getByText("Same song: neon harbor - JUNO PARK")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Novice JnJ" })).toBeInTheDocument();
   });
 
   it("flags a song the caller has planned twice themselves, and where", async () => {
-    const twin = (over: Record<string, unknown>) => ({ level: "exact", text: "Juno Park - Neon Harbor", round: null, heat: null, ...over });
+    const twin = (over: Record<string, unknown>) => ({ level: "exact", text: "Neon Harbor - Juno Park", round: null, heat: null, ...over });
     apiGet.mockResolvedValue([
       song({ id: "a", own_matches: [twin({ id: "b", division: "Advanced JnJ", heat: 2 })] }),
       song({ id: "b", division: "Advanced JnJ", level: "Advanced", heat: 2, own_matches: [twin({ id: "a", division: "Novice JnJ" })] }),
@@ -143,8 +143,8 @@ describe("DjSongsSection", () => {
       song({ id: "f", title: "Alone" }),
     ]);
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    const row = (title: string) => screen.getByText(`Juno Park - ${title}`).closest("li");
-    await screen.findByText("Juno Park - Exact");
+    const row = (title: string) => screen.getByText(`${title} - Juno Park`).closest("li");
+    await screen.findByText("Exact - Juno Park");
     for (const title of ["Exact", "Likely", "Both"]) expect(row(title)).toHaveClass("border-destructive");
     for (const title of ["Possible", "Repeated"]) expect(row(title)).toHaveClass("border-yellow-500");
     expect(row("Alone")).not.toHaveClass("border-2");
@@ -196,8 +196,8 @@ describe("DjSongsSection", () => {
     await waitFor(() =>
       expect(apiPost).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/import/preview", { entries, split: [] })
     );
-    expect(await screen.findByText("Blake Hart - Danger · Novice JnJ, heat 1")).toBeInTheDocument();
-    expect(screen.getByText("Kit Marlowe - Fade · Advanced Strictly")).toBeInTheDocument();
+    expect(await screen.findByText("Danger - Blake Hart · Novice JnJ, heat 1")).toBeInTheDocument();
+    expect(screen.getByText("Fade - Kit Marlowe · Advanced Strictly")).toBeInTheDocument();
     expect(screen.getByText(/was prelims, heat 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     await waitFor(() =>
@@ -290,7 +290,7 @@ describe("DjSongsSection", () => {
 
   it("takes headings in the list for the songs under them", async () => {
     const entry = (line: number, title: string) => ({ line, raw: `A - ${title}`, title, artist: "A", remix: "", path: "" });
-    const heading = (line: number, text: string) => ({ line, text, reason: 'expected "Artist - Title"' });
+    const heading = (line: number, text: string) => ({ line, text, reason: 'expected "Title - Artist"' });
     const button = await readList({
       format: "text",
       entries: [entry(3, "One"), entry(5, "Two")],
@@ -407,7 +407,7 @@ describe("DjSongsSection", () => {
     apiPost.mockResolvedValue(song({ id: "bo-2" }));
     apiDel.mockResolvedValue({ deleted: true });
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
+    await screen.findByText("Neon Harbor - Juno Park");
     const whose = screen.getByRole("combobox", { name: "Whose songs" });
     await screen.findByRole("option", { name: "Bo" });
     expect([...whose.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Mine", "Bo"]);
@@ -415,9 +415,9 @@ describe("DjSongsSection", () => {
     fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "mine" } });
 
     fireEvent.change(whose, { target: { value: "u-bo" } });
-    expect(await screen.findByText("Juno Park - Bo Song")).toBeInTheDocument();
+    expect(await screen.findByText("Bo Song - Juno Park")).toBeInTheDocument();
     expect(screen.getByText("Bo's songs")).toBeInTheDocument();
-    expect(screen.queryByText("Juno Park - Neon Harbor")).not.toBeInTheDocument();
+    expect(screen.queryByText("Neon Harbor - Juno Park")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Or paste the songs")).toHaveValue("");
 
     fireEvent.change(screen.getByLabelText("Song title"), { target: { value: "Fade" } });
@@ -436,7 +436,7 @@ describe("DjSongsSection", () => {
 
   it("offers no one else's list to anyone but an admin", async () => {
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
+    await screen.findByText("Neon Harbor - Juno Park");
     expect(screen.queryByLabelText("Whose songs")).not.toBeInTheDocument();
   });
 
@@ -445,7 +445,7 @@ describe("DjSongsSection", () => {
     apiDel.mockResolvedValue({ deleted: true });
     apiPost.mockResolvedValue(song({ id: "s3", title: "Fade" }));
     renderWithQueryClient(<DjSongsSection event={EVENT} />);
-    await screen.findByText("Juno Park - Neon Harbor");
+    await screen.findByText("Neon Harbor - Juno Park");
 
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
     fireEvent.change(screen.getByDisplayValue("Neon Harbor"), { target: { value: "Neon Harbour" } });

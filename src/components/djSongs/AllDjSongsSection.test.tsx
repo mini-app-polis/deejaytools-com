@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
@@ -47,6 +47,7 @@ describe("AllDjSongsSection", () => {
         { level: "likely", a: "1", b: "2" },
         { level: "possible", a: "1", b: "3" },
       ],
+      own_matches: [],
     });
     renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
     expect(await screen.findByText("Songs more than one DJ has (2)")).toBeInTheDocument();
@@ -59,10 +60,35 @@ describe("AllDjSongsSection", () => {
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs");
   });
 
+  it("shows the songs one DJ has planned twice, possible ones too, apart from those across DJs", async () => {
+    apiGet.mockResolvedValue({
+      entries: [
+        entry("1", "ann", "Novice JnJ", "Neon Harbor"),
+        entry("2", "ann", "Masters", "Neon Harbor"),
+        entry("3", "ann", "Novice JnJ", "Neon Harbour Lights"),
+      ],
+      matches: [],
+      own_matches: [
+        { level: "exact", a: "1", b: "2" },
+        { level: "possible", a: "1", b: "3" },
+      ],
+    });
+    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    expect(await screen.findByText("Songs one DJ has planned twice (2)")).toBeInTheDocument();
+    expect(screen.getByText("Songs more than one DJ has (0)")).toBeInTheDocument();
+    const [certain, possible] = within(screen.getByRole("list", { name: "Repeats on one DJ's lists" })).getAllByRole("listitem");
+    expect(certain).toHaveClass("border-destructive");
+    expect(certain).toHaveTextContent("Neon Harbor - Juno Park — DJ ann · Novice JnJ");
+    expect(certain).toHaveTextContent("Neon Harbor - Juno Park — DJ ann · Masters, prelims, heat 2");
+    expect(possible).toHaveClass("border-yellow-500");
+    expect(possible).toHaveTextContent("Possibly the same");
+  });
+
   it("says when there is nothing yet", async () => {
-    apiGet.mockResolvedValue({ entries: [], matches: [] });
+    apiGet.mockResolvedValue({ entries: [], matches: [], own_matches: [] });
     renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
     expect(await screen.findByText("No songs in common.")).toBeInTheDocument();
+    expect(screen.getByText("No DJ has the same song twice.")).toBeInTheDocument();
     expect(screen.getByText("No DJ has added songs for this event yet.")).toBeInTheDocument();
   });
 });

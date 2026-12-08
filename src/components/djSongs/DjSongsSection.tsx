@@ -434,7 +434,7 @@ function ImportCard({ list, songs, groups }: { list: DjListParams; songs: readon
           <div className="space-y-2">
             <p className="text-muted-foreground">
               Export the playlist from your DJ software (VirtualDJ .m3u or .csv, any .m3u, a CSV with title and artist
-              columns) or copy its rows and paste them. One list can hold several contests, rounds and heats: a line on
+              columns) or copy its rows and paste them. Plain lines are read as &quot;Title - Artist&quot;. One list can hold several contests, rounds and heats: a line on
               its own such as &quot;Novice JnJ Prelims&quot; or &quot;Heat 2&quot; is taken for the songs under it, and you can set them
               song by song next. From a spreadsheet with a contest in each column, copy one column at a time.
             </p>

@@ -6568,7 +6568,7 @@
           "dj-songs"
         ],
         "summary": "Read a song list exported or pasted from DJ software",
-        "description": "Reads a VirtualDJ .m3u or .csv export, another .m3u, a CSV with title and artist columns, rows pasted from DJ software or plain 'Artist - Title' lines into songs, and lists the lines it could not read. Saves nothing. Requires deejaytools.dj-songs.write on the event.",
+        "description": "Reads a VirtualDJ .m3u or .csv export, another .m3u, a CSV with title and artist columns, rows pasted from DJ software or plain 'Title - Artist' lines into songs, and lists the lines it could not read. Saves nothing. Requires deejaytools.dj-songs.write on the event.",
         "operationId": "parse_dj_songs_v1_events__id__dj_songs_parse_post",
         "parameters": [
           {
@@ -7193,7 +7193,7 @@
           "dj-songs"
         ],
         "summary": "Every DJ's song list at an event, and the matches across them",
-        "description": "Every entry at the event, with whose list it is on, by person, division and position, and every pair of entries by different people that may be the same song (exact, likely or possible), strongest first. Matching is across the whole event. Requires deejaytools.dj-songs.read on the event: its event managers and admins.",
+        "description": "Every entry at the event, with whose list it is on, by person, division and position, and every pair of entries by different people that may be the same song (exact, likely or possible), strongest first. own_matches are the pairs on one person's own lists. Matching is across the whole event. Requires deejaytools.dj-songs.read on the event: its event managers and admins.",
         "operationId": "event_dj_songs_v1_events__id__dj_songs_get",
         "parameters": [
           {
@@ -13173,7 +13173,7 @@
           "b"
         ],
         "title": "EventMatchData",
-        "description": "Two entries by different people that may be the same song."
+        "description": "Two entries that may be the same song."
       },
       "EventPeopleResponse": {
         "properties": {
@@ -13421,13 +13421,22 @@
             },
             "type": "array",
             "title": "Matches",
-            "description": "Matches, strongest first."
+            "description": "Matches between different people, strongest first."
+          },
+          "own_matches": {
+            "items": {
+              "$ref": "#/components/schemas/EventMatchData"
+            },
+            "type": "array",
+            "title": "Own Matches",
+            "description": "Songs one person may have planned twice, strongest first."
           }
         },
         "type": "object",
         "required": [
           "entries",
-          "matches"
+          "matches",
+          "own_matches"
         ],
         "title": "EventSongsData",
         "description": "Every list at the event, and the matches across them."
