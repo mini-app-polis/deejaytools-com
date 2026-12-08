@@ -190,6 +190,8 @@ test("a DJ imports a VirtualDJ export, sees the shared routines, and re-imports 
   const repeated = strictly.getByRole("listitem").filter({ hasText: "JustMightChoreo" });
   await expect(repeated.getByText("Planned twice", { exact: true })).toHaveCount(2);
   await expect(repeated.getByText("Also in Advanced Strictly").first()).toBeVisible();
+  // Certain, so the row is bordered in red.
+  await expect(repeated.first()).toHaveClass(/border-destructive/);
 
   // A column of an event's song log, title first, for a division of its own. Read, not applied.
   await page

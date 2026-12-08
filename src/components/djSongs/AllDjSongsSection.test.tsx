@@ -43,13 +43,17 @@ describe("AllDjSongsSection", () => {
         entry("2", "bob", "Masters", "Neon Harbor (Club Mix)"),
         entry("3", "bob", "Masters", "Fade"),
       ],
-      matches: [{ level: "likely", a: "1", b: "2" }],
+      matches: [
+        { level: "likely", a: "1", b: "2" },
+        { level: "possible", a: "1", b: "3" },
+      ],
     });
     renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
-    expect(await screen.findByText("Songs more than one DJ has (1)")).toBeInTheDocument();
-    expect(screen.getByText("Likely the same")).toBeInTheDocument();
-    expect(screen.getByText("— DJ ann · Novice JnJ")).toBeInTheDocument();
-    expect(screen.getByText("— DJ bob · Masters, prelims, heat 2")).toBeInTheDocument();
+    expect(await screen.findByText("Songs more than one DJ has (2)")).toBeInTheDocument();
+    expect(screen.getByText("Likely the same").closest("li")).toHaveClass("border-destructive");
+    expect(screen.getByText("Possibly the same").closest("li")).toHaveClass("border-yellow-500");
+    expect(screen.getAllByText("— DJ ann · Novice JnJ")).toHaveLength(2);
+    expect(screen.getAllByText("— DJ bob · Masters, prelims, heat 2")).toHaveLength(2);
     expect(screen.getAllByText("Prelims")).toHaveLength(2);
     expect(screen.getByText("Every song (3)")).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/dj-songs");

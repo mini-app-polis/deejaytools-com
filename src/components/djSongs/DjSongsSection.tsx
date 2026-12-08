@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   MATCH_LEVEL_LABELS,
+  MATCH_STYLES,
   NO_CONTEST,
   choiceOfList,
   contestList,
@@ -47,7 +48,8 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
  * and fixed, then imported as the whole list of every contest among them:
  * importing again after changing the plan reconciles with what is there. Each song shows whether another DJ at the event has it too, as that
  * song's text only, never who or for which division, and whether they have
- * planned it twice themselves.
+ * planned it twice themselves; either way its row has a border, red or yellow
+ * by how sure the strongest match is.
  *
  * An admin may also do all of it on the list of one of the event's DJs or
  * event managers, picked in a row of its own above the page.
@@ -180,6 +182,7 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
   const remove = useEndpointMutation(endpoints.events.removeDjSong, { invalidates: [endpoints.events.myDjSongs] });
   const strongest = strongestLevel(song.matches.map((m) => m.level));
   const repeated = strongestLevel(song.own_matches.map((m) => m.level));
+  const marked = strongestLevel([...song.matches, ...song.own_matches].map((m) => m.level));
 
   // From the song as it is now: an import may have changed it since.
   const edit = () => {
@@ -227,17 +230,17 @@ function SongRow({ of, song }: { of: DjListParams; song: ApiMyDjSong }) {
     );
   }
   return (
-    <li className="space-y-1 p-2 text-sm">
+    <li className={cn("space-y-1 p-2 text-sm", marked && MATCH_STYLES[marked].row)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           {songText(song)}
           {strongest && (
-            <Badge variant={strongest === "exact" ? "destructive" : "outline"} className="ml-2">
+            <Badge variant={MATCH_STYLES[strongest].badge.variant} className={cn("ml-2", MATCH_STYLES[strongest].badge.className)}>
               Another DJ: {MATCH_LEVEL_LABELS[strongest].toLowerCase()}
             </Badge>
           )}
           {repeated && (
-            <Badge variant="outline" className="ml-2 border-amber-500/50 text-amber-500">
+            <Badge variant={MATCH_STYLES[repeated].badge.variant} className={cn("ml-2", MATCH_STYLES[repeated].badge.className)}>
               {repeated === "exact" ? "Planned twice" : "Planned twice?"}
             </Badge>
           )}

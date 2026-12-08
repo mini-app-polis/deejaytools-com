@@ -131,6 +131,27 @@ describe("DjSongsSection", () => {
     expect(screen.queryByText(/Another DJ/)).not.toBeInTheDocument();
   });
 
+  it("borders a duplicate by its strongest match, whoever has the other copy", async () => {
+    const other = (level: string) => ({ level, text: "Someone - Something" });
+    const own = (level: string) => ({ ...other(level), id: "x", division: "Advanced JnJ", round: null, heat: null });
+    apiGet.mockResolvedValue([
+      song({ id: "a", title: "Exact", matches: [other("exact")] }),
+      song({ id: "b", title: "Likely", matches: [other("likely")] }),
+      song({ id: "c", title: "Possible", matches: [other("possible")] }),
+      song({ id: "d", title: "Repeated", own_matches: [own("possible")] }),
+      song({ id: "e", title: "Both", matches: [other("possible")], own_matches: [own("exact")] }),
+      song({ id: "f", title: "Alone" }),
+    ]);
+    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    const row = (title: string) => screen.getByText(`Juno Park - ${title}`).closest("li");
+    await screen.findByText("Juno Park - Exact");
+    for (const title of ["Exact", "Likely", "Both"]) expect(row(title)).toHaveClass("border-destructive");
+    for (const title of ["Possible", "Repeated"]) expect(row(title)).toHaveClass("border-yellow-500");
+    expect(row("Alone")).not.toHaveClass("border-2");
+    expect(screen.getByText("Planned twice?")).toHaveClass("border-yellow-500");
+    expect(screen.getByText("Planned twice")).toHaveClass("bg-destructive-strong");
+  });
+
   it("imports songs for several contests and heats at once", async () => {
     apiPut.mockResolvedValue([]);
     const button = await readList();
