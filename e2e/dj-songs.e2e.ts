@@ -46,6 +46,10 @@ let staff: Api;
 let staffUserId: string;
 let eventId: string | undefined;
 
+// The admin's view needs the lists the DJ's test imports, and a retry starts
+// over with a new event: serial mode retries the tests together, from the first.
+test.describe.configure({ mode: "serial" });
+
 const grant = () => `/v1/events/${eventId}/staff/${staffUserId}/dj`;
 
 test.beforeAll(async () => {

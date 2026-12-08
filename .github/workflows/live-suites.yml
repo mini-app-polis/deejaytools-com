@@ -116,6 +116,7 @@ jobs:
       group: e2e-dev-api
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    # Up to 15 minutes waiting for the API deploy, then the suite.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -137,6 +138,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Wait for the dev API to serve api-deejaytools' dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/wait-for-api-deploy.sh "$CONTRACT_API_URL"
       - name: Read the site's Clerk publishable key
         run: |
           set -euo pipefail

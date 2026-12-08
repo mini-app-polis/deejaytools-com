@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Waits until the development API serves api-deejaytools' latest dev commit,
-# so the live contract suite meets the API that dev's code describes rather
-# than the deploy it is replacing.
+# so the live suites meet the API that dev's code describes rather than the
+# deploy it is replacing.
 #
 # Usage: bash scripts/wait-for-api-deploy.sh <api-base-url>
 # Needs GH_TOKEN, as in GitHub Actions; api-deejaytools is public, so the
@@ -11,8 +11,8 @@
 # Every commit to api-deejaytools' dev deploys, so the wait ends once that
 # deploy is live. dev's head is read again on every try, so a newer push
 # during the wait is followed. Gives up after 15 minutes: an API dev deploy
-# that has not gone live by then has failed, and the suite would only
-# report it as contract failures.
+# that has not gone live by then has failed, and the suites would only
+# report it as failures of their own.
 set -euo pipefail
 
 api=${1%/}
