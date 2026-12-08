@@ -375,6 +375,18 @@ export const MATCH_LEVEL_LABELS: Record<DjSongMatchLevel, string> = {
   possible: "Possibly the same",
 };
 
+/** How a match stands out: the border of its row, and its badge. Red when likely or certain, yellow when only possible. */
+interface MatchStyle {
+  row: string;
+  badge: { variant: "destructive" | "outline"; className: string };
+}
+const RED: MatchStyle = { row: "rounded-md border-2 border-destructive", badge: { variant: "destructive", className: "" } };
+const YELLOW: MatchStyle = {
+  row: "rounded-md border-2 border-yellow-500",
+  badge: { variant: "outline", className: "border-yellow-500 text-yellow-500" },
+};
+export const MATCH_STYLES: Record<DjSongMatchLevel, MatchStyle> = { exact: RED, likely: RED, possible: YELLOW };
+
 const LEVEL_ORDER: DjSongMatchLevel[] = ["exact", "likely", "possible"];
 
 /** The strongest level among `levels`, or null when there is none. */

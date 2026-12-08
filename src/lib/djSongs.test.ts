@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MATCH_STYLES,
   NO_CONTEST,
   OTHER,
   choiceOfList,
@@ -316,6 +317,13 @@ describe("djSongs", () => {
   it("picks the strongest match level", () => {
     expect(strongestLevel(["possible", "likely"])).toBe("likely");
     expect(strongestLevel([])).toBeNull();
+  });
+
+  it("marks a likely or certain match red and a possible one yellow", () => {
+    expect(MATCH_STYLES.exact.row).toContain("border-destructive");
+    expect(MATCH_STYLES.likely).toEqual(MATCH_STYLES.exact);
+    expect(MATCH_STYLES.possible.row).toContain("border-yellow-500");
+    expect(MATCH_STYLES.possible.badge.className).toContain("border-yellow-500");
   });
 
   it("maps an import plan for the plan view", () => {

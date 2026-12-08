@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MATCH_LEVEL_LABELS, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
+import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, songText } from "@/lib/djSongs";
+import { cn } from "@/lib/utils";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
 const ALL = "__all__";
@@ -86,8 +87,8 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
           ) : (
             <ul className="divide-y rounded-md border text-sm" aria-label="Matches across DJs">
               {matches.map((m) => (
-                <li key={`${m.a.id}-${m.b.id}`} className="space-y-1 p-2">
-                  <Badge variant={m.level === "exact" ? "destructive" : "outline"}>{MATCH_LEVEL_LABELS[m.level]}</Badge>
+                <li key={`${m.a.id}-${m.b.id}`} className={cn("space-y-1 p-2", MATCH_STYLES[m.level].row)}>
+                  <Badge {...MATCH_STYLES[m.level].badge}>{MATCH_LEVEL_LABELS[m.level]}</Badge>
                   <div>
                     {songText(m.a)} <span className="text-muted-foreground">— {where(m.a)}</span>
                   </div>
