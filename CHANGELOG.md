@@ -1,3 +1,12 @@
+# [2.73.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.72.0...v2.73.0) (2026-12-08)
+
+
+### Features
+
+* **dj-songs:** point out rounds another DJ has songs for ([3923ce3](https://github.com/mini-app-polis/deejaytools-com/commit/3923ce39f0d28356c3d1d4085bbbb2008475c0ca))
+* **dj-songs:** say which rounds an import replaces ([e51cc00](https://github.com/mini-app-polis/deejaytools-com/commit/e51cc00b1b122be45b85d0f939bf0334f928f9db))
+* **dj-songs:** show songs title first, and songs one DJ has planned twice ([4087133](https://github.com/mini-app-polis/deejaytools-com/commit/4087133d97c7a81b02ae2206359673c3f3256fda))
+
 # [2.72.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.71.0...v2.72.0) (2026-12-08)
 
 
