@@ -1,3 +1,10 @@
+# [2.71.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.70.0...v2.71.0) (2026-12-08)
+
+
+### Features
+
+* **dj-songs:** set each song's round, and read rounds and the event's own divisions from headings ([5092768](https://github.com/mini-app-polis/deejaytools-com/commit/5092768f0a312c87d5b0388ae233918dd05c3c0a))
+
 # [2.70.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.69.0...v2.70.0) (2026-12-07)
 
 
