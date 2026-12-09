@@ -1,3 +1,10 @@
+# [2.77.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.76.0...v2.77.0) (2026-12-09)
+
+
+### Features
+
+* **divisions:** event managers choose an event's divisions, and Other asks for the division ([0cbde43](https://github.com/mini-app-polis/deejaytools-com/commit/0cbde43e4d39b9081a83eaa757c19ae32dac1598))
+
 # [2.76.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.75.0...v2.76.0) (2026-12-09)
 
 
