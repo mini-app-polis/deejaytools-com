@@ -1,3 +1,10 @@
+# [2.76.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.75.0...v2.76.0) (2026-12-09)
+
+
+### Features
+
+* **events:** guide a new event's manager through setting it up ([437516f](https://github.com/mini-app-polis/deejaytools-com/commit/437516f64f90c2ad144dc00a0f92f4ab795b3978))
+
 # [2.75.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.74.0...v2.75.0) (2026-12-09)
 
 

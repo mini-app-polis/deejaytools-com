@@ -1,6 +1,6 @@
 {
   "name": "deejaytools-com",
-  "version": "2.75.0",
+  "version": "2.76.0",
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "engines": {
