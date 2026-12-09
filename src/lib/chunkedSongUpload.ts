@@ -99,13 +99,17 @@ export class UploadRefused extends Error {
  * chunks are already deleted, so a retry would only earn a misleading
  * CHUNK_MISSING), a file over the size limit, an expired session, a taken
  * slot. TOO_MANY_UPLOADS is a 429 that lasts until the caller's other uploads
- * finish, so it is not retried either. UPLOAD_IN_PROGRESS is a 409 for a
+ * finish, so it is not retried either; nor are an audio check's
+ * TOO_MANY_CHECKS (other checks in progress) and RATE_LIMITED (its hourly
+ * limit), which a retry seconds later would only meet again. UPLOAD_IN_PROGRESS is a 409 for a
  * resent final chunk that arrived while an earlier copy was still assembling
  * the song; sent again, it gets that song back.
  */
 export function isRetryableRefusal(status: number, code: string | undefined): boolean {
   if (status >= 500 || status === 408 || status === 499) return true;
-  if (status === 429) return code !== "TOO_MANY_UPLOADS";
+  if (status === 429) {
+    return code !== "TOO_MANY_UPLOADS" && code !== "TOO_MANY_CHECKS" && code !== "RATE_LIMITED";
+  }
   if (status === 409) return code === "UPLOAD_IN_PROGRESS";
   return false;
 }
@@ -171,8 +175,9 @@ type UploadSongChunksOptions = {
   /** Continue an interrupted upload of the same file instead of starting over. */
   resume?: UploadResume | null;
   /**
-   * The chunk endpoint: a routine's (the default), an FX pool song's, or an
-   * event's own FX upload (with `params`), which take the same chunk fields.
+   * The chunk endpoint: a routine's (the default), an FX pool song's, an
+   * event's own FX upload (with `params`), or an audio check, which take the
+   * same chunk fields.
    */
   endpoint?: Endpoint<void, FormData, unknown> | Endpoint<{ id: string }, FormData, unknown>;
   /** The endpoint's path parameters, for one that has them (the event's id). */
@@ -205,7 +210,8 @@ function formatMB(bytes: number): string {
  * reports progress through `onProgress`. Throws UploadInterrupted when a chunk
  * keeps failing for a transient reason, UploadRefused when the API refuses
  * the upload, and a plain Error when the file cannot be read or the session
- * has expired.
+ * has expired. Resolves to the final chunk's `data`: the saved song, or for
+ * an audio check the check.
  */
 export async function uploadSongInChunks({
   file,
@@ -217,7 +223,7 @@ export async function uploadSongInChunks({
   resume,
   endpoint = endpoints.songs.uploadChunk,
   params,
-}: UploadSongChunksOptions): Promise<void> {
+}: UploadSongChunksOptions): Promise<unknown> {
   const path = (endpoint.path as (p: { id: string } | undefined) => string)(params);
   const upfrontFailure = await fileReadFailure(file);
   if (upfrontFailure) throw new Error(upfrontFailure);
@@ -228,6 +234,7 @@ export async function uploadSongInChunks({
   const uploadId = resuming?.uploadId ?? crypto.randomUUID();
   const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
   const firstChunk = resuming ? Math.min(resuming.nextChunk, totalChunks - 1) : 0;
+  let finalData: unknown = undefined;
 
   const uploadingProgress = (sent: number) => 10 + Math.round((sent / file.size) * 75);
   const startBytes = firstChunk * chunkSize;
@@ -340,6 +347,7 @@ export async function uploadSongInChunks({
       lastErr = null;
       // The chunk was accepted; hold the response to the catalog's contract.
       checkEndpoint(endpoint as Endpoint<never, FormData, unknown>, json?.data);
+      if (isLast) finalData = json?.data;
       if (!isLast) {
         onProgress?.({ stage: "uploading", progress: uploadingProgress(end), bytesSent: end, retry: null });
       }
@@ -359,4 +367,5 @@ export async function uploadSongInChunks({
   onProgress?.({ stage: "finishing", progress: 95, bytesSent: file.size, retry: null });
   onProgress?.({ stage: "finishing", progress: 100, bytesSent: file.size, retry: null });
   await new Promise((r) => setTimeout(r, FINISH_HOLD_MS));
+  return finalData;
 }

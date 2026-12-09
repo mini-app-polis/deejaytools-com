@@ -431,6 +431,15 @@ export const ApiAudioCheckSchema = z.object({
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 
+/**
+ * POST /v1/audio-checks, one chunk's answer: chunks before the last are
+ * acknowledged; the last answers with the check.
+ */
+export const ApiAudioCheckChunkSchema = z.union([
+  z.object({ received: z.literal(true), complete: z.literal(false) }),
+  ApiAudioCheckSchema,
+]);
+
 export const ApiSongSchema = z.object({
   id: z.string(),
   user_id: z.string(),

@@ -24,6 +24,7 @@ import MyProfilePage from "./MyProfilePage";
 import SessionDetailPage from "./SessionDetailPage";
 import SessionsPage from "./SessionsPage";
 import AddSongPage from "./AddSongPage";
+import CheckSongPage from "./CheckSongPage";
 import EventSubmissionsPage, { OpenSubmissionsRedirect } from "./EventSubmissionsPage";
 import SongsPage from "./SongsPage";
 import FeedbackPage from "./FeedbackPage";
@@ -137,6 +138,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <SongsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="check-song"
+            element={
+              <RequireAuth>
+                <CheckSongPage />
               </RequireAuth>
             }
           />

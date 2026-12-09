@@ -177,6 +177,7 @@ describe("SpecialUploadForm", () => {
     expect(args.file).toBe(file);
     expect(args.getToken).toBe(getToken);
     expect(args.buildFormFields()).toEqual({
+      ai_detection_opt_out: "false",
       division: "Teams",
       entity_type: "team",
       team_id: "team-b",
@@ -215,6 +216,7 @@ describe("SpecialUploadForm", () => {
 
     await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalled());
     expect(lastUpload().buildFormFields()).toEqual({
+      ai_detection_opt_out: "false",
       division: "Exhibition",
       entity_type: "other",
       entity_name: "The Troupe",
