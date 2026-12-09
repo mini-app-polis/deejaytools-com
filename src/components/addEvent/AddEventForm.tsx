@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { TEXT_MAX } from "@/schemas";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
@@ -100,7 +101,7 @@ export default function AddEventForm({
             <FormItem className="space-y-0">
               <label htmlFor="add-event-name" className={FIELD_LABEL_CLASS}>Event name</label>
               <FormControl>
-                <input id="add-event-name" autoComplete="off" className={FIELD_INPUT_CLASS} {...field} />
+                <input id="add-event-name" autoComplete="off" maxLength={TEXT_MAX.title} className={FIELD_INPUT_CLASS} {...field} />
               </FormControl>
               <FormMessage className="mt-1" />
             </FormItem>

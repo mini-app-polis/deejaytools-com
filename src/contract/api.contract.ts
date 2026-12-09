@@ -32,7 +32,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bareJsonTransport } from "@/api/bareTransport";
 import { allEndpoints, call, checkEndpoint, endpoints } from "@/api/endpoints";
 import { createLogger } from "@/lib/logger";
-import { type ApiSong, SessionStatusSchema } from "@/schemas";
+import { type ApiSong, SessionStatusSchema, TEXT_MAX } from "@/schemas";
 import { ClerkTestSession } from "./clerk";
 import {
   ApiStatusError,
@@ -557,6 +557,10 @@ describe("contract", () => {
     });
     state.partnerId = partner.id;
     await ledger.hit(endpoints.partners.update, { params: { id: partner.id }, body: { first_name: "Contracted" } });
+    // Free text is capped (TEXT_MAX): one character over is refused.
+    await expect(
+      api.patch(endpoints.partners.update.path({ id: partner.id }), { first_name: "x".repeat(TEXT_MAX.name + 1) })
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
     const list = await ledger.hit(endpoints.partners.list);
     expect(list.some((p) => p.id === partner.id)).toBe(true);
     const pair = await ledger.hit(endpoints.pairs.findOrCreate, { body: { partner_id: partner.id } });

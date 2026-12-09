@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { TEXT_MAX } from "@/schemas";
 import type { UseFormReturn } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
@@ -210,6 +211,7 @@ export default function SessionCheckinDialog({
               <label htmlFor="checkin-notes" className={FIELD_LABEL_CLASS}>Notes (optional)</label>
               <textarea
                 id="checkin-notes"
+                maxLength={TEXT_MAX.note}
                 className={FIELD_INPUT_CLASS}
                 rows={2}
                 {...form.register("notes")}

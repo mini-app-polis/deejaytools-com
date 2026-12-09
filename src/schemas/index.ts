@@ -30,6 +30,13 @@ export const OTHER_DIVISION = "Other";
 export const DIVISION_NAME_MAX = 100;
 
 /**
+ * How long free text may be, as api-deejaytools caps it (its validation.py):
+ * names, titles (event and session names, routines, descriptors, divisions),
+ * filenames, notes, and short labels.
+ */
+export const TEXT_MAX = { name: 100, title: 200, filename: 255, note: 1000, short: 50 } as const;
+
+/**
  * GET /v1/events/:id/divisions: the divisions an event runs. The shared
  * divisions it chose, in the shared list's groups, then its own, then Other.
  * `chosen` false: it runs the whole shared list.
@@ -160,7 +167,7 @@ export const createCheckinBodySchema = z
     entityManagedPartnershipId: z.string().nullish(),
     on_behalf_of_user_id: z.string().trim().nullish(),
     songId: z.string().min(1),
-    notes: z.string().nullish(),
+    notes: z.string().max(TEXT_MAX.note).nullish(),
   })
   .refine(
     (b) => {
@@ -269,7 +276,7 @@ export const ApiEventPurchaseSchema = z.object({
 export type ApiEventPurchase = z.infer<typeof ApiEventPurchaseSchema>;
 
 export const startEventPurchaseBodySchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).max(TEXT_MAX.title),
   start_date: z.string(),
   end_date: z.string(),
   timezone: z.string(),

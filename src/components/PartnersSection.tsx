@@ -1,4 +1,4 @@
-import { PartnerRoleSchema, type ApiPartner, type ApiPartnerAssociations } from "@/schemas";
+import { PartnerRoleSchema, type ApiPartner, type ApiPartnerAssociations, TEXT_MAX } from "@/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -225,7 +225,7 @@ export default function PartnersSection() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>First name</FormLabel>
-                    <FormControl><Input {...field} /></FormControl>
+                    <FormControl><Input maxLength={TEXT_MAX.name} {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -236,7 +236,7 @@ export default function PartnersSection() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Last name</FormLabel>
-                    <FormControl><Input {...field} /></FormControl>
+                    <FormControl><Input maxLength={TEXT_MAX.name} {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

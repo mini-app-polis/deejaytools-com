@@ -476,3 +476,13 @@ describe("SongUploadForm — uploading", () => {
     expect(screen.queryByRole("button", { name: "Retry upload" })).not.toBeInTheDocument();
   });
 });
+
+describe("SongUploadForm text limits", () => {
+  it("caps the routine name and descriptor at the API's limit", async () => {
+    mockLoadedSelfForm();
+    renderForm();
+    await screen.findByRole("radiogroup", { name: "Division" });
+    expect(screen.getByLabelText(/routine/i)).toHaveAttribute("maxLength", "200");
+    expect(screen.getByLabelText(/descriptor/i)).toHaveAttribute("maxLength", "200");
+  });
+});
