@@ -32,6 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TabsContent } from "@/components/ui/tabs";
+import TimezoneOptions from "@/components/TimezoneOptions";
 import { formatTimezoneAbbr } from "@/lib/sessionFormat";
 import { compareEventChrono } from "@/lib/chronoSort";
 import { eventStatusBadge } from "@/components/admin/adminShared";
@@ -462,34 +463,7 @@ export default function AdminEventsSection({ open }: { open: boolean }) {
                           className={FIELD_INPUT_CLASS}
                           {...field}
                         >
-                          <optgroup label="United States">
-                            <option value="America/New_York">Eastern — New York / Miami</option>
-                            <option value="America/Chicago">Central — Chicago / Dallas</option>
-                            <option value="America/Denver">Mountain — Denver / Salt Lake City</option>
-                            <option value="America/Phoenix">Mountain (no DST) — Phoenix</option>
-                            <option value="America/Los_Angeles">Pacific — Los Angeles / Seattle</option>
-                            <option value="America/Anchorage">Alaska — Anchorage</option>
-                            <option value="Pacific/Honolulu">Hawaii — Honolulu</option>
-                          </optgroup>
-                          <optgroup label="Canada">
-                            <option value="America/Toronto">Eastern — Toronto</option>
-                            <option value="America/Winnipeg">Central — Winnipeg</option>
-                            <option value="America/Edmonton">Mountain — Edmonton</option>
-                            <option value="America/Vancouver">Pacific — Vancouver</option>
-                          </optgroup>
-                          <optgroup label="Europe">
-                            <option value="Europe/London">London / Dublin</option>
-                            <option value="Europe/Paris">Central European — Paris / Berlin</option>
-                            <option value="Europe/Helsinki">Eastern European — Helsinki / Kyiv</option>
-                          </optgroup>
-                          <optgroup label="Asia / Pacific">
-                            <option value="Asia/Tokyo">Tokyo / Osaka</option>
-                            <option value="Asia/Seoul">Seoul</option>
-                            <option value="Asia/Shanghai">Shanghai / Beijing</option>
-                            <option value="Asia/Singapore">Singapore / Kuala Lumpur</option>
-                            <option value="Australia/Sydney">Sydney / Melbourne</option>
-                            <option value="Pacific/Auckland">Auckland</option>
-                          </optgroup>
+                          <TimezoneOptions value={field.value} />
                         </select>
                       </FormControl>
                       <FormMessage className="mt-1" />

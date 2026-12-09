@@ -7,6 +7,7 @@ import {
   ApiCheckinCreatedSchema,
   ApiEventDivisionEntitiesSchema,
   ApiEventPersonSchema,
+  ApiEventPurchaseSchema,
   ApiEventSchema,
   ApiEventSongSubmissionSchema,
   ApiListedEventSongSubmissionSchema,
@@ -49,6 +50,11 @@ export const fx = {
     id: "ev-1", name: "Test Event", start_date: "2026-06-01", end_date: "2026-06-03",
     timezone: "America/Chicago", season_year: "2026", series: null, status: "upcoming",
     created_by: "user_admin", created_at: T, updated_at: T,
+  }),
+  eventPurchase: factory(ApiEventPurchaseSchema, {
+    id: "pur-1", status: "pending", name: "Summer Fling", start_date: "2027-06-04", end_date: "2027-06-06",
+    timezone: "America/New_York", amount: 9900, currency: "usd", amount_paid: null,
+    checkout_url: "https://checkout.stripe.com/c/pay/cs_1", event_id: null, created_at: T, updated_at: T,
   }),
   session: factory(ApiSessionListItemSchema, {
     id: "s-1", event_id: null, name: "Session", date: "2026-06-01",

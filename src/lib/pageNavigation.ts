@@ -11,3 +11,8 @@ export function reloadPage(): void {
 export function goHome(): void {
   window.location.assign("/");
 }
+
+/** Leave the site for `url`, such as a payment page. */
+export function leaveFor(url: string): void {
+  window.location.assign(url);
+}

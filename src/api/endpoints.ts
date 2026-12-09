@@ -10,7 +10,9 @@ import {
   ApiDivisionsSchema,
   ApiEventDivisionEntitiesSchema,
   ApiEventDriveFolderSchema,
+  ApiEventOfferSchema,
   ApiEventPersonSchema,
+  ApiEventPurchaseSchema,
   ApiEventDriveDivisionSchema,
   ApiEventRegistrationSchema,
   ApiEventSchema,
@@ -62,6 +64,7 @@ import {
   addDjSongBodySchema,
   importDjSongsBodySchema,
   parseDjSongsBodySchema,
+  startEventPurchaseBodySchema,
   patchDjSongBodySchema,
   type EventStaffRole,
   type SessionStatusSchema,
@@ -712,6 +715,25 @@ export const endpoints = {
     dismiss: endpoint<{ id: string }, void, void>({
       id: "registrationReminders.dismiss", method: "POST", access: "user",
       path: (p) => `/v1/registration-reminders/${id(p)}/dismiss`, response: null,
+    }),
+  },
+
+  eventPurchases: {
+    offer: endpoint<void, void, z.infer<typeof ApiEventOfferSchema>>({
+      id: "eventPurchases.offer", method: "GET", access: "public",
+      path: () => "/v1/event-purchases/offer", response: ApiEventOfferSchema,
+    }),
+    start: endpoint<void, z.infer<typeof startEventPurchaseBodySchema>, z.infer<typeof ApiEventPurchaseSchema>>({
+      id: "eventPurchases.start", method: "POST", access: "user",
+      path: () => "/v1/event-purchases", request: startEventPurchaseBodySchema, response: ApiEventPurchaseSchema,
+    }),
+    list: endpoint<void, void, z.infer<typeof ApiEventPurchaseSchema>[]>({
+      id: "eventPurchases.list", method: "GET", access: "user",
+      path: () => "/v1/event-purchases", response: z.array(ApiEventPurchaseSchema),
+    }),
+    get: endpoint<{ id: string }, void, z.infer<typeof ApiEventPurchaseSchema>>({
+      id: "eventPurchases.get", method: "GET", access: "user",
+      path: (p) => `/v1/event-purchases/${id(p)}`, response: ApiEventPurchaseSchema,
     }),
   },
 

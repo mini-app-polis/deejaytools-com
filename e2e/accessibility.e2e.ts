@@ -177,6 +177,7 @@ test("the main pages pass an automated accessibility scan", async ({ page }) => 
     ["/how-it-works", h1],
     ...HELP_TOPICS.map((t): [string, (p: Page) => Locator] => [t.path, h1]),
     ["/feedback", h1],
+    ["/add-event", h1],
     ["/events", h1],
     [`/events/${eventId}`, h1],
     ["/floor-trials", h1],
