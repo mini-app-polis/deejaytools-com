@@ -1,3 +1,10 @@
+# [2.80.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.79.0...v2.80.0) (2026-12-09)
+
+
+### Features
+
+* **audio-checks:** say what to change for each flagged rule ([bf6f26c](https://github.com/mini-app-polis/deejaytools-com/commit/bf6f26c3ec700fbd25dd33e5585ff9e9f2fb2b9e))
+
 # [2.79.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.78.0...v2.79.0) (2026-12-09)
 
 
