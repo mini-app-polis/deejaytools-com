@@ -28,10 +28,9 @@ describe("AudioCheckBadge", () => {
   it("opens the full results for the song", async () => {
     render(<AudioCheckBadge check={makeCheck()} title="Ada & Bob Novice 2027" />);
 
-    const badge = screen.getByRole("button", {
-      name: "Audio check: 1 to check. Show details",
-    });
-    expect(badge.textContent).toBe("Audio: 1 to check");
+    // The name is the visible text, so speech input and screen readers agree.
+    const badge = screen.getByRole("button", { name: "Audio: 1 to check" });
+    expect(badge.getAttribute("aria-haspopup")).toBe("dialog");
     await userEvent.click(badge);
 
     const dialog = screen.getByRole("dialog");

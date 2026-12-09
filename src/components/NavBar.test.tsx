@@ -102,6 +102,7 @@ describe("NavBar — signed out", () => {
     // Authenticated-only items must not appear.
     expect(screen.queryByRole("link", { name: /^my partners$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^my songs$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^check a song$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^admin$/i })).toBeNull();
     expect(screen.queryByTestId("user-button")).toBeNull();
   });
@@ -116,6 +117,7 @@ describe("NavBar — signed in (regular user)", () => {
     expect(screen.getAllByRole("link", { name: /floor trials/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /^help$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /^my content$/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: /^check a song$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /^my profile$/i }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("user-button")).toBeInTheDocument();
 

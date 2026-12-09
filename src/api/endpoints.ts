@@ -49,6 +49,7 @@ import {
   ApiSessionSchema,
   ApiSongSchema,
   ApiSongUploadChunkSchema,
+  ApiAudioCheckChunkSchema,
   ApiSubmissionTimelineSchema,
   ApiTeamSchema,
   ApiTestInjectionCreatedSchema,
@@ -601,6 +602,17 @@ export const endpoints = {
     removeSong: endpoint<{ id: string }, void, { deleted: true }>({
       id: "fx.removeSong", method: "DELETE", access: "event-staff",
       path: (p) => `/v1/fx/songs/${id(p)}`, response: ack("deleted"),
+    }),
+  },
+
+  audioChecks: {
+    /**
+     * One chunk of a file checked against the music standard without being
+     * saved; the final chunk answers with the check. Any signed-in user.
+     */
+    check: endpoint<void, FormData, z.infer<typeof ApiAudioCheckChunkSchema>>({
+      id: "audioChecks.check", method: "POST", access: "user", transport: "fetch",
+      path: () => "/v1/audio-checks", response: ApiAudioCheckChunkSchema,
     }),
   },
 

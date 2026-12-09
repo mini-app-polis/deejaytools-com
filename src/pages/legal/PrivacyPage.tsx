@@ -74,6 +74,10 @@ export default function PrivacyPage() {
         <LegalList>
           <li>Clerk: your account and signing in</li>
           <li>Google Drive: song files</li>
+          <li>
+            SH Labs: an AI check of each song file you upload or check, shown to you for information, unless you
+            choose not to send the file when you upload it
+          </li>
           <li>Stripe: payments for events</li>
           <li>Brevo: the emails we send</li>
           <li>Railway and Cloudflare: running the site and its database</li>

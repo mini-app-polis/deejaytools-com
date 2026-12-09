@@ -33,6 +33,7 @@ const PUBLIC_ITEMS: NavItem[] = [
 
 const SIGNED_IN_ITEMS: NavItem[] = [
   { to: "/my-content", label: "My Content" },
+  { to: "/check-song", label: "Check a song" },
   { to: "/my-profile", label: "My Profile" },
 ];
 

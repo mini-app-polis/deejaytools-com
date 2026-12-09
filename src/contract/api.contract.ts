@@ -32,7 +32,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bareJsonTransport } from "@/api/bareTransport";
 import { allEndpoints, call, checkEndpoint, endpoints } from "@/api/endpoints";
 import { createLogger } from "@/lib/logger";
-import { type ApiSong, SessionStatusSchema, TEXT_MAX } from "@/schemas";
+import { ApiAudioCheckSchema, type ApiSong, SessionStatusSchema, TEXT_MAX } from "@/schemas";
 import { ClerkTestSession } from "./clerk";
 import {
   ApiStatusError,
@@ -614,6 +614,52 @@ describe("contract", () => {
     expect(song.processed_filename).toMatch(/\.mp3$/);
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
+
+  // A file checked against the music standard without being saved
+  // (api-deejaytools ADR-0019), with the app's own upload code: a second of
+  // silence as an 8-bit 8 kHz WAV, which the standard flags for its sample
+  // rate and bit depth. Opted out of AI detection, so SH Labs is never
+  // called from a contract run. Nothing is added to the user's songs.
+  it("audio check of a file, saving nothing", async () => {
+    const before = (await ledger.hit(endpoints.songs.list)).length;
+    const samples = 8000;
+    const wav = new Uint8Array(44 + samples).fill(0x80);
+    const view = new DataView(wav.buffer);
+    const ascii = (at: number, text: string) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    ascii(0, "RIFF");
+    view.setUint32(4, 36 + samples, true);
+    ascii(8, "WAVEfmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, 8000, true); // sample rate
+    view.setUint32(28, 8000, true); // byte rate
+    view.setUint16(32, 1, true); // block align
+    view.setUint16(34, 8, true); // bits per sample
+    ascii(36, "data");
+    view.setUint32(40, samples, true);
+
+    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
+    try {
+      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+      const answer = await uploadSongInChunks({
+        file: new File([wav], "contract-suite.wav", { type: "audio/wav" }),
+        getToken: () => session.token(),
+        buildFormFields: () => ({ ai_detection_opt_out: "true" }),
+        endpoint: endpoints.audioChecks.check,
+        retryDelayMs: 0,
+      });
+      ledger.mark(endpoints.audioChecks.check);
+      const check = ApiAudioCheckSchema.parse(answer);
+      expect(check).toMatchObject({ status: "checked", format_id: "wav" });
+      const flagged = check.rules.filter((r) => r.status === "flag").map((r) => r.rule_id);
+      expect(flagged).toEqual(expect.arrayContaining(["sample_rate_lossless", "bit_depth"]));
+      expect(check.ai?.status).toBe("opted_out");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect((await ledger.hit(endpoints.songs.list)).length).toBe(before);
+  }, 60_000);
 
   // FX music (api-deejaytools ADR-0015), as an admin: a category, a pool
   // song uploaded in chunks with the app's own upload code and stored in

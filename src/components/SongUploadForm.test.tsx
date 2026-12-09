@@ -216,6 +216,7 @@ describe("SongUploadForm — uploading", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Song uploaded successfully."));
     const [{ buildFormFields }] = uploadSongInChunks.mock.calls[0]!;
     expect(buildFormFields()).toEqual({
+      ai_detection_opt_out: "false",
       division: "Showcase",
       routine_name: "Night Moves",
       personal_descriptor: "",
@@ -259,6 +260,7 @@ describe("SongUploadForm — uploading", () => {
     );
     const [{ buildFormFields }] = uploadSongInChunks.mock.calls[0]!;
     expect(buildFormFields()).toEqual({
+      ai_detection_opt_out: "false",
       division: "Classic",
       routine_name: "",
       personal_descriptor: "",

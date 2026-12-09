@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DIVISION_NAME_MAX, OTHER_DIVISION, TEXT_MAX, type ApiTeam } from "@/schemas";
 import { toastFirstError } from "@/lib/formErrors";
 import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
+import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import UploadProgress from "@/components/UploadProgress";
 
@@ -104,6 +105,8 @@ export default function SpecialUploadForm() {
   const entityName = watch("entityName");
   const selectedTeamId = watch("selectedTeamId");
   const [fileInputKey, setFileInputKey] = useState(0);
+  // The AI detection choice this upload carries (AiDetectionChoice).
+  const [aiOptOut, setAiOptOut] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
 
@@ -135,6 +138,7 @@ export default function SpecialUploadForm() {
             entity_type: isTeams ? "team" : "other",
             routine_name: routineName.trim() || "",
             personal_descriptor: descriptor.trim() || "",
+            ...aiDetectionField(aiOptOut),
           };
           if (isTeams) {
             fields.team_id = selectedTeamId;
@@ -305,6 +309,8 @@ export default function SpecialUploadForm() {
             </FormItem>
           )}
         />
+
+        <AiDetectionChoice id="special-ai-opt-out" optOut={aiOptOut} onChange={setAiOptOut} />
 
         <div className="sticky bottom-0 z-10 -mx-6 border-t bg-card/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
           <Button type="submit" disabled={submitDisabled} className="w-full sm:w-auto">

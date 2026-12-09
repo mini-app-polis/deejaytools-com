@@ -274,7 +274,7 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       .filter({ hasText: label })
       .filter({ has: page.getByRole("button", { name: "Delete", exact: true }) })
       .last();
-    await card.getByRole("button", { name: /^Audio check: .+\. Show details$/ }).click();
+    await card.getByRole("button", { name: /^Audio: .+$/ }).click();
     const dialog = page.getByRole("dialog", { name: "Audio check" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("region", { name: "Audio check" })).toBeVisible();

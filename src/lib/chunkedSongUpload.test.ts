@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { endpoints } from "@/api/endpoints";
+import { makeCheck } from "@/test/audioChecks";
 import {
   MAX_ATTEMPTS,
   MAX_TOTAL_CHUNKS,
@@ -74,6 +76,38 @@ describe("uploadSongInChunks", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("resolves to the final chunk's answer, an audio check's included", async () => {
+    const check = makeCheck({ flagged: 0 });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okFetchResponse())
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: check }) } as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File([new Uint8Array(CHUNK_SIZE + 100)], "check.wav", { type: "audio/wav" });
+
+    const answer = await uploadSongInChunks({
+      file,
+      getToken,
+      buildFormFields,
+      endpoint: endpoints.audioChecks.check,
+    });
+
+    expect(answer).toEqual(check);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/audio-checks$/);
+  });
+
+  it("does not retry an audio check over its hourly limit", async () => {
+    const message = "You can check 10 files an hour. Please try again later.";
+    const fetchMock = vi.fn().mockResolvedValue(refusal(429, "RATE_LIMITED", message));
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File([new Uint8Array(1024)], "check.wav", { type: "audio/wav" });
+
+    await expect(
+      uploadSongInChunks({ file, getToken, buildFormFields, endpoint: endpoints.audioChecks.check })
+    ).rejects.toThrow(message);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("fast-fails an unreadable file without calling fetch", async () => {
     const fetchMock = vi.fn().mockResolvedValue(okFetchResponse());
     vi.stubGlobal("fetch", fetchMock);
@@ -141,9 +175,9 @@ describe("uploadSongInChunks", () => {
 
     const file = new File([new Uint8Array(1024)], "ok.mp3", { type: "audio/mpeg" });
 
-    const err = await uploadSongInChunks({ file, getToken, buildFormFields }).catch((e) => e);
+    const err = await uploadSongInChunks({ file, getToken, buildFormFields }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(UploadRefused);
-    expect(err.code).toBe("ENTITY_SLOT_TAKEN");
+    expect((err as UploadRefused).code).toBe("ENTITY_SLOT_TAKEN");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -413,6 +447,8 @@ describe("isRetryableRefusal", () => {
     [429, "too_many_requests", true],
     [429, undefined, true],
     [429, "TOO_MANY_UPLOADS", false],
+    [429, "TOO_MANY_CHECKS", false],
+    [429, "RATE_LIMITED", false],
     [400, "UNSUPPORTED_FORMAT", false],
     [400, "BAD_REQUEST", false],
     [401, "UNAUTHORIZED", false],

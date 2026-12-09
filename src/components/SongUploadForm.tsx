@@ -31,6 +31,7 @@ import {
 import { roundDisplayLabel } from "@/lib/submissionRounds";
 import { toastFirstError } from "@/lib/formErrors";
 import { MAX_FILE_BYTES, UploadRefused, type UploadInterrupted } from "@/lib/chunkedSongUpload";
+import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import UploadProgress from "@/components/UploadProgress";
 
@@ -140,6 +141,8 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   const uploadGroups = useMemo(() => uploadDivisionGroups(divisionGroups), [divisionGroups]);
 
   const [fileInputKey, setFileInputKey] = useState(0);
+  // The AI detection choice this upload carries (AiDetectionChoice).
+  const [aiOptOut, setAiOptOut] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
@@ -238,6 +241,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             ...(division === OTHER_DIVISION ? { other_division: otherDivision.trim() } : {}),
             routine_name: routineName.trim() || "",
             personal_descriptor: descriptor.trim() || "",
+            ...aiDetectionField(aiOptOut),
           };
           if (variant === "self") {
             fields.partner_id = selectedPartnerId || "";
@@ -535,6 +539,8 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             </FormItem>
           )}
         />
+
+        <AiDetectionChoice id="song-ai-opt-out" optOut={aiOptOut} onChange={setAiOptOut} />
 
         <div className="sticky bottom-0 z-10 -mx-6 border-t bg-card/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
           <Button type="submit" disabled={variant === "managed" ? managedSubmitDisabled : selfSubmitDisabled} className="w-full sm:w-auto">
