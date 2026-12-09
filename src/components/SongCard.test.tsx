@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiSong } from "@/schemas";
+import { makeCheck } from "@/test/audioChecks";
 import SongCard from "./SongCard";
 
 function makeSong(over: Partial<ApiSong> = {}): ApiSong {
@@ -54,5 +55,26 @@ describe("SongCard", () => {
   it("with showFile shows a disabled placeholder for a legacy song", () => {
     render(<SongCard song={makeSong({ is_legacy: true })} showFile onDelete={vi.fn()} />);
     expect((screen.getByRole("button", { name: "Legacy Song" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows the owner's song its audio check, which opens the results", async () => {
+    render(
+      <SongCard song={makeSong({ audio_check: makeCheck({ flagged: 0 }) })} onDelete={vi.fn()} showFile />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /Audio check: Meets standard/ }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("shows no audio check on a shared song, which the API sends none for", () => {
+    render(
+      <SongCard
+        song={makeSong({ shared_with_me: true, audio_check: null })}
+        onDelete={vi.fn()}
+        showFile
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: /Audio check/ })).toBeNull();
   });
 });

@@ -384,6 +384,53 @@ export const ApiMyCheckinSchema = z.object({
 });
 export type ApiMyCheckin = z.infer<typeof ApiMyCheckinSchema>;
 
+/**
+ * One rule of the music standard, judged for a song (api-deejaytools
+ * ADR-0019). `value`, `tolerance` and `unit` are the standard's; `measured`
+ * is the file's value, or a format id or extension for the format rules.
+ */
+export const ApiAudioCheckRuleSchema = z.object({
+  rule_id: z.string(),
+  label: z.string(),
+  status: z.enum(["pass", "flag", "unmeasured"]),
+  severity: z.enum(["flag", "note"]),
+  check: z.string(),
+  measured: z.union([z.number(), z.string()]).nullable(),
+  value: z.number().nullable(),
+  tolerance: z.number().nullable(),
+  unit: z.string().nullable(),
+});
+export type ApiAudioCheckRule = z.infer<typeof ApiAudioCheckRuleSchema>;
+
+/**
+ * SH Labs' AI detection, as SH Labs reported it: information, never a flag.
+ * `response` is its answer whole (prediction, probability_ai_generated,
+ * confidence_score and more) when `status` is checked.
+ */
+export const ApiAudioCheckAiSchema = z.object({
+  status: z.enum(["checked", "opted_out", "not_asked", "not_configured", "error"]),
+  response: z.record(z.string(), z.unknown()).nullable(),
+  error: z.string().nullable(),
+});
+export type ApiAudioCheckAi = z.infer<typeof ApiAudioCheckAiSchema>;
+
+/**
+ * A file's audio check against the music standard: a song's `audio_check`,
+ * or the answer of POST /v1/audio-checks. Flags never reject anything.
+ */
+export const ApiAudioCheckSchema = z.object({
+  status: z.enum(["pending", "checked", "error"]),
+  checked_at: z.number().nullable(),
+  error: z.string().nullable(),
+  standard_version: z.string(),
+  format_id: z.string().nullable(),
+  flagged: z.number(),
+  rules: z.array(ApiAudioCheckRuleSchema),
+  measurements: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+  ai: ApiAudioCheckAiSchema.nullable(),
+});
+export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
+
 export const ApiSongSchema = z.object({
   id: z.string(),
   user_id: z.string(),
@@ -430,6 +477,11 @@ export const ApiSongSchema = z.object({
    * in, but only the owner may edit or delete them.
    */
   shared_with_me: z.boolean(),
+  /**
+   * The song's audio check against the music standard, on the song list and
+   * single reads: the caller's own songs only, null for a shared song.
+   */
+  audio_check: ApiAudioCheckSchema.nullable().optional(),
 });
 export type ApiSong = z.infer<typeof ApiSongSchema>;
 
@@ -507,6 +559,8 @@ export const ApiAdminSongSchema = z.object({
   owner: ApiAdminSongOwnerSchema,
   /** Secondary owner — the partner record, if any. */
   partner: ApiAdminSongPartnerSchema.nullable(),
+  /** Every song's audio check, for admins (deejaytools.audio-checks.read). */
+  audio_check: ApiAudioCheckSchema.nullable().optional(),
 });
 export type ApiAdminSong = z.infer<typeof ApiAdminSongSchema>;
 
