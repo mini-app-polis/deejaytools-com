@@ -34,7 +34,7 @@ export default function UploadForSection({ event }: { event: ApiEvent }) {
               label="Dancer"
               value={null}
               onChange={setDancer}
-              hint="For a dancer with no link to the event yet, ask an admin to upload."
+              hint="A dancer who isn't here yet signs in and submits their own song first."
             />
           </div>
         ) : (

@@ -31,15 +31,29 @@ export type ParseResult = {
   skipped: number;
 };
 
-/** Where the columns are when the paste has no header row naming them. */
-const DEFAULT_COLUMNS = { division: 1, dancer1: 2, dancer2: 5 };
+type Columns = { division: number; dancer1: number; dancer2: number };
+
+/** Where the columns are in The Open's own export, which is wide. */
+const OPEN_COLUMNS: Columns = { division: 1, dancer1: 2, dancer2: 5 };
+/** And in anything narrower: division, then the dancers. */
+const SIMPLE_COLUMNS: Columns = { division: 0, dancer1: 1, dancer2: 2 };
+
+/** One line's cells: by tab, as spreadsheets copy, or by comma, with quotes as CSV files have them. */
+function splitLine(line: string, commas: boolean): string[] {
+  if (!commas) return line.split("\t");
+  const cells: string[] = [];
+  for (const [, quoted, bare] of line.matchAll(/(?:^|,)(?:\s*"((?:[^"]|"")*)"\s*|([^,]*))/g)) {
+    cells.push(quoted !== undefined ? quoted.replace(/""/g, '"') : (bare ?? ""));
+  }
+  return cells;
+}
 
 function cellKey(cell: string): string {
   return cell.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 /** The column layout a header row names (Division, Dancer 1, Dancer 2), if this is one. */
-function headerColumns(cells: string[]): typeof DEFAULT_COLUMNS | null {
+function headerColumns(cells: string[]): Columns | null {
   const keys = cells.map(cellKey);
   const division = keys.indexOf("division");
   const dancer1 = keys.findIndex((k) => k === "dancer 1" || k === "dancer1" || k === "leader");
@@ -49,9 +63,11 @@ function headerColumns(cells: string[]): typeof DEFAULT_COLUMNS | null {
 }
 
 /**
- * Entries from tab-separated text copied out of a spreadsheet. A header row
- * naming "Division", "Dancer 1" and "Dancer 2" sets the columns (else the
- * layout of The Open's export: #, Division, Dancer 1, …, Dancer 2 at index 5).
+ * Entries from rows copied out of a spreadsheet, or from a CSV file's text. A
+ * header row naming "Division", "Dancer 1" and "Dancer 2" (or "Leader" and
+ * "Follower") sets the columns. Without one they are division, then the
+ * dancers; or, in a paste six columns wide or more, the layout of The Open's
+ * export: #, Division, Dancer 1, …, Dancer 2 at index 5.
  * A line with a first dancer but a blank division is in the division of the
  * entry above it in the same section: late additions are inserted that way.
  * A section heading starts a new section; a line without a first dancer is
@@ -59,16 +75,19 @@ function headerColumns(cells: string[]): typeof DEFAULT_COLUMNS | null {
  * are ignored.
  */
 export function parseRegistrationPaste(text: string): ParseResult {
-  let columns = DEFAULT_COLUMNS;
+  const commas = !text.includes("\t");
+  const lines = text
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .map((line) => splitLine(line, commas));
+  let columns = lines.some((cells) => cells.length > OPEN_COLUMNS.dancer2) ? OPEN_COLUMNS : SIMPLE_COLUMNS;
   const entries: ParsedRegistration[] = [];
   let skipped = 0;
   // The division a blank division cell carries on: the entry above's, or a
   // section heading's until the section has an entry.
   let carried = "";
   const clean = (cell: string | undefined) => (cell ?? "").trim().replace(/\s+/g, " ");
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const cells = line.split("\t");
+  for (const cells of lines) {
     const header = headerColumns(cells);
     if (header) {
       columns = header;

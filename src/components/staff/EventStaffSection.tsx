@@ -16,11 +16,11 @@ import { EVENT_ROLE_LABELS } from "@/lib/eventRoles";
 import { toastFirstError } from "@/lib/formErrors";
 import type { ApiEvent, ApiEventPerson, ApiEventStaff, EventStaffRole } from "@/schemas";
 
-/**
- * The roles an event manager may grant and revoke. Event manager itself is
- * granted and revoked by an admin only, so it is never offered here.
- */
-const GRANTABLE: readonly EventStaffRole[] = ["coordinator", "dj"];
+const GRANTABLE: readonly EventStaffRole[] = ["coordinator", "dj", "event-manager"];
+/** An event manager can add another, and only an admin can remove one. */
+const REVOCABLE: readonly EventStaffRole[] = ["coordinator", "dj"];
+/** The API refuses a fourth. */
+const MAX_EVENT_MANAGERS = 3;
 
 const grantSchema = z.object({
   person: z
@@ -40,8 +40,8 @@ function personLabel(s: ApiEventStaff): string {
 }
 
 /**
- * The event's staff, with grant and revoke for coordinator and DJ, through
- * the event's own staff routes.
+ * The event's staff: granting every role, and revoking coordinator and DJ,
+ * through the event's own staff routes.
  */
 export default function EventStaffSection({ event }: { event: ApiEvent }) {
   const staffQuery = useEndpointQuery(endpoints.events.staff, { params: { id: event.id } });
@@ -63,6 +63,7 @@ export default function EventStaffSection({ event }: { event: ApiEvent }) {
     watch,
     formState: { isSubmitting: granting },
   } = form;
+  const managersFull = (staff ?? []).filter((s) => s.role === "event-manager").length >= MAX_EVENT_MANAGERS;
   const person = watch("person");
   const role = watch("role");
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export default function EventStaffSection({ event }: { event: ApiEvent }) {
                       {EVENT_ROLE_LABELS[s.role]} · {s.email}
                     </p>
                   </div>
-                  {GRANTABLE.includes(s.role) && (
+                  {REVOCABLE.includes(s.role) && (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -181,12 +182,16 @@ export default function EventStaffSection({ event }: { event: ApiEvent }) {
                     <FormControl>
                       <ChoiceGroup
                         ariaLabel="Role"
-                        options={GRANTABLE.map((r) => ({ value: r, label: EVENT_ROLE_LABELS[r] }))}
+                        options={GRANTABLE.filter((r) => r !== "event-manager" || !managersFull).map((r) => ({ value: r, label: EVENT_ROLE_LABELS[r] }))}
                         value={field.value}
                         onChange={field.onChange}
                       />
                     </FormControl>
-                    <FormDescription className="text-xs">An admin adds event managers.</FormDescription>
+                    <FormDescription className="text-xs">
+                      {managersFull
+                        ? `This event has its ${MAX_EVENT_MANAGERS} event managers, the most it can have. An admin can remove one.`
+                        : `Event managers can do everything you can, deleting the event included. An event can have ${MAX_EVENT_MANAGERS}, and only an admin can remove one.`}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
