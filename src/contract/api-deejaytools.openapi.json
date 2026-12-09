@@ -1130,7 +1130,7 @@
           "event-staff"
         ],
         "summary": "Grant a staff role on an event",
-        "description": "Puts the user on the event's staff in the role, with the role's scopes on this event only. Idempotent: granting a role already held changes nothing. Requires deejaytools.staff.write on the event; event-manager is granted only by an admin.",
+        "description": "Puts the user on the event's staff in the role, with the role's scopes on this event only. Idempotent: granting a role already held changes nothing. Requires deejaytools.staff.write on the event; an event has at most 3 event managers.",
         "operationId": "grant_staff_v1_events__id__staff__user_id___role__put",
         "parameters": [
           {
@@ -1231,6 +1231,16 @@
           },
           "404": {
             "description": "No such event or user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The event has as many event managers as it can.",
             "content": {
               "application/json": {
                 "schema": {

@@ -110,11 +110,11 @@ describe("EventManagerPortalPage", () => {
     expect(screen.queryByRole("button", { name: /Remove Mia Lane/ })).toBeNull();
   });
 
-  it("never offers granting event manager", async () => {
+  it("offers granting every staff role", async () => {
     renderAt("staff");
     const roles = await screen.findByRole("radiogroup", { name: "Role" });
     const options = within(roles).getAllByRole("radio").map((r) => r.textContent);
-    expect(options).toEqual(["Coordinator", "DJ"]);
+    expect(options).toEqual(["Coordinator", "DJ", "Event manager"]);
   });
 
   it("grants a role through PUT /v1/events/:id/staff/:userId/:role", async () => {

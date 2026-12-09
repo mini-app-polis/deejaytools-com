@@ -489,8 +489,9 @@ function ImportDialog({
         <DialogHeader>
           <DialogTitle>Import registrations · {event.name}</DialogTitle>
           <DialogDescription>
-            Copy the registration sheet&apos;s rows (with its header row, if it has one) and paste them here. Rows
-            without a division and a first dancer are skipped; other columns are ignored.
+            Copy your registration sheet&apos;s rows and paste them here, with a header row that names the columns
+            Division, Leader and Follower (or Dancer 1 and Dancer 2), in any order. Other columns are ignored. Without
+            a header row, the first three columns are read as division, leader and follower.
           </DialogDescription>
         </DialogHeader>
         {plan ? (
@@ -550,6 +551,11 @@ function ImportDialog({
                 {divisionCount === 1 ? "" : "s"}
                 {parsed.skipped > 0 && ` · ${parsed.skipped} other line${parsed.skipped === 1 ? "" : "s"} skipped`}
               </p>
+              {parsed.entries.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  The first one reads: {registrationText({ dancer_2: null, ...parsed.entries[0] })}
+                </p>
+              )}
             </div>
           </>
         )}

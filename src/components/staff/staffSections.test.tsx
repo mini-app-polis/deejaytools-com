@@ -638,7 +638,7 @@ describe("UploadForSection", () => {
     apiGet.mockImplementation((p: string) => Promise.resolve(p.startsWith("/v1/events/ev-1/people?") ? [ada] : []));
     inRouter(<UploadForSection event={event} />);
     expect(
-      screen.getByText(/Only people connected to this event appear here\. For a dancer with no link to the event yet, ask an admin/)
+      screen.getByText(/Only people connected to this event appear here\. A dancer who isn't here yet signs in and submits/)
     ).toBeInTheDocument();
     await pickPerson("Dancer", "ada", /^Ada Lovelace/);
     expect(await screen.findByText("Upload for: Ada Lovelace")).toBeInTheDocument();
@@ -785,6 +785,34 @@ describe("EventStaffSection", () => {
     fireEvent.click(screen.getByRole("radio", { name: "DJ" }));
     fireEvent.click(screen.getByRole("button", { name: "Add to staff" }));
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/staff/user_new/dj", undefined));
+  });
+
+  it("adds another event manager, until the event has three", async () => {
+    const manager = (n: number) => fx.eventStaff({ user_id: `m${n}`, role: "event-manager", email: `m${n}@example.com` });
+    let managers = [manager(1), manager(2)];
+    apiGet.mockImplementation((p: string) =>
+      Promise.resolve(
+        p.startsWith("/v1/events/ev-1/people?")
+          ? [fx.eventPerson({ user_id: "m3", display_name: "Mo Third" })]
+          : p === "/v1/events/ev-1/staff"
+            ? managers
+            : []
+      )
+    );
+    apiPut.mockImplementation(() => {
+      managers = [...managers, manager(3)];
+      return Promise.resolve(manager(3));
+    });
+    inRouter(<EventStaffSection event={event} />);
+    await pickPerson("Person", "mo", /^Mo Third/);
+    fireEvent.click(screen.getByRole("radio", { name: "Event manager" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to staff" }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/staff/m3/event-manager", undefined));
+    expect(await screen.findByText(/the most it can have/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Event manager" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "DJ" })).toBeInTheDocument();
+    // None of them can be removed here.
+    expect(screen.queryByRole("button", { name: /as Event manager/ })).toBeNull();
   });
 
   it("says so when no account has the email", async () => {

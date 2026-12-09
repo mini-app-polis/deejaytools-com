@@ -87,6 +87,30 @@ describe("parseRegistrationPaste", () => {
     expect(skipped).toBe(5);
   });
 
+  const ALEX = { division: "Classic", dancer_1: "Alex Example", dancer_2: "Sam Sample" };
+
+  it.each([
+    ["rows with no header", row("Classic", "Alex Example", "Sam Sample")],
+    ["a leader and follower header", `${row("Leader", "Follower", "Division")}\n${row("Alex Example", "Sam Sample", "Classic")}`],
+    ["a CSV file", "Division,Leader,Follower\nClassic,Alex Example,Sam Sample"],
+    ["a CSV file with no header", "Classic,Alex Example,Sam Sample"],
+    ["quoted CSV", '"Division","Leader","Follower"\r\n"Classic","Alex Example","Sam Sample"\r\n'],
+  ])("reads %s", (_, text) => {
+    expect(parseRegistrationPaste(text).entries).toEqual([ALEX]);
+  });
+
+  it("keeps a comma or a quote inside quotes", () => {
+    const text = 'Division,Leader,Follower\n"Pro Am, Leader","Alex ""Al"" Example",Sam Sample';
+    expect(parseRegistrationPaste(text).entries).toEqual([
+      { division: "Pro Am, Leader", dancer_1: 'Alex "Al" Example', dancer_2: "Sam Sample" },
+    ]);
+  });
+
+  it("still reads The Open's wide export without its header", () => {
+    const text = row("14", "Classic (NASDE)", "Alex Example", "P", "Toronto", "Sam Sample");
+    expect(parseRegistrationPaste(text).entries).toEqual([{ ...ALEX, division: "Classic (NASDE)" }]);
+  });
+
   it("follows a header row's columns and leaves dancer_2 out when blank", () => {
     const text = [row("Dancer 1", "Dancer 2", "Division"), row("Solo Person", "", "Showcase")].join("\n");
     expect(parseRegistrationPaste(text).entries).toEqual([{ division: "Showcase", dancer_1: "Solo Person" }]);

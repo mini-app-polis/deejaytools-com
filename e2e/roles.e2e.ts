@@ -292,6 +292,9 @@ test("a staff member finds their event on My events and opens each portal it all
       const sections = page.getByRole("navigation", { name: "Event manager sections" });
       await sections.getByRole("link", { name: "Staff", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${base}/manage/staff$`));
+      // Another event manager can be added here, and none removed.
+      await expect(page.getByRole("radio", { name: "Event manager" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /as Event manager/ })).toHaveCount(0);
       // The dates move a little, and not to another season without an admin.
       await page.goto(`${base}/manage/event`);
       const save = async (start: string) => {

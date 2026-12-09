@@ -45,8 +45,8 @@ export default function ManagerGuideSection() {
         <div>
           <p className="font-medium text-foreground">Create an event</p>
           <p className="mt-1">
-            Admin → <Link to="/admin/events">Events</Link> → New event. Set name, start date, end
-            date, and timezone.
+            Admins: Admin → <Link to="/admin/events">Events</Link> → New event. Set name, start date,
+            end date, and timezone. Anyone else: <Link to="/add-event">Add your event</Link>.
           </p>
           <p className="mt-2">
             <strong>Timezone matters.</strong> Session start times, check-in windows, and floor-trial
@@ -60,7 +60,8 @@ export default function ManagerGuideSection() {
         <div>
           <p className="font-medium text-foreground">Create a session</p>
           <p className="mt-1">
-            Admin → <Link to="/admin/sessions">Sessions</Link> → New session. Fields in the dialog:
+            Event managers: your event&apos;s Sessions tab → New session. Admins: Admin →{" "}
+            <Link to="/admin/sessions">Sessions</Link> → New session. Fields in the dialog:
           </p>
           <ul className="mt-2">
             <li>
@@ -258,8 +259,8 @@ export default function ManagerGuideSection() {
           <li>
             <Link to="/admin/events">Events</Link> — <strong>Managers</strong> on an event&apos;s
             row grants or revokes its event managers. Pick anyone by name or email; they get the
-            event&apos;s manager portal under My events. Only admins can make event managers; an
-            event manager adds the event&apos;s coordinators and DJs.
+            event&apos;s manager portal under My events. An event can have 3. Its event managers add
+            each other, coordinators and DJs themselves; only an admin removes an event manager.
           </li>
           <li>
             <Link to="/admin/sessions">Sessions</Link> — set any session&apos;s status: pick it in

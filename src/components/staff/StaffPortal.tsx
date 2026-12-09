@@ -30,11 +30,14 @@ export default function StaffPortal({
   roleLabel,
   portalSegment,
   sections,
+  intro,
 }: {
   roleLabel: string;
   /** The path segment after the event id: "coordinator", "dj" or "manage". */
   portalSegment: string;
   sections: PortalSection[];
+  /** Shown above every section, once the event is loaded. */
+  intro?: (event: ApiEvent) => ReactNode;
 }) {
   const queryClient = useQueryClient();
   const { eventId = "", section: rawSection } = useParams<{ eventId: string; section: string }>();
@@ -72,6 +75,8 @@ export default function StaffPortal({
           </p>
         )}
       </div>
+
+      {event && intro?.(event)}
 
       {sections.length > 1 && (
         <nav aria-label={`${roleLabel} sections`} className="flex gap-1 overflow-x-auto border-b border-white/[0.07] pb-2">
