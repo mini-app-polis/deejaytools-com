@@ -1,9 +1,10 @@
 /**
  * Wording and formatting for audio check results (api-deejaytools ADR-0019).
  *
- * FIX_LINES are placeholders until the music director's dancer-facing
- * wording arrives; each says what to change for one rule. The rule ids are
- * the API's (its standard file), so a rule without a line here shows none.
+ * fixLine says, for one flagged rule, what a dancer changes in their export.
+ * The rule ids are the API's (its standard file), so a rule without a line
+ * here shows none. Numbers come from the rule itself, never from here, so a
+ * new season's standard changes the wording with it.
  */
 import type { ApiAudioCheckRule } from "@/schemas";
 
@@ -12,19 +13,44 @@ export const MUSIC_GUIDE_URL: string | null = null;
 
 /** The one export tip every fix line leans on. */
 export const EXPORT_TIP =
-  "Export again from your original project rather than converting the file you have.";
+  "Export again from your original project with these settings rather than converting the file you have: converting can't bring back quality that is already gone.";
 
-export const FIX_LINES: Record<string, string> = {
-  format: "Use an MP3, AAC (.m4a), WAV, AIFF or FLAC file.",
-  extension: "Save the file with the extension of its real format.",
-  sample_rate_lossless: "Export at 48 kHz.",
-  sample_rate_lossy: "Export at 48 kHz.",
-  bit_depth: "Export at 24-bit.",
-  bitrate: "Export at 256 kbps or higher.",
-  integrated_loudness: "Adjust the overall level to the target loudness.",
-  true_peak: "Lower the peaks, for example with a limiter set to -1 dBTP.",
-  max_short_term_loudness: "Bring down the loudest section.",
-};
+/** The rule's target value in its unit, or a fallback when it has none. */
+function target(rule: ApiAudioCheckRule, fallback: string): string {
+  return rule.value === null ? fallback : formatValue(rule.value, rule.unit);
+}
+
+/** What to change for a flagged rule, or null when there is no advice. */
+export function fixLine(rule: ApiAudioCheckRule): string | null {
+  switch (rule.rule_id) {
+    case "format":
+      return "Export as a WAV file. AIFF and FLAC work too, as do MP3 and AAC (.m4a) at a high bitrate.";
+    case "extension":
+      return "The file's name says one format but it holds another. Export it again in the format you meant, rather than renaming it.";
+    case "sample_rate_lossless":
+    case "sample_rate_lossy":
+      return `Set the sample rate to ${target(rule, "the target")} in your project and export settings.`;
+    case "bit_depth":
+      return `Set the bit depth to ${target(rule, "the target")} in your export settings.`;
+    case "bitrate":
+      return `Export at ${target(rule, "the target bitrate")} or higher, or as a WAV. Re-encoding a low-bitrate file at a higher bitrate doesn't help.`;
+    case "integrated_loudness": {
+      const level = target(rule, "the target");
+      if (typeof rule.measured === "number" && rule.value !== null) {
+        return rule.measured > rule.value
+          ? `Too loud overall: turn the whole song down until it measures ${level}.`
+          : `Too quiet overall: turn the whole song up until it measures ${level}, with a limiter at the end so the peaks stay within the true peak target.`;
+      }
+      return `Turn the whole song up or down until it measures ${level}.`;
+    }
+    case "true_peak":
+      return `Put a true-peak limiter last on your master, with its ceiling at ${target(rule, "the target")}.`;
+    case "max_short_term_loudness":
+      return `Your loudest section stands out from the rest. Bring it down so no part measures over ${target(rule, "the target")}, keeping the whole song at the target loudness.`;
+    default:
+      return null;
+  }
+}
 
 function trim(n: number, digits: number): string {
   return Number(n.toFixed(digits)).toString();

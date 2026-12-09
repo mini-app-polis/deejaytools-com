@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { EXPORT_TIP, FIX_LINES } from "@/lib/audioChecks";
+import { EXPORT_TIP } from "@/lib/audioChecks";
 import {
   type ApiAudioCheck,
   type ApiAudioCheckRule,
@@ -115,9 +115,9 @@ describe("AudioCheckResults", () => {
     const depth = within(item("Bit depth"));
     expect(depth.getByText("Check")).toBeTruthy();
     expect(depth.getByText("Target: 24-bit · Yours: 16-bit")).toBeTruthy();
-    expect(depth.getByText(FIX_LINES.bit_depth)).toBeTruthy();
-    expect(within(item("True peak")).getByText(FIX_LINES.true_peak)).toBeTruthy();
-    expect(within(item("Sample rate")).queryByText(FIX_LINES.sample_rate_lossless)).toBeNull();
+    expect(depth.getByText("Set the bit depth to 24-bit in your export settings.")).toBeTruthy();
+    expect(within(item("True peak")).getByText(/true-peak limiter/)).toBeTruthy();
+    expect(within(item("Sample rate")).queryByText(/Set the sample rate/)).toBeNull();
     expect(screen.getByText(/Export again from your original project/)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Read the music guide" }).getAttribute("href")
