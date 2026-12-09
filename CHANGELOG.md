@@ -1,3 +1,10 @@
+## [2.77.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.77.0...v2.77.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **forms:** cap free-text fields at the API's limits ([28178e4](https://github.com/mini-app-polis/deejaytools-com/commit/28178e4ca338b63f1e85a323d40da5e5f9a33563))
+
 # [2.77.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.76.0...v2.77.0) (2026-12-09)
 
 
