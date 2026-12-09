@@ -1,5 +1,8 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Fragment, useId, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import { endpoints, type DjListParams } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { ReconcilePlanView } from "@/components/import/ReconcilePlanView";
@@ -175,14 +178,17 @@ function SongList({ list, name }: { list: DjListParams; name?: string }) {
   );
 }
 
+const checkSchema = z.object({ title: z.string().trim().min(1), artist: z.string().trim() });
+type CheckValues = z.infer<typeof checkSchema>;
+
 /** Whether a song is already planned at the event, asked before it is on a list. Saves nothing. */
 function CheckCard({ of, name }: { of: DjListParams; name?: string }) {
-  const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");
+  const form = useForm<CheckValues>({ resolver: zodResolver(checkSchema), defaultValues: { title: "", artist: "" } });
+  const [title, artist] = form.watch(["title", "artist"]);
   const check = useEndpointMutation(endpoints.events.checkDjSong);
   // An answer is about the song it was asked for: typing another takes it away.
-  const type = (set: (v: string) => void) => (v: string) => {
-    set(v);
+  const type = (field: keyof CheckValues) => (v: string) => {
+    form.setValue(field, v);
     check.reset();
   };
   const asked = check.variables?.params;
@@ -199,13 +205,10 @@ function CheckCard({ of, name }: { of: DjListParams; name?: string }) {
         </p>
         <form
           className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (title.trim()) check.mutate({ params: { ...of, title: title.trim(), artist: artist.trim() } });
-          }}
+          onSubmit={(e) => void form.handleSubmit((v) => check.mutate({ params: { ...of, ...v } }))(e)}
         >
-          <Field label="Title to check" value={title} onChange={type(setTitle)} />
-          <Field label="Artist to check (optional)" value={artist} onChange={type(setArtist)} />
+          <Field label="Title to check" value={title} onChange={type("title")} />
+          <Field label="Artist to check (optional)" value={artist} onChange={type("artist")} />
           <Button type="submit" disabled={!title.trim() || check.isPending}>
             {check.isPending ? "Checking…" : "Check"}
           </Button>
