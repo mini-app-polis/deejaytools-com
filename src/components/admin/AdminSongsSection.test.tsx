@@ -50,8 +50,8 @@ describe("AdminSongsSection audio checks", () => {
     ];
     renderSection();
 
-    expect(screen.getByRole("button", { name: /Audio check: 2 to check/ })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Audio check: Not checked yet/ }));
+    expect(screen.getByRole("button", { name: "Audio: 2 to check" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Audio: Not checked yet" }));
     expect(screen.getByRole("dialog").textContent).toContain("Bob Masters 2027");
   });
 
@@ -60,6 +60,6 @@ describe("AdminSongsSection audio checks", () => {
     renderSection();
 
     expect(screen.getByText("Ada Novice 2027")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Audio check/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Audio:/ })).toBeNull();
   });
 });

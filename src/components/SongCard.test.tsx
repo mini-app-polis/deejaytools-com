@@ -62,7 +62,7 @@ describe("SongCard", () => {
       <SongCard song={makeSong({ audio_check: makeCheck({ flagged: 0 }) })} onDelete={vi.fn()} showFile />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Audio check: Meets standard/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Audio: Meets standard" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
@@ -75,6 +75,6 @@ describe("SongCard", () => {
       />
     );
 
-    expect(screen.queryByRole("button", { name: /Audio check/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Audio:/ })).toBeNull();
   });
 });

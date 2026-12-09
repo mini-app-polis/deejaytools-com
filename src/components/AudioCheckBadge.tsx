@@ -41,7 +41,7 @@ export default function AudioCheckBadge({
         size="sm"
         variant={flagged ? "destructive" : "outline"}
         className="h-7 px-2 text-xs"
-        aria-label={`Audio check: ${summary}. Show details`}
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         Audio: {summary}
