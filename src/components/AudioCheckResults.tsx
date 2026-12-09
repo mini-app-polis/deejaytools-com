@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import {
   EXPORT_TIP,
-  FIX_LINES,
+  fixLine,
   MUSIC_GUIDE_URL,
   measuredText,
   percent,
@@ -110,8 +110,8 @@ export default function AudioCheckResults({
             <div className="text-muted-foreground">
               Target: {targetText(rule)} · Yours: {measuredText(rule)}
             </div>
-            {rule.status === "flag" && FIX_LINES[rule.rule_id] && (
-              <div>{FIX_LINES[rule.rule_id]}</div>
+            {rule.status === "flag" && fixLine(rule) && (
+              <div>{fixLine(rule)}</div>
             )}
           </li>
         ))}

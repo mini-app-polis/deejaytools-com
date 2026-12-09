@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiAudioCheckRule } from "@/schemas";
-import { formatValue, measuredText, percent, targetText } from "./audioChecks";
+import { fixLine, formatValue, measuredText, percent, targetText } from "./audioChecks";
 
 function rule(over: Partial<ApiAudioCheckRule>): ApiAudioCheckRule {
   return {
@@ -64,5 +64,43 @@ describe("percent", () => {
     expect(percent("85")).toBeNull();
     expect(percent(Number.NaN)).toBeNull();
     expect(percent(undefined)).toBeNull();
+  });
+});
+
+describe("fixLine", () => {
+  it("takes its numbers from the rule's target", () => {
+    expect(fixLine(rule({ rule_id: "sample_rate_lossless", value: 48000, unit: "Hz" }))).toBe(
+      "Set the sample rate to 48 kHz in your project and export settings."
+    );
+    expect(fixLine(rule({ rule_id: "bit_depth", value: 24, unit: "bit" }))).toBe(
+      "Set the bit depth to 24-bit in your export settings."
+    );
+    expect(fixLine(rule({ rule_id: "bitrate", value: 256000, unit: "bps" }))).toMatch(
+      /^Export at 256 kbps or higher/
+    );
+    expect(fixLine(rule({ rule_id: "true_peak", value: -1, unit: "dBTP" }))).toMatch(
+      /ceiling at -1 dBTP\.$/
+    );
+    expect(fixLine(rule({ rule_id: "max_short_term_loudness", value: -10, unit: "LUFS" }))).toMatch(
+      /over -10 LUFS/
+    );
+  });
+
+  it("says which way to move the overall loudness", () => {
+    const loudness = { rule_id: "integrated_loudness", value: -16, tolerance: 1, unit: "LUFS" };
+    expect(fixLine(rule({ ...loudness, measured: -9.4 }))).toMatch(/^Too loud overall: turn the whole song down until it measures -16 LUFS\./);
+    expect(fixLine(rule({ ...loudness, measured: -21 }))).toMatch(/^Too quiet overall: turn the whole song up/);
+    expect(fixLine(rule({ ...loudness, measured: null }))).toBe(
+      "Turn the whole song up or down until it measures -16 LUFS."
+    );
+  });
+
+  it("covers format and extension, and gives nothing for a rule it doesn't know", () => {
+    expect(fixLine(rule({ rule_id: "format" }))).toMatch(/^Export as a WAV file/);
+    expect(fixLine(rule({ rule_id: "extension" }))).toMatch(/rather than renaming it/);
+    expect(fixLine(rule({ rule_id: "bit_depth" }))).toBe(
+      "Set the bit depth to the target in your export settings."
+    );
+    expect(fixLine(rule({ rule_id: "channels" }))).toBeNull();
   });
 });
