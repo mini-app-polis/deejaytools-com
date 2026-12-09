@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
 import { toastFirstError } from "@/lib/formErrors";
 import {
@@ -60,7 +61,7 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
   const { editing, onClose } = props;
   const pickEvent = props.event === undefined;
   const events = props.event ? [props.event] : (props.events ?? null);
-  const { divisions: divisionList } = useDivisions();
+  const { divisions: sharedDivisions } = useDivisions();
   // What had focus when the dialog opened: its trigger.
   const [returnFocusTo] = useState(() => document.activeElement as HTMLElement | null);
 
@@ -73,7 +74,7 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
       : newSessionForm(props.event ?? events?.[0])
   );
   const form = useForm<SessionForm>({
-    resolver: zodResolver(sessionFormSchema(divisionList.length > 0)),
+    resolver: zodResolver(sessionFormSchema(sharedDivisions.length > 0)),
     defaultValues: initial,
   });
   const {
@@ -83,6 +84,9 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
     formState: { isSubmitting: submitting },
   } = form;
   const eventId = watch("eventId");
+  // The divisions the session's event runs (ADR-0018 in api-deejaytools):
+  // the session picks its priority divisions from them.
+  const { divisions: divisionList } = useEventDivisions(eventId || null);
   const date = watch("date");
   const startTime = watch("startTime");
   const divisionPriority = watch("divisionPriority");

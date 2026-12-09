@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
-import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { useEventSlugs } from "@/hooks/useEventSlugs";
 import { EVENT_ROLE_LABELS, eventPortalPath, richestEventRole } from "@/lib/eventRoles";
 import {
@@ -346,7 +346,7 @@ function useMissingCounts(eventId: string, eventName: string, enabled: boolean) 
     params: { eventId },
     enabled: enabled && isAdmin,
   });
-  const { divisions } = useDivisions();
+  const { divisions } = useEventDivisions(eventId);
   const songsOnFile = enabled && isAdmin ? songsOnFileQuery.data : undefined;
   const registrations = ready ? registrationsQuery.data : undefined;
   const submissions = ready ? submissionsQuery.data : undefined;
@@ -470,7 +470,8 @@ function EnteredEntities({
   const entered = isSignedIn ? (entitiesQuery.data ?? null) : null;
   const loading = entitiesQuery.isFetching;
   const { missing, progress, outstanding } = useMissingCounts(eventId, eventName, isSignedIn);
-  const { divisions: divisionOrder } = useDivisions();
+  // In the event's own order (ADR-0018 in api-deejaytools).
+  const { divisions: divisionOrder } = useEventDivisions(eventId);
 
   // Divisions on the registration list are listed even when nobody in them
   // has submitted yet, in the divisions' display order.

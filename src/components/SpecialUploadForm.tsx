@@ -16,7 +16,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormMessage } 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ApiTeam } from "@/schemas";
+import { DIVISION_NAME_MAX, OTHER_DIVISION, type ApiTeam } from "@/schemas";
 import { toastFirstError } from "@/lib/formErrors";
 import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
@@ -25,13 +25,15 @@ import UploadProgress from "@/components/UploadProgress";
 // A stable empty list while the teams have not loaded, so the effect over it holds.
 const NO_TEAMS: readonly ApiTeam[] = [];
 
-const SPECIAL_DIVISION_OPTIONS = ["Teams", "Cabaret", "Exhibition", "My Division Is Not Listed"];
+// Other means typing the division (ADR-0018 in api-deejaytools).
+const SPECIAL_DIVISION_OPTIONS = ["Teams", "Cabaret", "Exhibition", OTHER_DIVISION];
 
 // Checked in this order; only the first problem is reported.
 const specialUploadSchema = z
   .object({
     file: z.custom<File | null>(),
     division: z.string(),
+    otherDivision: z.string(),
     entityName: z.string(),
     selectedTeamId: z.string(),
     routineName: z.string(),
@@ -44,6 +46,12 @@ const specialUploadSchema = z
       return fail("file", "That file is too large. Please choose an audio file under 100 MB.");
     }
     if (!v.division) return fail("division", "Please select a division.");
+    if (v.division === OTHER_DIVISION && !v.otherDivision.trim()) {
+      return fail("otherDivision", "Please type your division.");
+    }
+    if (v.otherDivision.trim().length > DIVISION_NAME_MAX) {
+      return fail("otherDivision", `Please keep the division under ${DIVISION_NAME_MAX} characters.`);
+    }
     if (v.division === "Teams") {
       if (!v.selectedTeamId) fail("selectedTeamId", "Please select a team.");
     } else if (!v.entityName.trim()) {
@@ -55,6 +63,7 @@ type SpecialUploadValues = z.infer<typeof specialUploadSchema>;
 const EMPTY_FORM: SpecialUploadValues = {
   file: null,
   division: "",
+  otherDivision: "",
   entityName: "",
   selectedTeamId: "",
   routineName: "",
@@ -109,7 +118,7 @@ export default function SpecialUploadForm() {
   }, [teams, getValues, setValue]);
 
   const handleUpload = async (
-    { file, division, entityName, selectedTeamId, routineName, descriptor }: SpecialUploadValues,
+    { file, division, otherDivision, entityName, selectedTeamId, routineName, descriptor }: SpecialUploadValues,
     resume: UploadInterrupted | null = null
   ) => {
     // The schema has refused a submit without a file.
@@ -122,6 +131,7 @@ export default function SpecialUploadForm() {
         buildFormFields: () => {
           const fields: Record<string, string> = {
             division,
+            ...(division === OTHER_DIVISION ? { other_division: otherDivision.trim() } : {}),
             entity_type: isTeams ? "team" : "other",
             routine_name: routineName.trim() || "",
             personal_descriptor: descriptor.trim() || "",
@@ -158,6 +168,7 @@ export default function SpecialUploadForm() {
   const submitDisabled =
     isSubmitting ||
     !division ||
+    (division === OTHER_DIVISION && !watch("otherDivision").trim()) ||
     (division === "Teams" ? teams.length === 0 || !selectedTeamId : !entityName.trim());
 
   return (
@@ -182,6 +193,22 @@ export default function SpecialUploadForm() {
             </FormItem>
           )}
         />
+
+        {division === OTHER_DIVISION && (
+          <FormField
+            control={form.control}
+            name="otherDivision"
+            render={({ field }) => (
+              <FormItem>
+                <Label htmlFor="special-other-division">Your division</Label>
+                <FormControl>
+                  <Input id="special-other-division" maxLength={DIVISION_NAME_MAX} placeholder="e.g. Pro Showcase" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
         {division === "Teams" && (
           <FormField

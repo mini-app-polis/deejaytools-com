@@ -12,7 +12,7 @@ import { useLiveQueues } from "@/hooks/useLiveQueues";
 import { richestEventRole } from "@/lib/eventRoles";
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { formatSessionTitle, formatSessionTitleWithEvent } from "@/lib/sessionFormat";
-import { songLabel } from "@/lib/songLabel";
+import { queueDivisionText, songLabel } from "@/lib/songLabel";
 import { cn } from "@/lib/utils";
 import { isSessionToday } from "@/lib/zonedTime";
 import type { ApiEvent, ApiQueueEntry, ApiSession } from "@/schemas";
@@ -161,7 +161,7 @@ export default function LiveQueueSection({
         >
           <p className="font-medium">{entityLabel(row)}</p>
           <p className="text-muted-foreground truncate">
-            {row.divisionName} · {songText(row)}
+            {queueDivisionText(row)} · {songText(row)}
           </p>
           {showFilename && row.songProcessedFilename && (
             <p className="text-xs text-muted-foreground break-all font-mono">{row.songProcessedFilename}</p>

@@ -17,8 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMeQuery } from "@/hooks/useAuthMe";
-import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import {
+  DIVISION_NAME_MAX,
+  OTHER_DIVISION,
   ROUND_SPLIT_DIVISION,
   SUBMISSION_ROUNDS,
   type ApiManagedPartnership,
@@ -32,7 +34,8 @@ import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import UploadProgress from "@/components/UploadProgress";
 
 // Divisions handled only by the (future) solo/teams portal — hidden from the standard upload picker.
-const PORTAL_ONLY_DIVISIONS = new Set<string>(["Teams", "Cabaret", "My Division Is Not Listed"]);
+// Other stays: choosing it means typing the division (ADR-0018 in api-deejaytools).
+const PORTAL_ONLY_DIVISIONS = new Set<string>(["Teams", "Cabaret"]);
 
 function uploadDivisionGroups(groups: readonly (readonly string[])[]) {
   return groups
@@ -74,6 +77,7 @@ function songUploadSchema(variant: "self" | "managed", staffOnBehalf: boolean) {
     .object({
       file: z.custom<File | null>(),
       division: z.string(),
+      otherDivision: z.string(),
       routineName: z.string(),
       descriptor: z.string(),
       selectedPartnerId: z.string(),
@@ -87,6 +91,12 @@ function songUploadSchema(variant: "self" | "managed", staffOnBehalf: boolean) {
         return fail("file", "That file is too large. Please choose an audio file under 100 MB.");
       }
       if (!v.division) return fail("division", "Please select a division.");
+      if (v.division === OTHER_DIVISION && !v.otherDivision.trim()) {
+        return fail("otherDivision", "Please type your division.");
+      }
+      if (v.otherDivision.trim().length > DIVISION_NAME_MAX) {
+        return fail("otherDivision", `Please keep the division under ${DIVISION_NAME_MAX} characters.`);
+      }
       if (variant === "self") {
         if (!v.selectedPartnerId && !staffOnBehalf) fail("selectedPartnerId", "Please select a partner.");
       } else if (!v.selectedManagedPartnershipId) {
@@ -119,7 +129,13 @@ export type SongUploadFormProps = {
 export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUploadFormProps) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  const { groups: divisionGroups, loading: divisionsLoading, error: divisionsError } = useDivisions();
+  // Staff uploading for a dancer at an event pick from that event's
+  // divisions; everyone else from the shared list (ADR-0018 in api-deejaytools).
+  const {
+    groups: divisionGroups,
+    loading: divisionsLoading,
+    error: divisionsError,
+  } = useEventDivisions(onBehalf?.eventId);
   const uploadGroups = useMemo(() => uploadDivisionGroups(divisionGroups), [divisionGroups]);
 
   const [fileInputKey, setFileInputKey] = useState(0);
@@ -131,6 +147,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
     defaultValues: {
       file: null,
       division: "",
+      otherDivision: "",
       routineName: "",
       descriptor: "",
       selectedPartnerId: "",
@@ -198,8 +215,16 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   }, [interrupted, file, clearInterrupted]);
 
   const handleUpload = async (values: SongUploadValues, resume: UploadInterrupted | null = null) => {
-    const { file, division, routineName, descriptor, selectedPartnerId, selectedManagedPartnershipId, round } =
-      values;
+    const {
+      file,
+      division,
+      otherDivision,
+      routineName,
+      descriptor,
+      selectedPartnerId,
+      selectedManagedPartnershipId,
+      round,
+    } = values;
     // The schema has refused a submit without a file.
     if (!file) return;
     try {
@@ -209,6 +234,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
         buildFormFields: () => {
           const fields: Record<string, string> = {
             division,
+            ...(division === OTHER_DIVISION ? { other_division: otherDivision.trim() } : {}),
             routine_name: routineName.trim() || "",
             personal_descriptor: descriptor.trim() || "",
           };
@@ -248,6 +274,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
         ...getValues(),
         file: null,
         division: "",
+        otherDivision: "",
         routineName: "",
         descriptor: "",
         selectedPartnerId: partners.length > 0 ? partners[0].id : "",
@@ -452,6 +479,22 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             </FormItem>
           )}
         />
+        {division === OTHER_DIVISION && (
+          <FormField
+            control={form.control}
+            name="otherDivision"
+            render={({ field }) => (
+              <FormItem>
+                <Label htmlFor="upload-other-division">Your division</Label>
+                <FormControl>
+                  <Input id="upload-other-division" maxLength={DIVISION_NAME_MAX} placeholder="e.g. Pro Showcase" {...field} />
+                </FormControl>
+                <FormDescription>Not on the list? Type the division. It names the file for the DJs.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         {showRoundField && (
           <div className="space-y-2">
             <Label>Round</Label>

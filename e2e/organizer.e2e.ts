@@ -15,6 +15,8 @@ const PREFIX = "E2E Organizer";
 const EVENT_NAME = `${PREFIX} ${RUN_ID}`;
 const RENAMED = `${EVENT_NAME} renamed`;
 const DIVISION = "Classic";
+/** One of the event's own divisions (ADR-0018 in api-deejaytools). */
+const OWN_DIVISION = "E2E Own Division";
 
 interface Event {
   id: string;
@@ -84,6 +86,24 @@ test("an organizer creates an event and its session, renames the event, then rem
     expect(event).toMatchObject({ name: EVENT_NAME, start_date: start, end_date: end, timezone: TIMEZONE });
   });
 
+  await test.step("choose the event's divisions and add one of its own", async () => {
+    await page.goto(`/events/${event.id}/manage/event`);
+    const card = page.getByRole("region", { name: "Divisions" });
+    await expect(card.getByText(/runs every division until you choose/i)).toBeVisible();
+    await card.getByRole("button", { name: DIVISION, exact: true }).click();
+    await card.getByRole("button", { name: "Showcase", exact: true }).click();
+    await card.getByLabel("New division").fill(OWN_DIVISION);
+    await card.getByRole("button", { name: "Add", exact: true }).click();
+    await card.getByRole("button", { name: "Save divisions", exact: true }).click();
+    await expect(page.getByText("Divisions saved")).toBeVisible();
+
+    const saved = await api.call<{ divisions: string[]; chosen: boolean }>(
+      "GET",
+      `/v1/events/${event.id}/divisions`
+    );
+    expect(saved).toMatchObject({ chosen: true, divisions: [DIVISION, "Showcase", OWN_DIVISION, "Other"] });
+  });
+
   await test.step("add its session on Admin → Sessions", async () => {
     await page.goto("/admin/sessions");
     await page.getByRole("button", { name: "New Session", exact: true }).click();
@@ -107,7 +127,8 @@ test("an organizer creates an event and its session, renames the event, then rem
     expect(session.floor_trial_ends_at - session.floor_trial_starts_at).toBe(7_200_000);
     const divisions = session.divisions ?? [];
     expect(divisions.filter((d) => d.is_priority).map((d) => d.division_name)).toEqual([DIVISION]);
-    expect(divisions.length).toBeGreaterThan(1);
+    // The event's divisions, and only those.
+    expect(divisions.map((d) => d.division_name)).toEqual([DIVISION, "Showcase", OWN_DIVISION, "Other"]);
     expect(formatSessionTitle(session, TIMEZONE)).toContain("7:00 PM");
     await expect(row(formatSessionTitle(session, TIMEZONE))).toBeVisible();
   });

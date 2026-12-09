@@ -497,6 +497,22 @@ describe("contract", () => {
     const list = await ledger.hit(endpoints.events.list);
     expect(list.some((e) => e.id === created.id)).toBe(true);
     await ledger.hit(endpoints.events.entities, { params: { id: created.id } });
+
+    // The event's own divisions (ADR-0018): it runs the whole shared list
+    // until it chooses. It keeps the divisions the later tests enter and
+    // move songs under, and adds one of its own.
+    const before = await ledger.hit(endpoints.events.divisions, { params: { id: created.id } });
+    expect(before.chosen).toBe(false);
+    expect(before.divisions.at(-1)).toBe("Other");
+    const chosen = await ledger.hit(endpoints.events.setDivisions, {
+      params: { id: created.id },
+      body: { shared: [MOVED_DIVISION, DIVISION], own: ["Contract Own"] },
+    });
+    expect(chosen).toMatchObject({
+      chosen: true,
+      divisions: [DIVISION, MOVED_DIVISION, "Contract Own", "Other"],
+      own: ["Contract Own"],
+    });
   });
 
   it("sessions", async () => {

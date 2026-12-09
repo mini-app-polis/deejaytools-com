@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  ApiEventDivisionsSchema,
+  putEventDivisionsBodySchema,
   ApiAppendedRegistrationsSchema,
   ApiAdminEventSongSubmissionSchema,
   ApiAdminSongSchema,
@@ -173,6 +175,17 @@ export const endpoints = {
     get: endpoint<{ id: string }, void, z.infer<typeof ApiEventSchema>>({
       id: "events.get", method: "GET", access: "public",
       path: (p) => `/v1/events/${id(p)}`, response: ApiEventSchema,
+    }),
+    /** The divisions the event runs (ADR-0018 in api-deejaytools): read before sign-in by the pickers. */
+    divisions: endpoint<{ id: string }, void, z.infer<typeof ApiEventDivisionsSchema>>({
+      id: "events.divisions", method: "GET", access: "public",
+      path: (p) => `/v1/events/${id(p)}/divisions`, response: ApiEventDivisionsSchema,
+    }),
+    /** Set them: the event's managers, and admins. */
+    setDivisions: endpoint<{ id: string }, z.infer<typeof putEventDivisionsBodySchema>, z.infer<typeof ApiEventDivisionsSchema>>({
+      id: "events.setDivisions", method: "PUT", access: "event-staff",
+      path: (p) => `/v1/events/${id(p)}/divisions`, request: putEventDivisionsBodySchema,
+      response: ApiEventDivisionsSchema,
     }),
     entities: endpoint<{ id: string }, void, z.infer<typeof ApiEventDivisionEntitiesSchema>[]>({
       id: "events.entities", method: "GET", access: "user",

@@ -13,9 +13,13 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useDivisions } from "@/hooks/useDivisions";
+import { Input } from "@/components/ui/input";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { divisionLabel } from "@/lib/songLabel";
 import { roundDisplayLabel } from "@/lib/submissionRounds";
 import {
+  DIVISION_NAME_MAX,
+  OTHER_DIVISION,
   ROUND_SPLIT_DIVISION,
   SUBMISSION_ROUNDS,
   type ApiAdminEventSongSubmission,
@@ -48,10 +52,17 @@ export default function MoveEntryDialog({
   roundsAllowed: boolean;
   onClose: () => void;
 }) {
-  const { divisions } = useDivisions();
+  // The event's divisions (ADR-0018 in api-deejaytools). Other stays a
+  // choice: an Other entry can move to another typed division.
+  const { divisions } = useEventDivisions(submission.event_id);
   const current = submission.division?.trim() ?? "";
-  const choices = divisions.filter((d) => d !== current);
+  const currentLabel = divisionLabel(submission.division, submission.other_division);
+  const choices = divisions.filter((d) => d !== current || d === OTHER_DIVISION);
   const [division, setDivision] = useState("");
+  const [otherDivision, setOtherDivision] = useState("");
+  const isOther = division === OTHER_DIVISION;
+  const typed = otherDivision.trim();
+  const target = isOther ? typed : division;
   const [round, setRound] = useState<SubmissionRound>("prelims_and_finals");
   const move = useEndpointMutation(endpoints.admin.moveEventSongSubmission, { invalidates: MOVE_INVALIDATES });
   const withRound = roundsAllowed && division === ROUND_SPLIT_DIVISION;
@@ -60,9 +71,13 @@ export default function MoveEntryDialog({
     try {
       await move.mutateAsync({
         params: { id: submission.id },
-        body: { division, ...(withRound && round !== "prelims_and_finals" ? { round } : {}) },
+        body: {
+          division,
+          ...(isOther ? { other_division: typed } : {}),
+          ...(withRound && round !== "prelims_and_finals" ? { round } : {}),
+        },
       });
-      toast.success(`Moved ${submission.partnership_label} to ${division}`);
+      toast.success(`Moved ${submission.partnership_label} to ${target}`);
       onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Move failed");
@@ -75,7 +90,7 @@ export default function MoveEntryDialog({
         <DialogHeader>
           <DialogTitle>Move {submission.partnership_label}</DialogTitle>
           <DialogDescription>
-            {submission.song_label}, entered in {current || "no division"}. It moves to another division of this
+            {submission.song_label}, entered in {currentLabel || "no division"}. It moves to another division of this
             event only: the song keeps its own division, its Drive copy moves with it, and the dancer is not
             notified.
           </DialogDescription>
@@ -96,6 +111,17 @@ export default function MoveEntryDialog({
               </SelectContent>
             </Select>
           </div>
+          {isOther && (
+            <div className="space-y-1">
+              <Label htmlFor="move-entry-other-division">Division, typed in</Label>
+              <Input
+                id="move-entry-other-division"
+                value={otherDivision}
+                maxLength={DIVISION_NAME_MAX}
+                onChange={(e) => setOtherDivision(e.target.value)}
+              />
+            </div>
+          )}
           {withRound && (
             <div className="space-y-1">
               <Label htmlFor="move-entry-round">Rounds</Label>
@@ -118,7 +144,7 @@ export default function MoveEntryDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!division || move.isPending} onClick={() => void submit()}>
+          <Button disabled={!division || (isOther && !typed) || move.isPending} onClick={() => void submit()}>
             {move.isPending ? "Moving…" : "Move"}
           </Button>
         </DialogFooter>

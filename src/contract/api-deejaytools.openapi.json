@@ -8770,6 +8770,170 @@
         }
       }
     },
+    "/v1/events/{id}/divisions": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "An event's divisions",
+        "description": "The divisions the event runs (ADR-0018): the shared divisions it chose, in the shared list's groups, then its own, then Other. An event that chose none runs the whole shared list. Public.",
+        "operationId": "get_event_divisions_v1_events__id__divisions_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDivisionsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Set an event's divisions",
+        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, sessions, check-ins or runs; the message says which.",
+        "operationId": "put_event_divisions_v1_events__id__divisions_put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDivisionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope on this event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A division is in use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutEventDivisionsBody"
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/users": {
       "get": {
         "tags": [
@@ -12470,6 +12634,18 @@
             "title": "Division",
             "description": "The division it is entered under: the override, else the song's."
           },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Division",
+            "description": "The typed division when division is Other, else null."
+          },
           "round": {
             "type": "string",
             "title": "Round",
@@ -13557,6 +13733,79 @@
         ],
         "title": "EventData",
         "description": "An event as the API returns it. ``status`` is derived, never stored."
+      },
+      "EventDivisionsData": {
+        "properties": {
+          "groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "The divisions in display groups: the chosen shared divisions in the shared list's groups, then the event's own, then Other."
+          },
+          "divisions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Divisions",
+            "description": "The same divisions, flat."
+          },
+          "shared": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shared",
+            "description": "The shared divisions the event runs, in the shared list's order; the whole shared list when it chose none."
+          },
+          "own": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Own",
+            "description": "The event's own divisions, in the order they were added."
+          },
+          "chosen": {
+            "type": "boolean",
+            "title": "Chosen",
+            "description": "Whether the event chose its divisions. False: it runs the whole shared list."
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "divisions",
+          "shared",
+          "own",
+          "chosen"
+        ],
+        "title": "EventDivisionsData",
+        "description": "An event's divisions."
+      },
+      "EventDivisionsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EventDivisionsData",
+            "description": "The event's divisions."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "EventDivisionsResponse",
+        "description": "``GET``/``PUT /v1/events/{id}/divisions``."
       },
       "EventFxChunkReceived": {
         "properties": {
@@ -14720,6 +14969,18 @@
             ],
             "title": "Division",
             "description": "The override, else the song's division."
+          },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Division",
+            "description": "The typed division when division is Other, else null."
           },
           "round": {
             "type": "string",
@@ -16272,6 +16533,18 @@
             "title": "Divisionname",
             "description": "Division."
           },
+          "otherDivision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otherdivision",
+            "description": "For an Other entry, the division typed in (ADR-0018); shown beside Other, never a division of its own. Null otherwise."
+          },
           "songId": {
             "anyOf": [
               {
@@ -17636,6 +17909,18 @@
             "title": "Division",
             "description": "Division."
           },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Division",
+            "description": "The typed division when division is Other, else null."
+          },
           "routine_name": {
             "anyOf": [
               {
@@ -18139,6 +18424,18 @@
             ],
             "title": "Division",
             "description": "The override, else the song's division."
+          },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Division",
+            "description": "The typed division when division is Other, else null."
           },
           "round": {
             "type": "string",
@@ -18882,6 +19179,18 @@
             "type": "string",
             "title": "Divisionname",
             "description": "Division."
+          },
+          "otherDivision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otherdivision",
+            "description": "For an Other entry, the division typed in (ADR-0018); shown beside Other, never a division of its own. Null otherwise."
           },
           "songId": {
             "anyOf": [
@@ -19970,7 +20279,7 @@
         "description": "One division of a session, as sent.",
         "properties": {
           "division_name": {
-            "description": "Division name. Blank and 'Other' are skipped.",
+            "description": "Division name: one of the event's divisions (ADR-0018), Other included. Blank names are skipped.",
             "title": "Division Name",
             "type": "string"
           },
@@ -20458,8 +20767,21 @@
               }
             ],
             "default": null,
-            "description": "This event only: overrides the song's division.",
+            "description": "This event only: overrides the song's division. One of the event's divisions (GET /v1/events/{id}/divisions).",
             "title": "Division"
+          },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Required when division is Other: the division, typed in (ADR-0018). Ignored otherwise.",
+            "title": "Other Division"
           },
           "round": {
             "anyOf": [
@@ -21070,6 +21392,19 @@
             "title": "Division",
             "type": "string"
           },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Required when division is Other: the division, typed in.",
+            "title": "Other Division"
+          },
           "routine_name": {
             "anyOf": [
               {
@@ -21170,6 +21505,19 @@
             "default": null,
             "description": "Division.",
             "title": "Division"
+          },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The division, typed in, when the song's division is (or becomes) Other; required then. Ignored for any other division.",
+            "title": "Other Division"
           },
           "routine_name": {
             "anyOf": [
@@ -21285,6 +21633,33 @@
         "title": "FeedbackBody",
         "type": "object"
       },
+      "PutEventDivisionsBody": {
+        "description": "Body of ``PUT /v1/events/{id}/divisions``. Both empty: the whole shared\nlist again.",
+        "properties": {
+          "shared": {
+            "description": "Shared divisions the event runs, by name; Other is always offered and cannot be sent.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared",
+            "type": "array"
+          },
+          "own": {
+            "description": "The event's own divisions, in order: names not on the shared list, at most 100 characters each, at most 50.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Own",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shared",
+          "own"
+        ],
+        "title": "PutEventDivisionsBody",
+        "type": "object"
+      },
       "UpdateRoleBody": {
         "description": "Body of ``PATCH /v1/admin/users/{id}/role``.",
         "properties": {
@@ -21308,9 +21683,22 @@
         "description": "Body of ``PATCH /v1/admin/event-song-submissions/{id}``.",
         "properties": {
           "division": {
-            "description": "The division of the same event to move it to.",
+            "description": "The division of the same event to move it to: one of the event's divisions (GET /v1/events/{id}/divisions).",
             "title": "Division",
             "type": "string"
+          },
+          "other_division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Required when division is Other: the division, typed in.",
+            "title": "Other Division"
           },
           "round": {
             "anyOf": [

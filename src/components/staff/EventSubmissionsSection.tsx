@@ -5,7 +5,7 @@ import QueryError from "@/components/QueryError";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { formatSongLength } from "@/lib/songLength";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { isOpenEvent, type ApiAdminEventSongSubmission, type ApiEvent } from "@/schemas";
@@ -40,7 +40,8 @@ export default function EventSubmissionsSection({ event }: { event: ApiEvent }) 
   const rowsQuery = useEndpointQuery(endpoints.events.songSubmissions, { params: { id: event.id } });
   const rows = rowsQuery.data ?? null;
   const [division, setDivision] = useState<string>(ALL);
-  const { divisions: divisionOrder } = useDivisions();
+  // In the event's own order (ADR-0018 in api-deejaytools).
+  const { divisions: divisionOrder } = useEventDivisions(event.id);
   const roundsAllowed = isOpenEvent(event.name);
 
   const groups = useMemo(() => {

@@ -50,8 +50,9 @@ export default function FirstStepsGuide() {
           </li>
         </ol>
         <p>
-          <strong>Divisions are the same for every event.</strong> You can&apos;t add your own yet. Dancers in one that is
-          missing choose &ldquo;My Division Is Not Listed&rdquo;.
+          <strong>Divisions</strong>: under <strong>Event</strong>, tick the divisions you&apos;re running and add any of
+          your own. Dancers submit and check in only to those. Until you choose, your event runs every division.
+          Dancers whose division still isn&apos;t there choose &ldquo;Other&rdquo; and type it in.
         </p>
       </div>
     </section>

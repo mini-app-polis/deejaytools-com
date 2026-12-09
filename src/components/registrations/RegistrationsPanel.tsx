@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanChangeOnEvent } from "@/hooks/useCanChangeOnEvent";
-import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import {
   likelyOnFile,
   PROAM_EITHER,
@@ -127,7 +127,8 @@ export default function RegistrationsPanel({
     params: { eventId: event.id },
     enabled: showSongsOnFile,
   });
-  const { divisions } = useDivisions();
+  // In the event's own order (ADR-0018 in api-deejaytools).
+  const { divisions } = useEventDivisions(event.id);
   const canChange = useCanChangeOnEvent(event.id, REGISTRATION_EDITOR_ROLES);
 
   const registrations = registrationsQuery.data ?? null;

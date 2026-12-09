@@ -37,6 +37,8 @@ import { toast } from "sonner";
 import { fx } from "@/test/fixtures";
 import { expectFieldError } from "@/test/fieldErrors";
 import { renderWithQueryClient } from "@/test/render";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 
 const EXPECTED_UPLOAD_DIVISIONS = [
   "Classic",
@@ -53,6 +55,7 @@ const EXPECTED_UPLOAD_DIVISIONS = [
   "Exhibition",
   "Superstar",
   "Carolina Shag Divisions",
+  "Other",
 ];
 
 function mockLoadedSelfForm() {
@@ -88,7 +91,7 @@ describe("SongUploadForm division pills", () => {
       expect(screen.getByRole("radiogroup", { name: "Division" })).toBeInTheDocument();
     });
 
-    for (const hidden of ["Teams", "Cabaret", "My Division Is Not Listed"]) {
+    for (const hidden of ["Teams", "Cabaret"]) {
       expect(screen.queryByRole("radio", { name: hidden })).not.toBeInTheDocument();
     }
   });
@@ -106,7 +109,7 @@ describe("SongUploadForm division pills", () => {
 
     const group = await screen.findByRole("radiogroup", { name: "Division" });
     const rows = group.querySelectorAll(".flex.flex-wrap.gap-2");
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     for (const row of rows) {
       expect(row.querySelectorAll('[role="radio"]').length).toBeGreaterThan(0);
     }
@@ -266,6 +269,50 @@ describe("SongUploadForm — uploading", () => {
     });
     // Through the event's own route; the admin-wide lookup is never called.
     expect(apiGet.mock.calls.some(([path]) => String(path).startsWith("/v1/admin"))).toBe(false);
+  });
+
+  it("event staff pick from the event's own divisions, and send the one picked", async () => {
+    vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+    apiGet.mockReset();
+    apiGet.mockResolvedValue([]);
+    uploadSongInChunks.mockResolvedValue(undefined);
+    renderWithQueryClient(
+      <MemoryRouter>
+        <SongUploadForm variant="self" onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1" }} />
+      </MemoryRouter>
+    );
+
+    const group = await screen.findByRole("radiogroup", { name: "Division" });
+    const labels = [...group.querySelectorAll('[role="radio"]')].map((el) => el.textContent);
+    expect(labels).toEqual(["Classic", "Showcase", "Pro Showcase", "Other"]);
+    expect(useEventDivisions).toHaveBeenCalledWith("ev-1");
+    chooseFile(audioFile());
+    chooseDivision("Pro Showcase");
+    submit();
+
+    await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalled());
+    const [{ buildFormFields }] = uploadSongInChunks.mock.calls[0]!;
+    expect(buildFormFields()).toMatchObject({ division: "Pro Showcase", submit_to_event: "true" });
+    vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
+  });
+
+  it("asks for the division typed in when Other is chosen, and sends it", async () => {
+    mockLoadedSelfForm();
+    uploadSongInChunks.mockResolvedValue(undefined);
+    renderForm();
+
+    await screen.findByRole("radiogroup", { name: "Division" });
+    chooseFile(audioFile());
+    chooseDivision("Other");
+    submit();
+    expect(await screen.findByText("Please type your division.")).toBeInTheDocument();
+    expect(uploadSongInChunks).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Your division"), { target: { value: " Solo Jazz " } });
+    submit();
+    await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalled());
+    const [{ buildFormFields }] = uploadSongInChunks.mock.calls[0]!;
+    expect(buildFormFields()).toMatchObject({ division: "Other", other_division: "Solo Jazz" });
   });
 
   it("lets event staff at The Open choose a Classic round, and only for Classic", async () => {

@@ -3,6 +3,7 @@ import DjSongsSection from "@/components/djSongs/DjSongsSection";
 import CheckinForSection from "@/components/staff/CheckinForSection";
 import DriveFolderSection from "@/components/staff/DriveFolderSection";
 import EventDetailsSection from "@/components/staff/EventDetailsSection";
+import EventDivisionsSection from "@/components/staff/EventDivisionsSection";
 import EventFxSection from "@/components/staff/EventFxSection";
 import EventSessionsSection from "@/components/staff/EventSessionsSection";
 import EventStaffSection from "@/components/staff/EventStaffSection";
@@ -35,7 +36,13 @@ const RENDER: Record<string, PortalSection["render"]> = {
       <EventFxSection event={event} />
     </div>
   ),
-  event: (event: ApiEvent, setEvent) => <EventDetailsSection event={event} onUpdated={setEvent} />,
+  // The event itself and the divisions it runs (ADR-0018 in api-deejaytools).
+  event: (event: ApiEvent, setEvent) => (
+    <div className="space-y-4">
+      <EventDetailsSection event={event} onUpdated={setEvent} />
+      <EventDivisionsSection event={event} />
+    </div>
+  ),
   staff: (event) => <EventStaffSection event={event} />,
   // Music Reporting: each person's own planned songs, and every DJ's for the
   // event's managers.

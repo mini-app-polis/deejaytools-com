@@ -23,6 +23,14 @@ vi.mock("@/hooks/useDivisions", async () => {
   const { LOADED_DIVISIONS } = await import("./divisions");
   return { useDivisions: () => LOADED_DIVISIONS };
 });
+// The same for an event's divisions: an event that chose none, so it runs
+// the shared list. A test of an event with its own list sets
+// vi.mocked(useEventDivisions).mockReturnValue(...); useEventDivisions.test
+// unmocks it.
+vi.mock("@/hooks/useEventDivisions", async () => {
+  const { LOADED_EVENT_DIVISIONS } = await import("./divisions");
+  return { useEventDivisions: vi.fn(() => LOADED_EVENT_DIVISIONS) };
+});
 
 if (typeof window !== "undefined") {
   // jsdom environment — wire up Testing Library.
