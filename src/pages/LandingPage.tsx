@@ -1,6 +1,7 @@
 import { SignInButton, SignedIn, SignedOut } from "@clerk/clerk-react";
 import { Link } from "react-router-dom";
 import NavBar from "@/components/NavBar";
+import SiteFooter from "@/components/SiteFooter";
 import { useEventOffer } from "@/hooks/useEventOffer";
 import { cn } from "@/lib/utils";
 import { CLICKABLE_CARD_CLASS } from "@/lib/clickable";
@@ -140,6 +141,8 @@ export default function LandingPage() {
         </section>
 
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

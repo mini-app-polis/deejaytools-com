@@ -29,7 +29,7 @@ import SongsPage from "./SongsPage";
 import FeedbackPage from "./FeedbackPage";
 import MyEventsPage from "./MyEventsPage";
 
-// Admin, manager, per-event staff and organizer pages are split into their own chunks:
+// Admin, manager, per-event staff, organizer and legal pages are split into their own chunks:
 // most visitors are dancers who never open them, so they stay out of the
 // main bundle and download on first visit to the route. lazyPage, not
 // React.lazy, so a chunk gone after a deploy reloads into the new build
@@ -42,6 +42,9 @@ const EventManagerPortalPage = lazyPage(() => import("./EventManagerPortalPage")
 const StaffSectionPage = lazyPage(() => import("./StaffSectionPage"));
 const GuidePage = lazyPage(() => import("./GuidePage"));
 const AddEventPage = lazyPage(() => import("./AddEventPage"));
+const TermsPage = lazyPage(() => import("./legal/TermsPage"));
+const RefundsPage = lazyPage(() => import("./legal/RefundsPage"));
+const PrivacyPage = lazyPage(() => import("./legal/PrivacyPage"));
 const FxPoolPage = lazyPage(() => import("./FxPoolPage"));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -75,6 +78,31 @@ export default function App() {
           <Route path="how-it-works/on-the-floor" element={<HelpOnTheFloorPage />} />
           <Route path="how-it-works/troubleshooting" element={<TroubleshootingPage />} />
           <Route path="feedback" element={<FeedbackPage />} />
+          {/* Linked from the footer of every page. */}
+          <Route
+            path="terms"
+            element={
+              <Lazy>
+                <TermsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="refunds"
+            element={
+              <Lazy>
+                <RefundsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="privacy"
+            element={
+              <Lazy>
+                <PrivacyPage />
+              </Lazy>
+            }
+          />
           {/* Buying an event. Public; the page asks for sign-in before its
               form. Stripe returns buyers here. */}
           <Route

@@ -94,6 +94,11 @@ describe("LandingPage — entry-point cards", () => {
     expect(screen.getByText("Add your event").closest("a")).toHaveAttribute("href", "/add-event");
   });
 
+  it("has the footer", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+
   it("uses the Sign in required eyebrow on auth cards", () => {
     renderPage();
     expect(screen.getAllByText(/sign in required/i).length).toBe(2);

@@ -57,6 +57,7 @@ pnpm test:e2e       # Playwright end-to-end suite against a deployed dev site (s
 | `/how-it-works/on-the-floor` | Help — on the floor | public |
 | `/how-it-works/troubleshooting` | Help — error message lookup | public |
 | `/feedback` | Feedback form | public |
+| `/terms`, `/refunds`, `/privacy` | Terms of sale, refund policy, privacy | public |
 | `/add-event` | Add your event: what it includes, the price, and buying it | public read; signed-in to buy |
 | `/sessions/:id` | Session detail with queue and check-in | public read; signed-in to check in |
 | `/my-content` | Events, songs, check-ins hub | RequireAuth |

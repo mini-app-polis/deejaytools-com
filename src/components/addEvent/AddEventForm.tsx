@@ -159,10 +159,20 @@ export default function AddEventForm({
             {busy ? "Opening the payment page…" : price ? `Continue to pay ${price}` : "Continue to payment"}
           </Button>
           <p className="text-sm text-muted-foreground">
-            You pay on Stripe&apos;s page. Your event is public as soon as it is paid for.
+            You pay on Stripe&apos;s page. Your event is public as soon as it is paid for. By paying you agree to the{" "}
+            <NewTab to="/terms">terms of sale</NewTab> and the <NewTab to="/refunds">refund policy</NewTab>.
           </p>
         </div>
       </form>
     </Form>
+  );
+}
+
+/** Opens beside the form, so reading it loses nothing that was entered. */
+function NewTab({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} target="_blank" className="text-primary underline underline-offset-2">
+      {children}
+    </Link>
   );
 }

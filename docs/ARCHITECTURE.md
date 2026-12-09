@@ -71,6 +71,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `help/TroubleshootingPage.tsx` | `/how-it-works/troubleshooting` |
 | `FeedbackPage.tsx` | `/feedback` |
 | `AddEventPage.tsx` | `/add-event` — buying an event |
+| `legal/TermsPage.tsx`, `legal/RefundsPage.tsx`, `legal/PrivacyPage.tsx` | `/terms`, `/refunds`, `/privacy` |
 | `MyContentPage.tsx` | `/my-content` |
 | `MyProfilePage.tsx` | `/my-profile` |
 | `SongsPage.tsx` | `/songs` (legacy) |
@@ -91,7 +92,9 @@ One default-export component per route. Pages orchestrate fetching, local state,
 
 | Area | Purpose |
 |------|---------|
-| `Layout.tsx` | Shell: `NavBar`, `<Outlet />`, `AuthSync` (signed-in only) |
+| `SiteFooter.tsx` | The links to the legal pages and to the feedback form (Contact), at the bottom of `Layout` and the landing page |
+| `LegalPage.tsx` | The shell of those pages. Their wording is the owner's: change it only with their approval, with the date it shows. `PrivacyPage` describes what the app and API store, show and send, so a change there may need one here |
+| `Layout.tsx` | Shell: `NavBar`, `<Outlet />`, `SiteFooter`, `AuthSync` (signed-in only) |
 | `NavBar.tsx` | Primary nav + admin/manager sub-bars; "My events" and an Event staff sub-bar for event staff |
 | `AuthSync.tsx` | One-shot POST `/v1/auth/sync` after sign-in |
 | `RequireAuth.tsx` | Clerk signed-in gate |
@@ -171,7 +174,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 
 ### Bundle chunks
 
-`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager, per-event staff and Add your event pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
+`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager, per-event staff, Add your event and legal pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
 
 Measure with a Clerk publishable key set (any `pk_test_…`, as CI does): without one `main.tsx` throws before rendering, the bundler drops the app as unreachable, and the reported sizes are not the real bundle's.
 
@@ -286,6 +289,7 @@ Defined in `pages/App.tsx`. Pattern: public landing **outside** `Layout`; everyt
 | `/how-it-works/on-the-floor` | — | `HelpOnTheFloorPage` | Public guide topic |
 | `/how-it-works/troubleshooting` | — | `TroubleshootingPage` | Public error-message lookup |
 | `/feedback` | — | `FeedbackPage` | Public contact form |
+| `/terms`, `/refunds`, `/privacy` | — | `TermsPage`, `RefundsPage`, `PrivacyPage` | Public; linked from the footer, and the first two from the Add your event form |
 | `/add-event` | — | `AddEventPage` | Public; asks for sign-in before its form. Stripe returns buyers here (below) |
 | `/my-content` | `RequireAuth` | `MyContentPage` | |
 | `/my-profile` | `RequireAuth` | `MyProfilePage` | |

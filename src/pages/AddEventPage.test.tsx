@@ -128,6 +128,16 @@ describe("AddEventPage — before buying", () => {
     expect(await payButton()).toBeEnabled();
   });
 
+  it("links the terms and the refund policy before paying, beside the form", async () => {
+    renderAt();
+    await payButton();
+    for (const [name, to] of [["terms of sale", "/terms"], ["refund policy", "/refunds"]] as const) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", to);
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+  });
+
   it("starts from the visitor's own timezone", async () => {
     renderAt();
     await payButton();
