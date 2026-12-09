@@ -1,3 +1,11 @@
+# [2.78.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.77.1...v2.78.0) (2026-12-09)
+
+
+### Features
+
+* **audio-checks:** show a file's audio check against the music standard ([55ef902](https://github.com/mini-app-polis/deejaytools-com/commit/55ef90284013dafe75c5277adf79a86ef76ed119))
+* **audio-checks:** show each song's audio check on My Content and to admins ([ce3d081](https://github.com/mini-app-polis/deejaytools-com/commit/ce3d08108acea2015c6e1dbdcd0c9df052e31a48))
+
 ## [2.77.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.77.0...v2.77.1) (2026-12-09)
 
 
