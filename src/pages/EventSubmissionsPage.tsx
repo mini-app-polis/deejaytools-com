@@ -1,12 +1,19 @@
 import type { ApiListedEventSongSubmission } from "@/schemas";
-import { ROUND_SPLIT_DIVISION, SUBMISSION_ROUNDS, isOpenEvent, type SubmissionRound } from "@/schemas";
+import {
+  DIVISION_NAME_MAX,
+  OTHER_DIVISION,
+  ROUND_SPLIT_DIVISION,
+  SUBMISSION_ROUNDS,
+  isOpenEvent,
+  type SubmissionRound,
+} from "@/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
-import { useDivisions } from "@/hooks/useDivisions";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import EventPicker from "@/components/dancer/EventPicker";
@@ -26,6 +33,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -62,16 +70,29 @@ export default function EventSubmissionsPage() {
 
 // Submit stays disabled until a song and a division are picked, so a refused
 // submit has nothing to say.
-const submissionSchema = z.object({
-  songId: z.string().min(1),
-  division: z.string().refine((d) => d.trim() !== ""),
-  round: z.enum(SUBMISSION_ROUNDS),
-});
+const submissionSchema = z
+  .object({
+    songId: z.string().min(1),
+    division: z.string().refine((d) => d.trim() !== ""),
+    // Other needs the division typed in (ADR-0018 in api-deejaytools).
+    otherDivision: z.string().max(DIVISION_NAME_MAX),
+    round: z.enum(SUBMISSION_ROUNDS),
+  })
+  .refine((v) => v.division !== OTHER_DIVISION || v.otherDivision.trim() !== "", {
+    path: ["otherDivision"],
+    message: "Type your division.",
+  });
 type SubmissionForm = z.infer<typeof submissionSchema>;
-const EMPTY_SUBMISSION: SubmissionForm = { songId: "", division: "", round: "prelims_and_finals" };
+const EMPTY_SUBMISSION: SubmissionForm = {
+  songId: "",
+  division: "",
+  otherDivision: "",
+  round: "prelims_and_finals",
+};
 
 function EventSubmissionForm({ eventId }: { eventId: string }) {
-  const { divisions, error: divisionsError, retry: retryDivisions } = useDivisions();
+  // The event's own list: the divisions it runs, Other last.
+  const { divisions, error: divisionsError, retry: retryDivisions } = useEventDivisions(eventId);
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const songsQuery = useEndpointQuery(endpoints.songs.list);
   const event = useMemo(
@@ -101,6 +122,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   } = useForm<SubmissionForm>({ resolver: zodResolver(submissionSchema), defaultValues: EMPTY_SUBMISSION });
   const selectedSongId = watch("songId");
   const division = watch("division");
+  const otherDivision = watch("otherDivision");
   const round = watch("round");
   const setRound = (r: SubmissionRound) => setValue("round", r);
 
@@ -137,7 +159,10 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
     const song = songs.find((s) => s.id === songId);
     // A new song is a fresh entry: re-derive the division from it and drop any
     // override, rather than silently carrying the previous song's division.
-    setValue("division", song?.division?.trim() ?? "");
+    // A division this event does not run is left for the dancer to pick.
+    const own = song?.division?.trim() ?? "";
+    setValue("division", divisions.includes(own) ? own : "");
+    setValue("otherDivision", own === OTHER_DIVISION ? (song?.other_division ?? "") : "");
     // Round belongs to the division that was showing when it was chosen. Left
     // alone, a Finals Only pick survives a hop through a non-Classic song and
     // is posted for the next Classic song without ever being displayed.
@@ -149,7 +174,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
     setRound("prelims_and_finals");
   };
 
-  const submit = async ({ songId, division, round }: SubmissionForm) => {
+  const submit = async ({ songId, division, otherDivision, round }: SubmissionForm) => {
     if (!event) return;
     try {
       await createSubmission.mutateAsync({
@@ -157,6 +182,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
           event_id: event.id,
           song_id: songId,
           division,
+          ...(division === OTHER_DIVISION ? { other_division: otherDivision.trim() } : {}),
           ...(showRoundField ? { round } : {}),
         },
       });
@@ -219,6 +245,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const canSubmit =
     !!selectedSongId &&
     !!division.trim() &&
+    (division !== OTHER_DIVISION || !!otherDivision.trim()) &&
     !submitting &&
     !submissionsLoading &&
     !submissionsError;
@@ -312,6 +339,22 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
                   </SelectContent>
                 </Select>
               </div>
+
+              {division === OTHER_DIVISION && (
+                <div className="space-y-2">
+                  <Label htmlFor="event-submissions-other-division">Your division</Label>
+                  <Input
+                    id="event-submissions-other-division"
+                    value={otherDivision}
+                    maxLength={DIVISION_NAME_MAX}
+                    placeholder="e.g. Pro Showcase"
+                    onChange={(e) => setValue("otherDivision", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Not on the list? Type the division you&apos;re entering. It names your file for the DJs.
+                  </p>
+                </div>
+              )}
 
               {showRoundField && (
                 <div className="space-y-2">

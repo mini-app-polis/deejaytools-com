@@ -62,11 +62,12 @@ export default function HelpSubmittingMusicPage() {
             </li>
             <li>
               <strong className="text-foreground">Teams, Cabaret, Other</strong> — for Teams, Cabaret,
-              Exhibition, and other special divisions. <strong className="text-foreground">Teams</strong>,{" "}
-              <strong className="text-foreground">Cabaret</strong>, and{" "}
-              <strong className="text-foreground">My Division Is Not Listed</strong> are absent from the
-              standard division picker on &ldquo;Upload for myself&rdquo; (they live on this tab only).{" "}
-              <strong className="text-foreground">Exhibition</strong> appears on both pickers.
+              Exhibition, and other special divisions. <strong className="text-foreground">Teams</strong> and{" "}
+              <strong className="text-foreground">Cabaret</strong> are absent from the standard division
+              picker on &ldquo;Upload for myself&rdquo; (they live on this tab only).{" "}
+              <strong className="text-foreground">Exhibition</strong> and{" "}
+              <strong className="text-foreground">Other</strong> appear on both pickers. Choosing Other
+              asks you to type your division, which names your file.
             </li>
           </ul>
 

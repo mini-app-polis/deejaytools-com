@@ -27,12 +27,12 @@ vi.mock("sonner", () => ({
 }));
 
 // The division list as loaded; a test swaps in a failed load.
-const useDivisionsMock = vi.hoisted(() => vi.fn());
-vi.mock("@/hooks/useDivisions", () => ({ useDivisions: useDivisionsMock }));
+const useEventDivisionsMock = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/useEventDivisions", () => ({ useEventDivisions: useEventDivisionsMock }));
 
 import EventSubmissionsPage, { OpenSubmissionsRedirect } from "./EventSubmissionsPage";
 import { fx } from "@/test/fixtures";
-import { LOADED_DIVISIONS } from "@/test/divisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 import { renderWithQueryClient } from "@/test/render";
 
 const EVENT = fx.event({
@@ -149,8 +149,8 @@ beforeEach(() => {
   apiDel.mockReset();
   toastMocks.error.mockReset();
   toastMocks.success.mockReset();
-  useDivisionsMock.mockReset();
-  useDivisionsMock.mockReturnValue(LOADED_DIVISIONS);
+  useEventDivisionsMock.mockReset();
+  useEventDivisionsMock.mockReturnValue(LOADED_EVENT_DIVISIONS);
 });
 
 describe("EventSubmissionsPage — picker", () => {
@@ -392,6 +392,65 @@ describe("EventSubmissionsPage — event page", () => {
   });
 });
 
+describe("EventSubmissionsPage — the event's own divisions", () => {
+  it("offers only the event's divisions, its own and Other included", async () => {
+    useEventDivisionsMock.mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+    mockApi([EVENT], [SONG]);
+    const user = userEvent.setup();
+    renderAt("/event-submissions/ev1");
+
+    await pickSong(user, /Classic - My Routine/);
+    await user.click(await screen.findByRole("combobox", { name: /division/i }));
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Classic", "Showcase", "Pro Showcase", "Other"]);
+    expect(useEventDivisionsMock).toHaveBeenCalledWith("ev1");
+  });
+
+  it("leaves the division to pick when the song's is one the event does not run", async () => {
+    useEventDivisionsMock.mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+    mockApi([EVENT], [{ ...SONG, division: "Masters" }]);
+    const user = userEvent.setup();
+    renderAt("/event-submissions/ev1");
+
+    await pickSong(user, /Masters - My Routine/);
+    expect(screen.getByRole("button", { name: /^submit$/i })).toBeDisabled();
+    await pickDivision(user, /^Pro Showcase$/);
+    expect(screen.getByRole("button", { name: /^submit$/i })).toBeEnabled();
+  });
+
+  it("asks for the division typed in when Other is chosen, and sends it", async () => {
+    mockApi([EVENT], [SONG]);
+    apiPost.mockResolvedValue(fx.eventSongSubmission());
+    const user = userEvent.setup();
+    renderAt("/event-submissions/ev1");
+
+    await pickSong(user, /Classic - My Routine/);
+    await pickDivision(user, /^Other$/);
+    const submit = screen.getByRole("button", { name: /^submit$/i });
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByLabelText(/your division/i), "  Solo Jazz ");
+    await user.click(submit);
+
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith("/v1/event-song-submissions", {
+        event_id: "ev1",
+        song_id: "song1",
+        division: "Other",
+        other_division: "Solo Jazz",
+      });
+    });
+  });
+
+  it("fills in an Other song's typed division", async () => {
+    mockApi([EVENT], [{ ...SONG, division: "Other", other_division: "Solo Jazz" }]);
+    const user = userEvent.setup();
+    renderAt("/event-submissions/ev1");
+
+    await pickSong(user, /Solo Jazz - My Routine/);
+    expect(await screen.findByLabelText(/your division/i)).toHaveValue("Solo Jazz");
+  });
+});
+
 describe("EventSubmissionsPage — failed loads", () => {
   it("says the event and songs couldn't load, not that the event is closed, and retries", async () => {
     let fail = true;
@@ -457,8 +516,8 @@ describe("EventSubmissionsPage — failed loads", () => {
 
   it("shows a failed divisions load with a retry", async () => {
     const retry = vi.fn();
-    useDivisionsMock.mockReturnValue({
-      groups: [], divisions: [], loading: false, error: "divisions down", retry,
+    useEventDivisionsMock.mockReturnValue({
+      groups: [], divisions: [], shared: [], own: [], chosen: false, loading: false, error: "divisions down", retry,
     });
     mockApi([EVENT], [SONG]);
     const user = userEvent.setup();

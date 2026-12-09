@@ -21,6 +21,33 @@ export const ApiDivisionsSchema = z.object({
 export type ApiDivisions = z.infer<typeof ApiDivisionsSchema>;
 
 /**
+ * Every event offers Other, last; choosing it means typing the division
+ * (`other_division`), which names the file and its tags (api-deejaytools
+ * ADR-0018).
+ */
+export const OTHER_DIVISION = "Other";
+/** The longest typed division, or event's own division, the API takes. */
+export const DIVISION_NAME_MAX = 100;
+
+/**
+ * GET /v1/events/:id/divisions: the divisions an event runs. The shared
+ * divisions it chose, in the shared list's groups, then its own, then Other.
+ * `chosen` false: it runs the whole shared list.
+ */
+export const ApiEventDivisionsSchema = ApiDivisionsSchema.extend({
+  shared: z.array(z.string()),
+  own: z.array(z.string()),
+  chosen: z.boolean(),
+});
+export type ApiEventDivisions = z.infer<typeof ApiEventDivisionsSchema>;
+
+/** PUT /v1/events/:id/divisions (the event's managers, and admins). Both empty: the whole shared list. */
+export const putEventDivisionsBodySchema = z.object({
+  shared: z.array(z.string()),
+  own: z.array(z.string()),
+});
+
+/**
  * GET /version: the running API deploy. Public, unversioned and outside the
  * `{data}` envelope. `version` is the API's package version, which moves only
  * when the API releases; `commit` is the commit the deploy was built from,
@@ -303,6 +330,8 @@ export const ApiQueueEntrySchema = z.object({
   entityManagedPartnershipId: z.string().nullable().optional(),
   entityLabel: z.string(),
   divisionName: z.string(),
+  /** For an Other entry, the division typed in; shown beside Other. */
+  otherDivision: z.string().nullable().optional(),
   songId: z.string().nullable(),
   songDisplayName: z.string().nullable().optional(),
   songProcessedFilename: z.string().nullable().optional(),
@@ -358,6 +387,8 @@ export const ApiSongSchema = z.object({
   drive_folder_id: z.string().nullable(),
   processed_filename: z.string().nullable(),
   division: z.string().nullable(),
+  /** The division typed in when `division` is Other; null otherwise. */
+  other_division: z.string().nullable().optional(),
   routine_name: z.string().nullable(),
   personal_descriptor: z.string().nullable(),
   season_year: z.string().nullable(),
@@ -712,6 +743,8 @@ export const ApiEventSongSubmissionSchema = z.object({
   song_label: z.string(),
   /** Effective division for this submission (stored override or the song's). */
   division: z.string().nullable(),
+  /** The division typed in when `division` is Other; null otherwise. */
+  other_division: z.string().nullable().optional(),
   round: z.enum(SUBMISSION_ROUNDS),
   created_at: z.number(),
 });
@@ -729,10 +762,12 @@ export const createEventSongSubmissionBodySchema = z.object({
   song_id: z.string().min(1),
   /**
    * Overrides the song's own division for this event only. Defaults to the
-   * song's. The API rejects a name that is not in its division list, so the
-   * app sends only a name picked from GET /v1/divisions.
+   * song's. One of the event's divisions (GET /v1/events/:id/divisions); the
+   * API refuses any other.
    */
   division: z.string().min(1).optional(),
+  /** Required when `division` is Other: the division, typed in. */
+  other_division: z.string().trim().min(1).max(DIVISION_NAME_MAX).optional(),
   /** Classic on The Open only; rejected elsewhere. Defaults to prelims_and_finals. */
   round: z.enum(SUBMISSION_ROUNDS).optional(),
 });
@@ -747,6 +782,8 @@ export const ApiAdminEventSongSubmissionSchema = z.object({
   event_name: z.string(),
   /** The division it is entered under: the stored override, else the song's. */
   division: z.string().nullable(),
+  /** The division typed in when `division` is Other; null otherwise. */
+  other_division: z.string().nullable().optional(),
   round: z.enum(SUBMISSION_ROUNDS),
   song_id: z.string(),
   /** The song owner's user id: what a staff check-in for this song sends as on_behalf_of_user_id. */
@@ -763,11 +800,13 @@ export type ApiAdminEventSongSubmission = z.infer<typeof ApiAdminEventSongSubmis
 /**
  * PATCH /v1/admin/event-song-submissions/:id (admin only): move the entry to
  * another division of the same event. Only this event's entry moves (its
- * per-event division); the song keeps its own. `division` is a name from
- * GET /v1/divisions.
+ * per-event division); the song keeps its own. `division` is one of the
+ * event's divisions (GET /v1/events/:id/divisions).
  */
 export const moveEventSongSubmissionBodySchema = z.object({
   division: z.string().min(1),
+  /** Required when `division` is Other: the division, typed in. */
+  other_division: z.string().trim().min(1).max(DIVISION_NAME_MAX).optional(),
   /** Classic at The Open only; rejected elsewhere. Defaults to prelims_and_finals. */
   round: z.enum(SUBMISSION_ROUNDS).optional(),
 });

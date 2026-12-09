@@ -1,3 +1,4 @@
+import { queueDivisionText } from "@/lib/songLabel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApiQueueEntry } from "@/schemas";
 
@@ -44,7 +45,7 @@ export default function SessionQueues({
                   >
                     <p className="font-medium" translate="no">{renderEntityLabel(r)}</p>
                     <p className="text-muted-foreground truncate" translate="no">
-                      {r.divisionName}
+                      {queueDivisionText(r)}
                     </p>
                   </div>
                 </div>
@@ -72,7 +73,7 @@ export default function SessionQueues({
                   <div className="border rounded-md px-3 py-2.5 text-sm flex-1 min-w-0 space-y-0.5">
                     <p className="font-medium" translate="no">{renderEntityLabel(r)}</p>
                     <p className="text-muted-foreground truncate" translate="no">
-                      {r.divisionName}
+                      {queueDivisionText(r)}
                     </p>
                   </div>
                 </div>
@@ -97,7 +98,7 @@ export default function SessionQueues({
                   <div className="border rounded-md px-3 py-2.5 text-sm flex-1 min-w-0 space-y-0.5">
                     <p className="font-medium" translate="no">{renderEntityLabel(r)}</p>
                     <p className="text-muted-foreground truncate" translate="no">
-                      {r.divisionName}
+                      {queueDivisionText(r)}
                     </p>
                   </div>
                 </div>

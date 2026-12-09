@@ -1,3 +1,4 @@
+import { queueDivisionText } from "@/lib/songLabel";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
@@ -113,7 +114,7 @@ export function WithdrawEntryDialog({
           <DialogTitle>Withdraw from the queue?</DialogTitle>
           <DialogDescription>
             <span className="font-medium">{label}</span>
-            {entry ? ` (${entry.divisionName})` : ""} will be removed from the queue. This cannot be undone.
+            {entry ? ` (${queueDivisionText(entry)})` : ""} will be removed from the queue. This cannot be undone.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

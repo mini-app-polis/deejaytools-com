@@ -92,7 +92,7 @@ describe("SpecialUploadForm", () => {
       "Teams",
       "Cabaret",
       "Exhibition",
-      "My Division Is Not Listed",
+      "Other",
     ]);
     expect(screen.getByRole("button", { name: "Upload song" })).toBeDisabled();
   });
@@ -220,6 +220,27 @@ describe("SpecialUploadForm", () => {
       entity_name: "The Troupe",
       routine_name: "",
       personal_descriptor: "",
+    });
+  });
+
+  it("asks for the division typed in for Other, and sends it", async () => {
+    uploadSongInChunks.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(await screen.findByRole("radio", { name: "Other" }));
+    await user.type(screen.getByLabelText("Group Name"), "The Troupe");
+    await user.upload(fileInput(), audioFile());
+    expect(screen.getByRole("button", { name: "Upload song" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Your division"), "Lindy Team");
+    await user.click(screen.getByRole("button", { name: "Upload song" }));
+
+    await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalled());
+    expect(lastUpload().buildFormFields()).toMatchObject({
+      division: "Other",
+      other_division: "Lindy Team",
+      entity_type: "other",
+      entity_name: "The Troupe",
     });
   });
 

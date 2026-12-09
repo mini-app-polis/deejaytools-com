@@ -1,11 +1,22 @@
-import type { ApiSong } from "@/schemas";
+import { OTHER_DIVISION, type ApiSong } from "@/schemas";
 
 // The API's /_v(\d+)(?:\.[^.]*)?$/ (labels.py song_version).
 /** The song fields a label is built from. */
 export type LabelledSong = Pick<
   ApiSong,
   "partnership_label" | "division" | "routine_name" | "processed_filename"
->;
+> &
+  Partial<Pick<ApiSong, "other_division">>;
+
+/**
+ * What a division reads as: an Other song's typed division (ADR-0018 in
+ * api-deejaytools), else the division itself.
+ */
+export function divisionLabel(division: string | null | undefined, otherDivision?: string | null): string {
+  const name = division?.trim() ?? "";
+  if (name === OTHER_DIVISION) return otherDivision?.trim() || name;
+  return name;
+}
 
 /** Between the label's pieces; matches the API's dancer submission label. */
 const SEPARATOR = " - ";
@@ -35,10 +46,19 @@ export function songLabel(s: LabelledSong): string {
 export function songPieces(s: LabelledSong): string {
   return [
     s.partnership_label?.trim(),
-    s.division?.trim(),
+    divisionLabel(s.division, s.other_division),
     s.routine_name?.trim(),
     songVersion(s.processed_filename),
   ]
     .filter(Boolean)
     .join(SEPARATOR);
+}
+
+/**
+ * A queue entry's division as staff and dancers read it: Other entries run
+ * as one division, with the division typed in beside it ("Other · Solo Jazz").
+ */
+export function queueDivisionText(entry: { divisionName: string; otherDivision?: string | null }): string {
+  const typed = entry.otherDivision?.trim();
+  return entry.divisionName === OTHER_DIVISION && typed ? `${entry.divisionName} · ${typed}` : entry.divisionName;
 }

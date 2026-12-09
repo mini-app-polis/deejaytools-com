@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { songLabel, songPieces, songVersion } from "./songLabel";
+import { divisionLabel, queueDivisionText, songLabel, songPieces, songVersion } from "./songLabel";
 
 const SONG = {
   partnership_label: "Ann Lee & Bo Kim",
@@ -35,5 +35,20 @@ describe("songVersion", () => {
   it("is null without one", () => {
     expect(songVersion("A_v1_Classic.mp3")).toBeNull();
     expect(songVersion(null)).toBeNull();
+  });
+});
+
+describe("Other and its typed division (ADR-0018 in api-deejaytools)", () => {
+  it("reads an Other song by its typed division", () => {
+    expect(divisionLabel("Other", " Solo Jazz ")).toBe("Solo Jazz");
+    expect(divisionLabel("Other", null)).toBe("Other");
+    expect(divisionLabel(" Classic ", "ignored")).toBe("Classic");
+    expect(songLabel({ ...SONG, division: "Other", other_division: "Solo Jazz" })).toContain("Solo Jazz");
+  });
+
+  it("shows an Other queue entry with its typed division beside Other", () => {
+    expect(queueDivisionText({ divisionName: "Other", otherDivision: "Solo Jazz" })).toBe("Other · Solo Jazz");
+    expect(queueDivisionText({ divisionName: "Other", otherDivision: null })).toBe("Other");
+    expect(queueDivisionText({ divisionName: "Classic" })).toBe("Classic");
   });
 });

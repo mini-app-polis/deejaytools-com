@@ -42,6 +42,8 @@ import { fx } from "@/test/fixtures";
 import { toast } from "sonner";
 import { expectFieldError } from "@/test/fieldErrors";
 import { renderWithQueryClient } from "@/test/render";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 
 function renderPage(path: string = "/manager/active-sessions") {
   return renderWithQueryClient(
@@ -680,6 +682,39 @@ describe("ManagerPage — Event Songs move", () => {
     // The list is read again: the entry is under its new division.
     expect(await screen.findByRole("button", { name: /masters\s+1/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /sophisticated\s+1/i })).not.toBeInTheDocument();
+  });
+
+  it("moves an entry into Other with the division typed in", async () => {
+    routeGets({ "/v1/events": [FEST], "/v1/admin/event-song-submissions": [JOE] });
+    apiPatch.mockResolvedValue({ ...JOE, division: "Other", other_division: "Solo Jazz" });
+    const user = userEvent.setup();
+    const dialog = await openMove(user, /current fest/i, /sophisticated\s+1/i);
+
+    await user.click(within(dialog).getByRole("combobox", { name: "New division" }));
+    await user.click(await screen.findByRole("option", { name: "Other" }));
+    expect(within(dialog).getByRole("button", { name: "Move" })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("Division, typed in"), "Solo Jazz");
+    await user.click(within(dialog).getByRole("button", { name: "Move" }));
+
+    await waitFor(() =>
+      expect(apiPatch).toHaveBeenCalledWith("/v1/admin/event-song-submissions/sub_joe", {
+        division: "Other",
+        other_division: "Solo Jazz",
+      })
+    );
+    expect(toast.success).toHaveBeenCalledWith("Moved Joe Carey & Stephanie Meyer to Solo Jazz");
+  });
+
+  it("offers only the event's own divisions to move into", async () => {
+    vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+    routeGets({ "/v1/events": [FEST], "/v1/admin/event-song-submissions": [JOE] });
+    const user = userEvent.setup();
+    const dialog = await openMove(user, /current fest/i, /sophisticated\s+1/i);
+
+    await user.click(within(dialog).getByRole("combobox", { name: "New division" }));
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Classic", "Showcase", "Pro Showcase", "Other"]);
+    vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
   });
 
   it("asks for the rounds when moving into Classic at The Open", async () => {
