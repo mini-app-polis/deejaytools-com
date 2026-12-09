@@ -1,3 +1,15 @@
+# [2.79.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.78.0...v2.79.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **audio-checks:** name the audio check badge by its visible text ([4b50fe4](https://github.com/mini-app-polis/deejaytools-com/commit/4b50fe42cb651f15866642facf407df730ee0db6))
+
+
+### Features
+
+* **audio-checks:** check a song against the music standard before uploading it ([a9ff173](https://github.com/mini-app-polis/deejaytools-com/commit/a9ff173556daeeadd22e2b707b56dc4d9b490fcc))
+
 # [2.78.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.77.1...v2.78.0) (2026-12-09)
 
 
