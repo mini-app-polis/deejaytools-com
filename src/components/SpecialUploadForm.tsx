@@ -16,7 +16,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormMessage } 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DIVISION_NAME_MAX, OTHER_DIVISION, type ApiTeam } from "@/schemas";
+import { DIVISION_NAME_MAX, OTHER_DIVISION, TEXT_MAX, type ApiTeam } from "@/schemas";
 import { toastFirstError } from "@/lib/formErrors";
 import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
@@ -251,6 +251,7 @@ export default function SpecialUploadForm() {
                 <FormControl>
                   <Input
                     id="special-group-name"
+                    maxLength={TEXT_MAX.name}
                     {...field}
                     placeholder="Enter the group name"
                     required
@@ -266,6 +267,7 @@ export default function SpecialUploadForm() {
           <Label htmlFor="special-routine">Routine / Song name</Label>
           <Input
             id="special-routine"
+            maxLength={TEXT_MAX.title}
             {...register("routineName")}
             placeholder="Optional — recommended"
           />
@@ -274,6 +276,7 @@ export default function SpecialUploadForm() {
           <Label htmlFor="special-descriptor">Personal descriptor</Label>
           <Input
             id="special-descriptor"
+            maxLength={TEXT_MAX.title}
             {...register("descriptor")}
             placeholder="e.g. 98%, -2%, v3, 2026-02-01"
           />

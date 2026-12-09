@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
-import { type ApiEvent } from "@/schemas";
+import { type ApiEvent, TEXT_MAX } from "@/schemas";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
@@ -369,6 +369,7 @@ export default function AdminEventsSection({ open }: { open: boolean }) {
                       <label htmlFor="ev-name" className={FIELD_LABEL_CLASS}>Name</label>
                       <FormControl>
                         <input id="ev-name"
+                          maxLength={TEXT_MAX.title}
                           className={FIELD_INPUT_CLASS}
                           {...field}
                           autoFocus

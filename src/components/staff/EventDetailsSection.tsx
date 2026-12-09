@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import type { ApiEvent } from "@/schemas";
+import { TEXT_MAX, type ApiEvent } from "@/schemas";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
 
 const eventDetailsSchema = z
@@ -121,7 +121,7 @@ export default function EventDetailsSection({
                   <FormItem className="space-y-0">
                     <label htmlFor="ev-name" className={FIELD_LABEL_CLASS}>Name</label>
                     <FormControl>
-                      <input id="ev-name" className={FIELD_INPUT_CLASS} {...field} />
+                      <input id="ev-name" maxLength={TEXT_MAX.title} className={FIELD_INPUT_CLASS} {...field} />
                     </FormControl>
                     <FormMessage className="mt-1" />
                   </FormItem>

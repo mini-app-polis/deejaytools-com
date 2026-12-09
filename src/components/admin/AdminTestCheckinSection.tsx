@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { TEXT_MAX } from "@/schemas";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -209,7 +210,7 @@ export default function AdminTestCheckinSection({ open }: { open: boolean }) {
                     <FormItem className="space-y-0">
                       <label htmlFor="tc-leader-first-name" className={FIELD_LABEL_CLASS}>Leader first name</label>
                       <FormControl>
-                        <input id="tc-leader-first-name" className={FIELD_INPUT_CLASS} {...field} />
+                        <input id="tc-leader-first-name" maxLength={TEXT_MAX.name} className={FIELD_INPUT_CLASS} {...field} />
                       </FormControl>
                       <FormMessage className="mt-1" />
                     </FormItem>
@@ -222,7 +223,7 @@ export default function AdminTestCheckinSection({ open }: { open: boolean }) {
                     <FormItem className="space-y-0">
                       <label htmlFor="tc-leader-last-name" className={FIELD_LABEL_CLASS}>Leader last name</label>
                       <FormControl>
-                        <input id="tc-leader-last-name" className={FIELD_INPUT_CLASS} {...field} />
+                        <input id="tc-leader-last-name" maxLength={TEXT_MAX.name} className={FIELD_INPUT_CLASS} {...field} />
                       </FormControl>
                       <FormMessage className="mt-1" />
                     </FormItem>
@@ -237,7 +238,7 @@ export default function AdminTestCheckinSection({ open }: { open: boolean }) {
                     <FormItem className="space-y-0">
                       <label htmlFor="tc-follower-first-name" className={FIELD_LABEL_CLASS}>Follower first name</label>
                       <FormControl>
-                        <input id="tc-follower-first-name" className={FIELD_INPUT_CLASS} {...field} />
+                        <input id="tc-follower-first-name" maxLength={TEXT_MAX.name} className={FIELD_INPUT_CLASS} {...field} />
                       </FormControl>
                       <FormMessage className="mt-1" />
                     </FormItem>
@@ -250,7 +251,7 @@ export default function AdminTestCheckinSection({ open }: { open: boolean }) {
                     <FormItem className="space-y-0">
                       <label htmlFor="tc-follower-last-name" className={FIELD_LABEL_CLASS}>Follower last name</label>
                       <FormControl>
-                        <input id="tc-follower-last-name" className={FIELD_INPUT_CLASS} {...field} />
+                        <input id="tc-follower-last-name" maxLength={TEXT_MAX.name} className={FIELD_INPUT_CLASS} {...field} />
                       </FormControl>
                       <FormMessage className="mt-1" />
                     </FormItem>

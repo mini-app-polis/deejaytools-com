@@ -21641,6 +21641,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Shared",
             "type": "array"
           },
@@ -21649,6 +21650,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 50,
             "title": "Own",
             "type": "array"
           }

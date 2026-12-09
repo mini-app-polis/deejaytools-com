@@ -22,6 +22,7 @@ import {
   DIVISION_NAME_MAX,
   OTHER_DIVISION,
   ROUND_SPLIT_DIVISION,
+  TEXT_MAX,
   SUBMISSION_ROUNDS,
   type ApiManagedPartnership,
   type ApiPartner,
@@ -512,11 +513,11 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
         )}
         <div className="space-y-2">
           <Label htmlFor="song-routine">Routine / Song name</Label>
-          <Input id="song-routine" {...register("routineName")} placeholder="Optional — recommended" />
+          <Input id="song-routine" maxLength={TEXT_MAX.title} {...register("routineName")} placeholder="Optional — recommended" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="song-descriptor">Personal descriptor</Label>
-          <Input id="song-descriptor" {...register("descriptor")} placeholder="e.g. 98%, -2%, v3, 2026-02-01" />
+          <Input id="song-descriptor" maxLength={TEXT_MAX.title} {...register("descriptor")} placeholder="e.g. 98%, -2%, v3, 2026-02-01" />
         </div>
         <FormField
           control={form.control}
