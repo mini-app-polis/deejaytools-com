@@ -1,3 +1,12 @@
+# [2.75.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.74.0...v2.75.0) (2026-12-09)
+
+
+### Features
+
+* **events:** add the page where organizers buy an event ([9ca1572](https://github.com/mini-app-polis/deejaytools-com/commit/9ca1572035f3705a11881ff6d00a3878ebba66bf))
+* **events:** say how far an event manager can move the dates ([56bce23](https://github.com/mini-app-polis/deejaytools-com/commit/56bce233dd745af62b0681c138da87aa9c5cee8e))
+* **site:** add terms of sale, refund policy and privacy pages ([9cc9199](https://github.com/mini-app-polis/deejaytools-com/commit/9cc919947745d74af60318bbef96bed7f7366be8))
+
 # [2.74.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.73.0...v2.74.0) (2026-12-08)
 
 
