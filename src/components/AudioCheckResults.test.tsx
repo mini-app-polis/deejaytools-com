@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { EXPORT_TIP, FIX_LINES } from "@/lib/audioChecks";
+import {
+  type ApiAudioCheck,
+  type ApiAudioCheckRule,
+  ApiAudioCheckSchema,
+} from "@/schemas";
+import AudioCheckResults from "./AudioCheckResults";
+
+function rule(over: Partial<ApiAudioCheckRule> & { rule_id: string }): ApiAudioCheckRule {
+  return {
+    label: over.rule_id,
+    status: "pass",
+    severity: "flag",
+    check: "equals",
+    measured: null,
+    value: null,
+    tolerance: null,
+    unit: null,
+    ...over,
+  };
+}
+
+const PASSING: ApiAudioCheckRule[] = [
+  rule({ rule_id: "format", label: "File format", check: "known_format", measured: "wav" }),
+  rule({ rule_id: "extension", label: "File extension", check: "extension_matches", measured: "wav" }),
+  rule({ rule_id: "sample_rate_lossless", label: "Sample rate", measured: 48000, value: 48000, unit: "Hz" }),
+  rule({ rule_id: "bit_depth", label: "Bit depth", measured: 24, value: 24, unit: "bit" }),
+  rule({
+    rule_id: "integrated_loudness",
+    label: "Integrated loudness",
+    check: "within",
+    measured: -16.2,
+    value: -16,
+    tolerance: 1,
+    unit: "LUFS",
+  }),
+  rule({ rule_id: "true_peak", label: "True peak", check: "at_most", measured: -1.4, value: -1, unit: "dBTP" }),
+];
+
+function check(over: Partial<ApiAudioCheck> = {}): ApiAudioCheck {
+  // Parsed, so every fixture is a shape the API could send.
+  return ApiAudioCheckSchema.parse({
+    status: "checked",
+    checked_at: 1700000000000,
+    error: null,
+    standard_version: "2027.1",
+    format_id: "wav",
+    flagged: 0,
+    rules: PASSING,
+    measurements: { codec: "pcm_s24le" },
+    ai: {
+      status: "checked",
+      response: {
+        prediction: "Human Made",
+        probability_ai_generated: 3.4,
+        confidence_score: 91.2,
+      },
+      error: null,
+    },
+    ...over,
+  });
+}
+
+function item(label: string): HTMLElement {
+  const li = screen.getByText(label).closest("li");
+  if (!li) throw new Error(`no row for ${label}`);
+  return li;
+}
+
+describe("AudioCheckResults", () => {
+  it("shows every rule meeting the standard, with its target and the file's value", () => {
+    render(<AudioCheckResults check={check()} />);
+
+    expect(screen.getByText("Meets the music standard.")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(PASSING.length);
+    const rate = within(item("Sample rate"));
+    expect(rate.getByText("Meets")).toBeTruthy();
+    expect(rate.getByText("Target: 48 kHz · Yours: 48 kHz")).toBeTruthy();
+    expect(
+      within(item("Integrated loudness")).getByText(
+        "Target: -16 LUFS ± 1 · Yours: -16.2 LUFS"
+      )
+    ).toBeTruthy();
+    expect(
+      within(item("True peak")).getByText("Target: At most -1 dBTP · Yours: -1.4 dBTP")
+    ).toBeTruthy();
+    expect(
+      within(item("File extension")).getByText(
+        "Target: Matches the file's format · Yours: .wav"
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText(EXPORT_TIP)).toBeNull();
+    expect(screen.getByText(/Standard 2027\.1/)).toBeTruthy();
+  });
+
+  it("flags what misses the standard and says what to change", () => {
+    const rules = PASSING.map((r) =>
+      r.rule_id === "bit_depth"
+        ? { ...r, status: "flag" as const, measured: 16 }
+        : r.rule_id === "true_peak"
+          ? { ...r, status: "flag" as const, measured: 0.3 }
+          : r
+    );
+    render(
+      <AudioCheckResults
+        check={check({ rules, flagged: 2 })}
+        guideUrl="https://example.test/guide"
+      />
+    );
+
+    expect(screen.getByText("2 things to check against the music standard.")).toBeTruthy();
+    const depth = within(item("Bit depth"));
+    expect(depth.getByText("Check")).toBeTruthy();
+    expect(depth.getByText("Target: 24-bit · Yours: 16-bit")).toBeTruthy();
+    expect(depth.getByText(FIX_LINES.bit_depth)).toBeTruthy();
+    expect(within(item("True peak")).getByText(FIX_LINES.true_peak)).toBeTruthy();
+    expect(within(item("Sample rate")).queryByText(FIX_LINES.sample_rate_lossless)).toBeNull();
+    expect(screen.getByText(/Export again from your original project/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Read the music guide" }).getAttribute("href")
+    ).toBe("https://example.test/guide");
+    expect(screen.getByText(/your song is accepted either way/)).toBeTruthy();
+  });
+
+  it("says when there is one thing to check, and leaves out the guide link without one", () => {
+    const rules = PASSING.map((r) =>
+      r.rule_id === "true_peak" ? { ...r, status: "flag" as const } : r
+    );
+    render(<AudioCheckResults check={check({ rules, flagged: 1 })} guideUrl={null} />);
+
+    expect(screen.getByText("1 thing to check against the music standard.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("shows a value that could not be measured as such", () => {
+    const rules = PASSING.map((r) =>
+      r.rule_id === "bit_depth" ? { ...r, status: "unmeasured" as const, measured: null } : r
+    );
+    render(<AudioCheckResults check={check({ rules })} />);
+
+    const depth = within(item("Bit depth"));
+    expect(depth.getAllByText("Not measured")).toHaveLength(1);
+    expect(depth.getByText("Target: 24-bit · Yours: Not measured")).toBeTruthy();
+  });
+
+  it("says a file that could not be checked could not be checked", () => {
+    render(
+      <AudioCheckResults
+        check={check({ status: "error", error: "download failed", rules: [], flagged: 0 })}
+      />
+    );
+
+    expect(screen.getByText("This file could not be checked.")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText("download failed")).toBeNull();
+  });
+
+  it("says a song not checked yet will be", () => {
+    render(
+      <AudioCheckResults
+        check={check({ status: "pending", checked_at: null, rules: [], ai: null })}
+      />
+    );
+
+    expect(screen.getByText(/Not checked yet/)).toBeTruthy();
+    expect(screen.queryByLabelText("AI detection")).toBeNull();
+  });
+
+  it("shows SH Labs' result as information", () => {
+    render(<AudioCheckResults check={check()} />);
+
+    const ai = within(screen.getByLabelText("AI detection"));
+    expect(
+      ai.getByText("Human Made · AI probability 3% · confidence 91%")
+    ).toBeTruthy();
+    expect(ai.getByText(/never affects your song/)).toBeTruthy();
+  });
+
+  it.each([
+    ["opted_out", "Not checked: you chose not to send this file."],
+    ["not_asked", "Not checked."],
+    ["not_configured", "Not checked yet."],
+    ["error", "The AI check could not be completed."],
+  ] as const)("explains an AI result of %s", (status, text) => {
+    render(
+      <AudioCheckResults check={check({ ai: { status, response: null, error: null } })} />
+    );
+
+    expect(within(screen.getByLabelText("AI detection")).getByText(text)).toBeTruthy();
+  });
+});
