@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goHome, reloadPage } from "./pageNavigation";
+import { goHome, leaveFor, reloadPage } from "./pageNavigation";
 
 describe("pageNavigation", () => {
   const original = window.location;
@@ -25,5 +25,11 @@ describe("pageNavigation", () => {
     const location = stubLocation();
     goHome();
     expect(location.assign).toHaveBeenCalledWith("/");
+  });
+
+  it("leaveFor goes to another site", () => {
+    const location = stubLocation();
+    leaveFor("https://pay.example.test/1");
+    expect(location.assign).toHaveBeenCalledWith("https://pay.example.test/1");
   });
 });

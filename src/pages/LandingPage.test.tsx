@@ -26,6 +26,9 @@ vi.mock("@clerk/clerk-react", () => ({
   ),
 }));
 
+let price: string | null = null;
+vi.mock("@/hooks/useEventOffer", () => ({ useEventOffer: () => ({ loading: false, price }) }));
+
 import LandingPage from "./LandingPage";
 
 function renderPage() {
@@ -38,6 +41,7 @@ function renderPage() {
 
 beforeEach(() => {
   signedIn = false;
+  price = null;
 });
 
 describe("LandingPage — hero", () => {
@@ -79,6 +83,20 @@ describe("LandingPage — entry-point cards", () => {
       expect(anchor).not.toBeNull();
       expect(anchor!.getAttribute("href")).toBe(href);
     }
+  });
+
+  it("links organizers to adding an event only while one can be bought", () => {
+    const { unmount } = renderPage();
+    expect(screen.queryByText("Add your event")).toBeNull();
+    unmount();
+    price = "$99";
+    renderPage();
+    expect(screen.getByText("Add your event").closest("a")).toHaveAttribute("href", "/add-event");
+  });
+
+  it("has the footer", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 
   it("uses the Sign in required eyebrow on auth cards", () => {

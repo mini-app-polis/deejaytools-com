@@ -212,6 +212,42 @@ export const ApiEventSchema = z.object({
 });
 export type ApiEvent = z.infer<typeof ApiEventSchema>;
 
+/** What buying an event costs (GET /v1/event-purchases/offer); amounts are in cents. */
+export const ApiEventOfferSchema = z.object({
+  available: z.boolean(),
+  amount: z.number().nullable(),
+  currency: z.string().nullable(),
+});
+export type ApiEventOffer = z.infer<typeof ApiEventOfferSchema>;
+
+/** One of the caller's event purchases. Whether it is paid is Stripe's word, through the API. */
+export const ApiEventPurchaseSchema = z.object({
+  id: z.string(),
+  /** pending: not paid, or the payment is still being confirmed. */
+  status: z.enum(["pending", "paid", "failed", "expired", "refunded", "disputed"]),
+  name: z.string(),
+  start_date: z.string(),
+  end_date: z.string(),
+  timezone: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  amount_paid: z.number().nullable(),
+  /** Stripe's payment page; null once it cannot be paid there. */
+  checkout_url: z.string().nullable(),
+  /** The event it made; null until paid, and once that event is deleted. */
+  event_id: z.string().nullable(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+export type ApiEventPurchase = z.infer<typeof ApiEventPurchaseSchema>;
+
+export const startEventPurchaseBodySchema = z.object({
+  name: z.string().min(1),
+  start_date: z.string(),
+  end_date: z.string(),
+  timezone: z.string(),
+});
+
 export const ApiSessionDivisionSchema = z.object({
   id: z.string(),
   division_name: z.string(),

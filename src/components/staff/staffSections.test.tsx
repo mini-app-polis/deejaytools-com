@@ -689,6 +689,19 @@ describe("EventDetailsSection", () => {
     });
   });
 
+  it("says how far the dates can move, and shows the API's refusal past that", async () => {
+    const refusal = "An event can move at most 30 days from its initial dates. Ask an admin to move it further.";
+    apiPatch.mockRejectedValue(new Error(refusal));
+    const onUpdated = vi.fn();
+    inRouter(<EventDetailsSection event={event} onUpdated={onUpdated} />);
+    expect(screen.getByText(/can move the dates up to 30 days/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2031-06-05" } });
+    fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2031-06-07" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(toastError).toHaveBeenLastCalledWith(refusal));
+    expect(onUpdated).not.toHaveBeenCalled();
+  });
+
   it("offers no season year field, and leaves the season out of the update", async () => {
     apiPatch.mockResolvedValue(event);
     inRouter(<EventDetailsSection event={event} onUpdated={vi.fn()} />);

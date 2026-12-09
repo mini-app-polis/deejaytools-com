@@ -854,6 +854,40 @@ describe("contract", () => {
     await expectForbidden(call(as, endpoints.events.staff, { params: { id: state.eventId! } }));
   });
 
+  // Up to Stripe's page, and never past it: no payment, so no event. Without
+  // Stripe's test keys on the dev API buying is off, which it must say itself.
+  it("event purchases", async () => {
+    const offer = await ledger.hit(endpoints.eventPurchases.offer);
+    // The same details on every run: an unpaid purchase is picked up again
+    // rather than piling up.
+    const body = {
+      name: `${RUN_PREFIX} purchase`,
+      start_date: "2035-06-01",
+      end_date: "2035-06-03",
+      timezone: "America/Chicago",
+    };
+    const as = dancer!.client;
+    if (!offer.available) {
+      expect(offer).toEqual({ available: false, amount: null, currency: null });
+      await expect(call(as, endpoints.eventPurchases.start, { body })).rejects.toMatchObject({ status: 409 });
+      ledger.skip(endpoints.eventPurchases.start, "Stripe is not set up on the dev API");
+      ledger.skip(endpoints.eventPurchases.get, "Stripe is not set up on the dev API");
+    } else {
+      const started = await call(as, endpoints.eventPurchases.start, { body });
+      expect(started).toMatchObject({ ...body, status: "pending", amount: offer.amount, event_id: null });
+      expect(new URL(started.checkout_url!).hostname).toBe("checkout.stripe.com");
+      expect((await call(as, endpoints.eventPurchases.start, { body })).id).toBe(started.id);
+      expect(await call(as, endpoints.eventPurchases.get, { params: { id: started.id } })).toEqual(started);
+      // Nobody else's, an admin's included.
+      await expect(call(api, endpoints.eventPurchases.get, { params: { id: started.id } })).rejects.toMatchObject({
+        status: 404,
+      });
+      ledger.mark(endpoints.eventPurchases.start);
+      ledger.mark(endpoints.eventPurchases.get);
+    }
+    expect(await ledger.hit(endpoints.eventPurchases.list)).toEqual([]);
+  });
+
   it("the user's own lists", async () => {
     await ledger.hit(endpoints.songs.list);
     await ledger.hit(endpoints.checkins.mine);
@@ -1060,6 +1094,12 @@ describe("contract", () => {
       const list = await call(as, endpoints.events.staff, { params: { id: eventId } });
       expect(list.filter((s) => s.user_id === staffId).map((s) => s.role).sort()).toEqual(["coordinator", "event-manager"]);
       await expectForbidden(call(as, endpoints.events.staff, { params: { id: other.id } }));
+      // An event manager moves the dates (yesterday to tomorrow) only so far; a refusal changes nothing.
+      const moveTo = (days: number) => ({ params: { id: eventId }, body: { end_date: dateIn(TIMEZONE, days) } });
+      expect((await call(as, endpoints.events.update, moveTo(20))).end_date).toBe(dateIn(TIMEZONE, 20));
+      await expectForbidden(call(as, endpoints.events.update, moveTo(60)));
+      expect((await call(as, endpoints.events.get, { params: { id: eventId } })).end_date).toBe(dateIn(TIMEZONE, 20));
+      await call(as, endpoints.events.update, moveTo(1));
     } finally {
       await ledger.hit(endpoints.events.revokeStaff, role("event-manager"));
     }

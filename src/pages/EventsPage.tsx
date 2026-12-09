@@ -7,6 +7,7 @@ import LinkCard from "@/components/LinkCard";
 import QueryError from "@/components/QueryError";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEventOffer } from "@/hooks/useEventOffer";
 import { compareEventChrono } from "@/lib/chronoSort";
 import { formatEventDateRange, parseCalendarDate } from "@/lib/eventDates";
 import { eventPagePath, eventSlugs } from "@/lib/eventSlug";
@@ -41,6 +42,7 @@ export default function EventsPage() {
   // rather than a new per-event round trip.
   // Events and sessions load independently: a sessions failure keeps the
   // events listed, without floor-trial counts, and says why.
+  const offer = useEventOffer();
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const sessionsQuery = useEndpointQuery(endpoints.sessions.list);
   const events = eventsQuery.data ?? null;
@@ -80,6 +82,14 @@ export default function EventsPage() {
             How this works →
           </Link>
         </p>
+        {offer.price !== null && (
+          <p className="text-sm text-muted-foreground mt-1">
+            Running an event?{" "}
+            <Link to="/add-event" className="text-primary underline underline-offset-2">
+              Add your event →
+            </Link>
+          </p>
+        )}
       </div>
 
       {eventsQuery.error && !events && (

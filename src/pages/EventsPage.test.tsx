@@ -133,6 +133,18 @@ describe("EventsPage", () => {
     expect(screen.getAllByText("Winter Championship").length).toBeGreaterThan(0);
   });
 
+  it.each([
+    [true, { available: true, amount: 9900, currency: "usd" }],
+    [false, { available: false, amount: null, currency: null }],
+  ])("links to adding an event: %s", async (shown, offer) => {
+    apiGet.mockImplementation((path: string) =>
+      Promise.resolve(path === "/v1/event-purchases/offer" ? offer : [])
+    );
+    renderPage();
+    await screen.findByText(/No current or upcoming events/);
+    await waitFor(() => expect(screen.queryAllByRole("link", { name: /Add your event/ })).toHaveLength(shown ? 1 : 0));
+  });
+
   it("shows 'no events' empty state when API returns empty array", async () => {
     apiGet.mockImplementation((path: string) => {
       if (path === "/v1/events") return Promise.resolve([]);

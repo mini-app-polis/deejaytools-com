@@ -70,6 +70,8 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `help/HelpOnTheFloorPage.tsx` | `/how-it-works/on-the-floor` |
 | `help/TroubleshootingPage.tsx` | `/how-it-works/troubleshooting` |
 | `FeedbackPage.tsx` | `/feedback` |
+| `AddEventPage.tsx` | `/add-event` — buying an event |
+| `legal/TermsPage.tsx`, `legal/RefundsPage.tsx`, `legal/PrivacyPage.tsx` | `/terms`, `/refunds`, `/privacy` |
 | `MyContentPage.tsx` | `/my-content` |
 | `MyProfilePage.tsx` | `/my-profile` |
 | `SongsPage.tsx` | `/songs` (legacy) |
@@ -90,7 +92,9 @@ One default-export component per route. Pages orchestrate fetching, local state,
 
 | Area | Purpose |
 |------|---------|
-| `Layout.tsx` | Shell: `NavBar`, `<Outlet />`, `AuthSync` (signed-in only) |
+| `SiteFooter.tsx` | The links to the legal pages and to the feedback form (Contact), at the bottom of `Layout` and the landing page |
+| `LegalPage.tsx` | The shell of those pages. Their wording is the owner's: change it only with their approval, with the date it shows. `PrivacyPage` describes what the app and API store, show and send, so a change there may need one here |
+| `Layout.tsx` | Shell: `NavBar`, `<Outlet />`, `SiteFooter`, `AuthSync` (signed-in only) |
 | `NavBar.tsx` | Primary nav + admin/manager sub-bars; "My events" and an Event staff sub-bar for event staff |
 | `AuthSync.tsx` | One-shot POST `/v1/auth/sync` after sign-in |
 | `RequireAuth.tsx` | Clerk signed-in gate |
@@ -103,6 +107,8 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `staff/` | Per-event staff portals: `StaffPortal` (shell + section tabs, and admins' "View as" switcher), `portalSections.tsx` (which sections each portal has) and one component per section |
 | `registrations/` | `RegistrationsPanel`: one event's registration list against its submissions (import, add, remove, link, handled, scratched), for the admin Registrations section and every staff portal's Registrations tab |
 | `djSongs/` | Music Reporting (api-deejaytools ADR-0016): `DjSongsSection`, **My DJ songs**, the songs the caller plans to play at an event, a list per contest, by round and heat (`ContestPicker`: a contest type and a division, each from the usual ones or Other with a name, and an optional round and heat number; the first two together are the API's `division`, such as "Novice JnJ"): import from DJ software (a file or a paste, read by `POST /v1/events/:id/dj-songs/parse`, reviewed and fixed row by row, title and artist swappable for the whole list, unread lines listed, `ImportRowsTable`). Each row has its own contest, round and heat, so one import covers several: taken from headings in the pasted list ("Novice JnJ", "Heat 2", or with a division of the event's own, "JJ Finals - Masters"), else from where the person already has that song, else picked, for every ticked song at once or on one and filled down (which leaves a round or heat a heading gave). Then the shared plan view, before the songs are applied as the whole list of every round among them: a contest's other rounds stay, and the review says which rounds are replaced (`replacedLists`); songs edited, removed or added by hand; each song shows other DJs' matching songs as text and a match level only, never who or which division, and the person's own songs planned twice, with where. A song with either has a border, as do the matches on All DJ songs: red for a likely or certain match, yellow for a possible one (`MATCH_STYLES`). **Check a song** at the top says whether a title, with or without its artist, is already on a list at the event, before it is added (`GET /v1/events/:id/dj-songs/check`), in the same terms. A round someone else has songs for too is pointed out on the list, in the import's plan and in the form that adds a song (`GET /v1/events/:id/dj-songs/round-shared`), never who, and stops nothing. An admin has a row above it to pick one of the event's DJs or event managers and keep that person's list for them instead. `AllDjSongsSection`, **All DJ songs**, for event managers: every DJ's songs, filtered by DJ and contest, the songs more than one DJ has, the songs one DJ has planned twice, possible matches included, with who and which contest, and the rounds more than one DJ has songs for, with who. Both staff pages leave past events out unless **Show past events** is ticked. `lib/djSongs.ts` holds their plain helpers |
+| `addEvent/` | Buying an event (§4): `AddEventForm`, the details and the way to Stripe's page, and `PurchaseStatus`, how a purchase stands on the way back |
+| `TimezoneOptions.tsx` | An event's timezones as a `<select>`'s options, for the admin Events page and `AddEventForm`; a zone not in the list is kept |
 | `import/` | `ReconcilePlanView`: what re-importing a whole list will do (unchanged, renamed, added, removed), with renames that can be turned into a remove and an add; shared by every import that reconciles against the stored list |
 | `SongUploadForm.tsx` | Chunked upload form (self + managed variants) |
 | `SpecialUploadForm.tsx` | Portal-specific upload (Teams/Cabaret/etc.) |
@@ -122,6 +128,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | File | Purpose |
 |------|---------|
 | `useAuthMe.ts` | Reads the caller's `/v1/auth/me` record from the query cache, keyed by Clerk user id; exposes `me`, `loading`, `error`, `reload`, `isAdmin`, `eventRoles`. `useAuthMeQuery` is the raw query underneath (§5) |
+| `useEventOffer.ts` | The price of an event from the public `GET /v1/event-purchases/offer`, or null while none can be bought; every link to `/add-event` shows only with a price |
 | `useDivisions.ts` | Reads the competition divisions from the public `GET /v1/divisions` as a query, once per page load and shared by every caller; works before sign-in |
 | `useStaffEvents.ts` | Joins `eventRoles` to the shared events list query: each staff event with its richest role; a failed list keeps the portals and returns `error` |
 | `useLiveQueues.ts` | A session's three staff queues, polled every 8 s (§9), with `updatedAt`, `refreshFailed` and a manual `refresh` |
@@ -144,6 +151,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `floorTrials.ts` | Buckets sessions into active / upcoming / completed / cancelled and formats the counts |
 | `instrument.ts` | Sentry browser init (no-op without `SENTRY_DSN_DEEJAYTOOLS`) |
 | `logger.ts` | Structured console logger; `error` also forwards to Sentry |
+| `money.ts` | An amount in cents as a price (`$99`) |
 | `personSearch.ts` | Minimum length, debounce and labels for the event people search |
 | `seasonYear.ts` | Default season year from a date (seasons roll over on October 1) |
 | `sessionForm.ts` | The session form's schema (one rule set for admin and staff), its starting values and the API payload built from it |
@@ -166,7 +174,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 
 ### Bundle chunks
 
-`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager and per-event staff pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
+`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager, per-event staff, Add your event and legal pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
 
 Measure with a Clerk publishable key set (any `pk_test_…`, as CI does): without one `main.tsx` throws before rendering, the bundler drops the app as unreachable, and the reported sizes are not the real bundle's.
 
@@ -281,6 +289,8 @@ Defined in `pages/App.tsx`. Pattern: public landing **outside** `Layout`; everyt
 | `/how-it-works/on-the-floor` | — | `HelpOnTheFloorPage` | Public guide topic |
 | `/how-it-works/troubleshooting` | — | `TroubleshootingPage` | Public error-message lookup |
 | `/feedback` | — | `FeedbackPage` | Public contact form |
+| `/terms`, `/refunds`, `/privacy` | — | `TermsPage`, `RefundsPage`, `PrivacyPage` | Public; linked from the footer, and the first two from the Add your event form |
+| `/add-event` | — | `AddEventPage` | Public; asks for sign-in before its form. Stripe returns buyers here (below) |
 | `/my-content` | `RequireAuth` | `MyContentPage` | |
 | `/my-profile` | `RequireAuth` | `MyProfilePage` | |
 | `/songs` | `RequireAuth` | `SongsPage` | Legacy |
@@ -320,6 +330,14 @@ The **staff pages** (`/staff/:section`, `pages/StaffSectionPage.tsx`) are one pa
 - **Event manager** — the DJ sections, with adding pool songs to the event's FX music, uploading FX for the event only (`components/FxUploadForm.tsx`, shared with the pool page; never in the pool, deleted when removed from the event), keeping the event's own FX categories and sub-categories for those uploads (`components/FxCategoriesCard.tsx`) and removing them, plus changing the event's sessions (create, edit, status, divisions, delete; a status change takes an explicit Apply and cancelling asks first, through `SessionStatusControl`, which the admin Sessions section shares) and its registration list, editing and deleting the event, and its staff list, with grant and revoke for coordinator and DJ (`/v1/events/:id/staff`). Granting event manager and creating events stay with admins: the admin Events section's **Managers** dialog (`admin/AdminEventManagersDialog.tsx`) grants and revokes `event-manager` through the same staff routes, picking from every user.
 
 The section list for each portal is in `components/staff/portalSections.tsx`; a section's slug is its URL (`/events/:eventId/dj/queue`). Check in for, upload for and staff grant pick the person with `components/staff/PersonPicker.tsx`, which searches `GET /v1/events/:id/people?q=` (two characters or more, debounced). It finds only people already connected to the event (a submission, a check-in or queue entry in one of its sessions, or a staff grant), so granting staff to someone new to the event, or uploading for a dancer with no link to it yet, needs an admin.
+
+### Buying an event
+
+`/add-event` (api-deejaytools ADR-0017) says what an event gets and costs, takes its details, and sends the buyer to Stripe's payment page. `GET /v1/event-purchases/offer` decides whether anything is on sale; without a price there is no form, and no link to the page on `/` or `/events`.
+
+Stripe sends the buyer back with `?purchase=<id>`, and `&cancelled=1` when they turned back. **The address proves nothing about the payment.** `PurchaseStatus` shows what `GET /v1/event-purchases/:id` says, asking again while it is `pending` (§9). Once it is `paid` it refetches `auth.me` and the events list, so My events and the manage page know the new role without signing in again, and only then links to the event.
+
+Nothing entered is kept in the browser: the unpaid purchase holds it. Its details fill the form in, and sending them unchanged leads back to the same payment page.
 
 ### Admin / manager sections — keeping URL, tabs, and nav in sync
 
@@ -577,7 +595,7 @@ expect(apiGet).toHaveBeenCalledWith("/v1/sessions/s1");
 
 ## 9. Polling and refresh cadence
 
-Three screens poll on an interval. **Do not shorten these casually** — they trade API load against freshness.
+Four screens poll on an interval. **Do not shorten these casually** — they trade API load against freshness.
 
 Polling is TanStack Query's `refetchInterval` (ADR-0003). A background refetch never brings a skeleton back, because `isLoading` is true only with no data, and a failed one leaves the last data on screen.
 
@@ -588,6 +606,10 @@ The session (`sessions.get`) and its public queues (`queue.active`, `queue.waiti
 **Why 60s:** Attendees watching the queue on their phone do not need sub-second updates. Floor trials span hours; a one-minute lag is acceptable and keeps hundreds of open tabs from hammering queue endpoints.
 
 A failed refresh shows `Couldn't refresh the queue; it may be out of date` with **Retry now**, without blocking the page. The check-in clock (`now`) ticks on its own timer at the window's next edge; it does not fetch.
+
+### `PurchaseStatus` (`/add-event?purchase=…`) — 3 seconds
+
+The purchase, only while it is `pending`: every 3 seconds (`CONFIRM_POLL_MS`) for the first minute, which nearly every payment is confirmed in, then every 15. It stops as soon as the purchase is settled.
 
 ### `LiveQueueSection` (staff portals and the manager's active sessions) — 8 seconds
 

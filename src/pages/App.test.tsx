@@ -27,6 +27,10 @@ vi.mock("./AddSongPage", () => ({ default: () => <p>AddSongPage</p> }));
 vi.mock("./SongsPage", () => ({ default: () => <p>SongsPage</p> }));
 vi.mock("./FeedbackPage", () => ({ default: () => <p>FeedbackPage</p> }));
 vi.mock("./MyEventsPage", () => ({ default: () => <p>MyEventsPage</p> }));
+vi.mock("./AddEventPage", () => ({ default: () => <p>AddEventPage</p> }));
+vi.mock("./legal/TermsPage", () => ({ default: () => <p>TermsPage</p> }));
+vi.mock("./legal/RefundsPage", () => ({ default: () => <p>RefundsPage</p> }));
+vi.mock("./legal/PrivacyPage", () => ({ default: () => <p>PrivacyPage</p> }));
 vi.mock("./AdminPage", () => ({ default: () => <p>AdminPage</p> }));
 vi.mock("./ManagerPage", () => ({ default: () => <p>ManagerPage</p> }));
 vi.mock("./CoordinatorPortalPage", () => ({ default: () => <p>CoordinatorPortalPage</p> }));
@@ -126,6 +130,17 @@ describe("App routes", () => {
     expect(guard).toHaveAttribute("data-role", role);
     expect(guard).toHaveAttribute("data-event", "e1");
     expect(await screen.findByText(page)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/add-event", "AddEventPage"],
+    ["/terms", "TermsPage"],
+    ["/refunds", "RefundsPage"],
+    ["/privacy", "PrivacyPage"],
+  ])("loads %s for anyone", async (path, page) => {
+    renderAt(path);
+    expect(await screen.findByText(page)).toBeInTheDocument();
+    expect(screen.queryByTestId("require-auth")).toBeNull();
   });
 
   it("shows the route fallback while a lazy page loads", async () => {

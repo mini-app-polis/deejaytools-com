@@ -39,7 +39,8 @@ type EventDetailsValues = z.output<typeof eventDetailsSchema>;
  * Edit or delete the event: PATCH and DELETE /v1/events/:id, as the admin
  * Events page sends them, for this event only. Creating events and setting
  * the season year stay with the admins: the season year is not shown to
- * event staff, and the PATCH leaves it as it is.
+ * event staff, and the PATCH leaves it as it is. The API refuses an event
+ * manager's dates too far from the event's initial ones, and says so.
  */
 export default function EventDetailsSection({
   event,
@@ -154,6 +155,10 @@ export default function EventDetailsSection({
                   )}
                 />
               </div>
+              <p className="text-sm text-muted-foreground">
+                Event managers can move the dates up to 30 days from where they were first set. Ask an admin to move
+                them further.
+              </p>
               <FormField
                 control={form.control}
                 name="timezone"

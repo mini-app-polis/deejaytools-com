@@ -37,12 +37,12 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // Dancers check in from their phones: their journey runs again on a
-    // phone-sized screen. Pixel 7 is Chromium, so no other browser to install.
+    // Dancers check in from their phones, and organizers buy from theirs:
+    // those journeys run again on a phone-sized screen. Pixel 7 is Chromium, so no other browser to install.
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      testMatch: ["**/dancer.e2e.ts", "**/sign-in.e2e.ts"],
+      testMatch: ["**/add-event.e2e.ts", "**/dancer.e2e.ts", "**/sign-in.e2e.ts"],
     },
   ],
 });

@@ -1,6 +1,8 @@
 import { SignInButton, SignedIn, SignedOut } from "@clerk/clerk-react";
 import { Link } from "react-router-dom";
 import NavBar from "@/components/NavBar";
+import SiteFooter from "@/components/SiteFooter";
+import { useEventOffer } from "@/hooks/useEventOffer";
 import { cn } from "@/lib/utils";
 import { CLICKABLE_CARD_CLASS } from "@/lib/clickable";
 
@@ -83,7 +85,18 @@ const CARD_BOX_CLASS = cn(
   CLICKABLE_CARD_CLASS
 );
 
+/** For organizers; shown only while an event can be bought. */
+const ADD_EVENT_CARD: PublicCard = {
+  kind: "public",
+  to: "/add-event",
+  eyebrow: "For organizers",
+  title: "Add your event",
+  body: "Run your own event's floor trials and music here. See what you get and what it costs.",
+};
+
 export default function LandingPage() {
+  const { price } = useEventOffer();
+  const cards = price === null ? CARDS : [...CARDS, ADD_EVENT_CARD];
   return (
     <div className="min-h-screen bg-background text-foreground">
       <NavBar />
@@ -115,7 +128,7 @@ export default function LandingPage() {
         <section className="py-10 sm:py-14">
           <SectionLabel>Where do you want to go?</SectionLabel>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {CARDS.map((card) =>
+            {cards.map((card) =>
               card.kind === "auth" ? (
                 <AuthCardLink key={card.to} card={card} />
               ) : (
@@ -128,6 +141,8 @@ export default function LandingPage() {
         </section>
 
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

@@ -485,7 +485,7 @@
           "events"
         ],
         "summary": "Update an event",
-        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs and event managers.",
+        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs and event managers. An event manager may move the first and last day at most 30 days from the event's initial ones (403 past that); an admin may move them anywhere, and the dates an admin sets become the initial ones.",
         "operationId": "patch_event_v1_events__id__patch",
         "parameters": [
           {
@@ -2626,6 +2626,287 @@
           },
           "404": {
             "description": "No such event, or the person is not connected to it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/event-purchases/offer": {
+      "get": {
+        "tags": [
+          "event-purchases"
+        ],
+        "summary": "What an event costs",
+        "description": "Intentionally public. The price of an event, and whether one can be bought now: not while Stripe is not set up or does not answer.",
+        "operationId": "get_offer_v1_event_purchases_offer_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/event-purchases": {
+      "post": {
+        "tags": [
+          "event-purchases"
+        ],
+        "summary": "Start buying an event",
+        "description": "Takes the event's details and answers a purchase with the address of the Stripe page to pay on (checkout_url). There is no event until the payment is confirmed. The price is Stripe's, never the request's. Starting again for the same event answers the same purchase while it can still be paid; for another, the earlier one is closed and expired. Requires deejaytools.event-purchases.write, which every signed-in person holds.",
+        "operationId": "start_purchase_v1_event_purchases_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the route's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buying is unavailable, or the caller's last payment is still being confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Stripe did not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPurchaseBody"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "event-purchases"
+        ],
+        "summary": "The caller's purchases",
+        "description": "The caller's own purchases, newest first. Requires deejaytools.event-purchases.read, which every signed-in person holds.",
+        "operationId": "list_purchases_v1_event_purchases_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the route's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/event-purchases/{id}": {
+      "get": {
+        "tags": [
+          "event-purchases"
+        ],
+        "summary": "One of the caller's purchases",
+        "description": "How a purchase stands. Someone else's is 404, as an unknown one. Requires deejaytools.event-purchases.read, which every signed-in person holds.",
+        "operationId": "get_purchase_v1_event_purchases__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Purchase id.",
+              "title": "Id"
+            },
+            "description": "Purchase id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the route's scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such one.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11866,6 +12147,48 @@
           }
         }
       }
+    },
+    "/v1/webhooks/stripe": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Stripe says something happened to a payment",
+        "description": "Called by Stripe only: refused without a valid Stripe-Signature over the body. Brings the event purchase it is about in line with Stripe: a confirmed payment creates the event and makes the buyer its event manager. Safe to deliver more than once. Not rate limited.",
+        "operationId": "stripe_webhook_v1_webhooks_stripe_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not signed by Stripe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Stripe did not answer; it delivers again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14951,6 +15274,64 @@
         "title": "MySongResponse",
         "description": "One entry."
       },
+      "OfferData": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Whether an event can be bought now."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Price in the currency's smallest unit (cents); null: unavailable."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO currency code, lower case; null: unavailable."
+          }
+        },
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "OfferData",
+        "description": "What buying an event costs, when it can be bought."
+      },
+      "OfferResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OfferData",
+            "description": "The offer."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "OfferResponse",
+        "description": "The offer."
+      },
       "OtherMatch": {
         "properties": {
           "level": {
@@ -15631,6 +16012,161 @@
         "title": "PlanSong",
         "description": "A song in an import plan."
       },
+      "PurchaseData": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Purchase id."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed",
+              "expired",
+              "refunded",
+              "disputed"
+            ],
+            "title": "Status",
+            "description": "pending (not paid, or being confirmed), paid, failed, expired, refunded or disputed."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Event name."
+          },
+          "start_date": {
+            "type": "string",
+            "title": "Start Date",
+            "description": "First day, YYYY-MM-DD, local."
+          },
+          "end_date": {
+            "type": "string",
+            "title": "End Date",
+            "description": "Last day, YYYY-MM-DD, local."
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "IANA timezone of the dates."
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Price before discounts, smallest unit."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO currency code, lower case."
+          },
+          "amount_paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paid",
+            "description": "What was paid; null: not paid."
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url",
+            "description": "Where to pay; null once it can no longer be paid there."
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id",
+            "description": "The event it made; null until paid, or once deleted."
+          },
+          "created_at": {
+            "type": "integer",
+            "title": "Created At",
+            "description": "Started, epoch ms."
+          },
+          "updated_at": {
+            "type": "integer",
+            "title": "Updated At",
+            "description": "Last updated, epoch ms."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "name",
+          "start_date",
+          "end_date",
+          "timezone",
+          "amount",
+          "currency",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PurchaseData",
+        "description": "One of the caller's purchases."
+      },
+      "PurchaseListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseData"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The purchases."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PurchaseListResponse",
+        "description": "The caller's purchases, newest first."
+      },
+      "PurchaseResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PurchaseData",
+            "description": "The purchase."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PurchaseResponse",
+        "description": "One purchase."
+      },
       "QueueDepth": {
         "properties": {
           "priority": {
@@ -15821,6 +16357,38 @@
         ],
         "title": "QueueListResponse",
         "description": "A queue, front first."
+      },
+      "Received": {
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "title": "Received",
+            "description": "Always true: it was dealt with.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Received",
+        "description": "What Stripe is told."
+      },
+      "ReceivedResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Received",
+            "description": "The answer."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ReceivedResponse",
+        "description": "The success envelope around ``Received``."
       },
       "RegistrationData": {
         "properties": {
@@ -19353,6 +19921,39 @@
           }
         },
         "title": "PatchRegistrationBody",
+        "type": "object"
+      },
+      "StartPurchaseBody": {
+        "description": "Body of ``POST /v1/event-purchases``: the event, as an admin would\ncreate it.",
+        "properties": {
+          "name": {
+            "description": "Event name.",
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "First day, YYYY-MM-DD, local.",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "end_date": {
+            "description": "Last day, YYYY-MM-DD, local.",
+            "title": "End Date",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "America/Chicago",
+            "description": "IANA timezone.",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "start_date",
+          "end_date"
+        ],
+        "title": "StartPurchaseBody",
         "type": "object"
       },
       "DivisionItem": {
