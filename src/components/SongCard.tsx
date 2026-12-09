@@ -1,3 +1,4 @@
+import AudioCheckBadge from "@/components/AudioCheckBadge";
 import { songLabel } from "@/lib/songLabel";
 import type { ApiSong } from "@/schemas";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,7 @@ export default function SongCard({ song: s, onDelete, showFile = false }: SongCa
         </p>
       </div>
       {showFile && s.shared_with_me && sharedBadge}
+      <AudioCheckBadge check={s.audio_check} title={songLabel(s)} />
       {showFile && s.original_filename?.trim() && (
         <p className="font-mono text-xs text-muted-foreground leading-snug break-all">
           <span className="text-muted-foreground text-xs not-italic">Uploaded: </span>

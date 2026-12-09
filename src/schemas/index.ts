@@ -477,6 +477,11 @@ export const ApiSongSchema = z.object({
    * in, but only the owner may edit or delete them.
    */
   shared_with_me: z.boolean(),
+  /**
+   * The song's audio check against the music standard, on the song list and
+   * single reads: the caller's own songs only, null for a shared song.
+   */
+  audio_check: ApiAudioCheckSchema.nullable().optional(),
 });
 export type ApiSong = z.infer<typeof ApiSongSchema>;
 
@@ -554,6 +559,8 @@ export const ApiAdminSongSchema = z.object({
   owner: ApiAdminSongOwnerSchema,
   /** Secondary owner — the partner record, if any. */
   partner: ApiAdminSongPartnerSchema.nullable(),
+  /** Every song's audio check, for admins (deejaytools.audio-checks.read). */
+  audio_check: ApiAudioCheckSchema.nullable().optional(),
 });
 export type ApiAdminSong = z.infer<typeof ApiAdminSongSchema>;
 

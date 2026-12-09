@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
+import AudioCheckBadge from "@/components/AudioCheckBadge";
 import QueryError from "@/components/QueryError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { formatTime } from "@/components/admin/adminShared";
@@ -172,6 +173,7 @@ export default function AdminSongsSection({ open }: { open: boolean }) {
                     {s.deleted_at && (
                       <Badge variant="destructive" className="text-xs font-normal">deleted</Badge>
                     )}
+                    <AudioCheckBadge check={s.audio_check} title={s.song_label} />
                   </div>
                   <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums shrink-0">
                     {formatTime(s.created_at)}

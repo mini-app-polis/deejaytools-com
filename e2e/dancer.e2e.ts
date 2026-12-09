@@ -265,6 +265,23 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       .filter({ has: page.getByRole("button", { name: "Remove", exact: true }) })
       .last();
 
+  await test.step("My Content shows the song's audio check", async () => {
+    await page.goto("/my-content");
+    // The song card naming the song and holding its own Delete button. The
+    // check may not have run yet; the badge is there either way.
+    const card = page
+      .locator("div")
+      .filter({ hasText: label })
+      .filter({ has: page.getByRole("button", { name: "Delete", exact: true }) })
+      .last();
+    await card.getByRole("button", { name: /^Audio check: .+\. Show details$/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Audio check" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("region", { name: "Audio check" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
   await test.step("My Content's Edit songs opens the event's submission page", async () => {
     await page.goto("/my-content");
     // The event card naming the event and holding its own Edit songs link.

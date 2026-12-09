@@ -733,6 +733,9 @@ describe("contract", () => {
     const songId = state.songId!;
     const song = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
     expect(song?.drive_file_id).toBeTruthy();
+    // The owner's own song carries its audio check (api-deejaytools
+    // ADR-0019): measured from the scheduler, so pending until then.
+    expect(["pending", "checked", "error"]).toContain(song?.audio_check?.status);
 
     const submission = await ledger.hit(endpoints.eventSongSubmissions.create, {
       body: { event_id: state.eventId!, song_id: songId },
@@ -852,6 +855,8 @@ describe("contract", () => {
     const as = dancer!.client;
     const shared = (await call(as, endpoints.songs.list)).find((s) => s.id === song.id);
     expect(shared).toMatchObject({ user_id: adminId, partner_id: partnerId, shared_with_me: true });
+    // A song's audio check is its owner's and admins' only.
+    expect(shared?.audio_check).toBeNull();
     const submissions = await call(as, endpoints.eventSongSubmissions.list, { params: { eventId } });
     expect(submissions.find((s) => s.id === submission.id)).toMatchObject({ song_id: song.id, can_withdraw: false });
     const everywhere = await call(as, endpoints.eventSongSubmissions.list);
