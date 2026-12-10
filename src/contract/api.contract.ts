@@ -664,6 +664,16 @@ describe("contract", () => {
   // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
   // an ISRC, never fetched by the API, and answered with every standard rule
   // unmeasured. Whatever SH Labs answers, the AI result has a status.
+  // The music standard is public (api-deejaytools ADR-0019): the web app's
+  // Music standard page is built from it.
+  it("the music standard, public", async () => {
+    const standard = await ledger.hit(endpoints.audioChecks.standard);
+    expect(standard.version).not.toBe("");
+    expect(standard.formats.map((f) => f.id)).toContain("wav");
+    const loudness = standard.rules.find((r) => r.id === "integrated_loudness");
+    expect(loudness).toMatchObject({ check: "within", unit: "LUFS" });
+  });
+
   it("audio check of a link, by SH Labs only", async () => {
     const check = await ledger.hit(endpoints.audioChecks.checkLink, { body: { link: "USRC17607839" } });
     expect(check.status).toBe("checked");

@@ -33,6 +33,15 @@ export default function HelpSubmittingMusicPage() {
             MP3, WAV, FLAC, or M4A.&rdquo;
           </p>
 
+          <p>
+            Every song is checked against the{" "}
+            <Link to="/how-it-works/music-standard" className="text-primary underline underline-offset-2">
+              music standard
+            </Link>
+            : format, loudness and peaks. A song that misses a rule is still accepted, and the check tells you what to
+            change.
+          </p>
+
           <HelpSubheading>Before you can upload</HelpSubheading>
           <p>
             Your name is required — it is captured when you sign up and you can change it on{" "}

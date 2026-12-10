@@ -5,7 +5,8 @@ import { Api, expect, signIn, silentWav, test } from "./fixtures";
  * standard (a second of silence as an 8-bit 8 kHz WAV, which the standard
  * flags for its sample rate and bit depth), then a song given as a link (an
  * ISRC), which SH Labs alone checks. The page has no AI opt-out, only a
- * disclosure. Neither is added to the dancer's songs.
+ * disclosure. The results link to the published music standard. Neither is
+ * added to the dancer's songs.
  */
 let api: Api;
 
@@ -40,6 +41,14 @@ test("check a song by file and by link without saving it", async ({ page }) => {
     await expect(results.getByRole("listitem").filter({ hasText: "Sample rate" })).toContainText("Check");
     await expect(results.getByRole("listitem").filter({ hasText: "Bit depth" })).toContainText("Check");
     await expect(page.getByLabel("AI detection")).toBeVisible();
+  });
+
+  await test.step("the results link to the published music standard", async () => {
+    await page.getByRole("link", { name: "Read the music standard" }).click();
+    await expect(page).toHaveURL(/\/how-it-works\/music-standard$/);
+    await expect(page.getByRole("heading", { level: 1, name: "The music standard" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "Integrated loudness" })).toBeVisible();
+    await page.goto("/check-song");
   });
 
   await test.step("check a song by its ISRC", async () => {

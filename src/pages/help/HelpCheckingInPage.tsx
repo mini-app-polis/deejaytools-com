@@ -4,7 +4,7 @@ import { HelpSection, HelpSubheading } from "@/components/help/HelpSection";
 
 const SECTION = {
   id: "checking-in",
-  eyebrow: "03",
+  eyebrow: "04",
   title: "Checking in",
 };
 

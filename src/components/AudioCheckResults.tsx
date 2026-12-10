@@ -175,7 +175,7 @@ export default function AudioCheckResults({
             <>
               {" "}
               <a href={guideUrl} className="underline">
-                Read the music guide
+                Read the music standard
               </a>
               .
             </>

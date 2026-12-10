@@ -139,8 +139,12 @@ export default function CheckSongPage() {
             <h1>Check a song</h1>
           </CardTitle>
           <CardDescription>
-            See whether a song meets the competition music standard before you upload it, or check a song you&apos;re
-            thinking of using with a link. A file is checked and then deleted: it isn&apos;t added to your songs.
+            See whether a song meets the{" "}
+            <a href="/how-it-works/music-standard" className="text-primary underline underline-offset-2">
+              competition music standard
+            </a>{" "}
+            before you upload it, or check a song you&apos;re thinking of using with a link. A file is checked and then
+            deleted: it isn&apos;t added to your songs.
           </CardDescription>
         </CardHeader>
         <CardContent>

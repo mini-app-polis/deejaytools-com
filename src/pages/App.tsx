@@ -16,6 +16,7 @@ import HelpCheckingInPage from "./help/HelpCheckingInPage";
 import HelpFloorTrialsPage from "./help/HelpFloorTrialsPage";
 import HelpOnTheFloorPage from "./help/HelpOnTheFloorPage";
 import HelpPartnersPage from "./help/HelpPartnersPage";
+import HelpMusicStandardPage from "./help/HelpMusicStandardPage";
 import HelpSubmittingMusicPage from "./help/HelpSubmittingMusicPage";
 import HelpTheQueuePage from "./help/HelpTheQueuePage";
 import TroubleshootingPage from "./help/TroubleshootingPage";
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="how-it-works" element={<HowItWorksPage />} />
           <Route path="how-it-works/floor-trials" element={<HelpFloorTrialsPage />} />
           <Route path="how-it-works/submitting-music" element={<HelpSubmittingMusicPage />} />
+          <Route path="how-it-works/music-standard" element={<HelpMusicStandardPage />} />
           <Route path="how-it-works/checking-in" element={<HelpCheckingInPage />} />
           <Route path="how-it-works/the-queue" element={<HelpTheQueuePage />} />
           <Route path="how-it-works/partners" element={<HelpPartnersPage />} />

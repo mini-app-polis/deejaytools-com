@@ -4,19 +4,19 @@ import { HelpSection, HelpSubheading } from "@/components/help/HelpSection";
 
 const PARTNER = {
   id: "partners-roster",
-  eyebrow: "05a",
+  eyebrow: "06a",
   title: "Partner",
 };
 
 const TEAM = {
   id: "teams",
-  eyebrow: "05b",
+  eyebrow: "06b",
   title: "Team",
 };
 
 const MANAGED = {
   id: "managed-partnerships",
-  eyebrow: "05c",
+  eyebrow: "06c",
   title: "Managed partnership",
 };
 

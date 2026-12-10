@@ -121,7 +121,7 @@ describe("AudioCheckResults", () => {
     expect(within(item("Sample rate")).queryByText(/Set the sample rate/)).toBeNull();
     expect(screen.getByText(/Export again from your original project/)).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Read the music guide" }).getAttribute("href")
+      screen.getByRole("link", { name: "Read the music standard" }).getAttribute("href")
     ).toBe("https://example.test/guide");
     expect(screen.getByText(/your song is accepted either way/)).toBeTruthy();
   });
