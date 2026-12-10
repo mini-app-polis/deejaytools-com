@@ -1,6 +1,7 @@
 export type HelpTopicId =
   | "floor-trials"
   | "submitting-music"
+  | "music-standard"
   | "checking-in"
   | "the-queue"
   | "partners"
@@ -32,37 +33,44 @@ export const HELP_TOPICS: HelpTopic[] = [
     description: "File requirements, uploading, and submitting your song to the event before check-in.",
   },
   {
+    id: "music-standard",
+    path: "/how-it-works/music-standard",
+    eyebrow: "03",
+    title: "The music standard",
+    description: "The file format, loudness and peaks every competition song is checked against, and how to meet them.",
+  },
+  {
     id: "checking-in",
     path: "/how-it-works/checking-in",
-    eyebrow: "03",
+    eyebrow: "04",
     title: "Checking in",
     description: "The check-in window and what the form needs from you.",
   },
   {
     id: "the-queue",
     path: "/how-it-works/the-queue",
-    eyebrow: "04",
+    eyebrow: "05",
     title: "Watching the queue",
     description: "Active, priority, and standard queues — runs, caps, and what to expect.",
   },
   {
     id: "partners",
     path: "/how-it-works/partners",
-    eyebrow: "05",
+    eyebrow: "06",
     title: "Partners & teams",
     description: "Partners, teams, managed partnerships, and solo routines.",
   },
   {
     id: "on-the-floor",
     path: "/how-it-works/on-the-floor",
-    eyebrow: "06",
+    eyebrow: "07",
     title: "On the floor",
     description: "Preparing to run, your turn, going again, and etiquette.",
   },
   {
     id: "troubleshooting",
     path: "/how-it-works/troubleshooting",
-    eyebrow: "07",
+    eyebrow: "08",
     title: "Troubleshooting",
     description: "Why can't I check in, upload, or see my song?",
   },

@@ -4,25 +4,25 @@ import { HelpActionLink, HelpSection } from "@/components/help/HelpSection";
 
 const PREPARING = {
   id: "preparing-to-run",
-  eyebrow: "06a",
+  eyebrow: "07a",
   title: "When you're next in line",
 };
 
 const DURING = {
   id: "during-your-run",
-  eyebrow: "06b",
+  eyebrow: "07b",
   title: "When it's your turn",
 };
 
 const GOING_AGAIN = {
   id: "going-again",
-  eyebrow: "06c",
+  eyebrow: "07c",
   title: "After your run",
 };
 
 const ETIQUETTE = {
   id: "etiquette",
-  eyebrow: "06d",
+  eyebrow: "07d",
   title: "Etiquette and other notes",
 };
 

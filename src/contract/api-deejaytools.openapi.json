@@ -12454,6 +12454,28 @@
         }
       }
     },
+    "/v1/audio-checks/standard": {
+      "get": {
+        "tags": [
+          "audio-checks"
+        ],
+        "summary": "The current music standard",
+        "description": "The music standard every audio check is judged against, as the standard file defines it: its version, the formats it knows and each rule with its target. Intentionally public: the standard is published for everyone who prepares competition music.",
+        "operationId": "get_audio_standard_v1_audio_checks_standard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/audio-checks/link": {
       "post": {
         "tags": [
@@ -18867,6 +18889,163 @@
         ],
         "title": "StaffRoleData",
         "description": "One staff role a user holds on one event (ADR-0012)."
+      },
+      "StandardData": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The standard's version."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The standard's name."
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/StandardFormat"
+            },
+            "type": "array",
+            "title": "Formats",
+            "description": "The formats it knows."
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/StandardRule"
+            },
+            "type": "array",
+            "title": "Rules",
+            "description": "Its rules, in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "formats",
+          "rules"
+        ],
+        "title": "StandardData",
+        "description": "The current music standard."
+      },
+      "StandardFormat": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The format's id, such as wav or mp3."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "lossless or lossy."
+          },
+          "extensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extensions",
+            "description": "Its file extensions, lower case, without the dot."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "extensions"
+        ],
+        "title": "StandardFormat",
+        "description": "A file format the standard knows."
+      },
+      "StandardResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StandardData",
+            "description": "The standard."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "StandardResponse",
+        "description": "The current music standard."
+      },
+      "StandardRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The rule's id, as in a check's rule_id."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Its name for people."
+          },
+          "applies_to": {
+            "type": "string",
+            "title": "Applies To",
+            "description": "all, lossless or lossy files."
+          },
+          "check": {
+            "type": "string",
+            "title": "Check",
+            "description": "known_format, extension_matches, equals, at_least, at_most or within."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The target, for a threshold."
+          },
+          "tolerance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerance",
+            "description": "Either side of the target, for within."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "The unit of value: Hz, bit, LUFS…"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "applies_to",
+          "check"
+        ],
+        "title": "StandardRule",
+        "description": "One rule of the standard: what it checks and against what."
       },
       "SubmissionData": {
         "properties": {

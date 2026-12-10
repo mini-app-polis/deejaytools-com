@@ -8,8 +8,8 @@
  */
 import type { ApiAudioCheckRule } from "@/schemas";
 
-/** Where the music guide lives, once published; null hides the link. */
-export const MUSIC_GUIDE_URL: string | null = null;
+/** Where the music standard is published (its help page); null hides the link. */
+export const MUSIC_GUIDE_URL: string | null = "/how-it-works/music-standard";
 
 /** The one export tip every fix line leans on. */
 export const EXPORT_TIP =

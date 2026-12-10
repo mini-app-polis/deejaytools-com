@@ -432,6 +432,25 @@ export const ApiAudioCheckSchema = z.object({
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 
+/** GET /v1/audio-checks/standard: the current music standard, as the API's standard file defines it. */
+export const ApiAudioStandardSchema = z.object({
+  version: z.string(),
+  name: z.string(),
+  formats: z.array(z.object({ id: z.string(), kind: z.string(), extensions: z.array(z.string()) })),
+  rules: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      applies_to: z.string(),
+      check: z.string(),
+      value: z.number().nullable(),
+      tolerance: z.number().nullable(),
+      unit: z.string().nullable(),
+    })
+  ),
+});
+export type ApiAudioStandard = z.infer<typeof ApiAudioStandardSchema>;
+
 /** POST /v1/audio-checks/link: a song given as a link (Spotify track, ISRC or audio URL). */
 export const checkAudioLinkBodySchema = z.object({ link: z.string().min(1).max(2048) });
 

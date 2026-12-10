@@ -51,6 +51,7 @@ import {
   ApiSongUploadChunkSchema,
   ApiAudioCheckChunkSchema,
   ApiAudioCheckSchema,
+  ApiAudioStandardSchema,
   checkAudioLinkBodySchema,
   ApiSubmissionTimelineSchema,
   ApiTeamSchema,
@@ -621,6 +622,11 @@ export const endpoints = {
      * SH Labs only: every standard rule comes back unmeasured. Counted with
      * file checks. Any signed-in user.
      */
+    /** The current music standard: its formats and rules. Public. */
+    standard: endpoint<void, void, z.infer<typeof ApiAudioStandardSchema>>({
+      id: "audioChecks.standard", method: "GET", access: "public",
+      path: () => "/v1/audio-checks/standard", response: ApiAudioStandardSchema,
+    }),
     checkLink: endpoint<void, z.input<typeof checkAudioLinkBodySchema>, z.infer<typeof ApiAudioCheckSchema>>({
       id: "audioChecks.checkLink", method: "POST", access: "user",
       path: () => "/v1/audio-checks/link", request: checkAudioLinkBodySchema, response: ApiAudioCheckSchema,
