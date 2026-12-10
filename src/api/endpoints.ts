@@ -50,6 +50,8 @@ import {
   ApiSongSchema,
   ApiSongUploadChunkSchema,
   ApiAudioCheckChunkSchema,
+  ApiAudioCheckSchema,
+  checkAudioLinkBodySchema,
   ApiSubmissionTimelineSchema,
   ApiTeamSchema,
   ApiTestInjectionCreatedSchema,
@@ -613,6 +615,15 @@ export const endpoints = {
     check: endpoint<void, FormData, z.infer<typeof ApiAudioCheckChunkSchema>>({
       id: "audioChecks.check", method: "POST", access: "user", transport: "fetch",
       path: () => "/v1/audio-checks", response: ApiAudioCheckChunkSchema,
+    }),
+    /**
+     * A song given as a link (Spotify track, ISRC or audio URL), checked by
+     * SH Labs only: every standard rule comes back unmeasured. Counted with
+     * file checks. Any signed-in user.
+     */
+    checkLink: endpoint<void, z.input<typeof checkAudioLinkBodySchema>, z.infer<typeof ApiAudioCheckSchema>>({
+      id: "audioChecks.checkLink", method: "POST", access: "user",
+      path: () => "/v1/audio-checks/link", request: checkAudioLinkBodySchema, response: ApiAudioCheckSchema,
     }),
   },
 

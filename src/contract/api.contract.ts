@@ -661,6 +661,17 @@ describe("contract", () => {
     expect((await ledger.hit(endpoints.songs.list)).length).toBe(before);
   }, 60_000);
 
+  // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
+  // an ISRC, never fetched by the API, and answered with every standard rule
+  // unmeasured. Whatever SH Labs answers, the AI result has a status.
+  it("audio check of a link, by SH Labs only", async () => {
+    const check = await ledger.hit(endpoints.audioChecks.checkLink, { body: { link: "USRC17607839" } });
+    expect(check.status).toBe("checked");
+    expect(check.rules.length).toBeGreaterThan(0);
+    expect(new Set(check.rules.map((r) => r.status))).toEqual(new Set(["unmeasured"]));
+    expect(check.ai?.status).toMatch(/^(checked|error|not_configured)$/);
+  }, 60_000);
+
   // FX music (api-deejaytools ADR-0015), as an admin: a category, a pool
   // song uploaded in chunks with the app's own upload code and stored in
   // Drive in the background, added to the run's event and taken off again,

@@ -12370,7 +12370,7 @@
           "audio-checks"
         ],
         "summary": "Check a file against the music standard without saving it",
-        "description": "Chunked like POST /v1/songs/upload/chunk: upload_id (UUID), chunk_index, total_chunks (1-30), chunk (at most 10 MB), optional total_bytes, original_filename and ai_detection_opt_out on every chunk. Chunks before the last answer { received: true, complete: false }. The final chunk answers the check, judged against the current standard, with SH Labs' AI detection unless ai_detection_opt_out is true (not sent at all when it is left out). The file is then deleted; nothing is stored. 10 checks an hour per user, 2 in progress at once. Requires deejaytools.songs.write.",
+        "description": "Chunked like POST /v1/songs/upload/chunk: upload_id (UUID), chunk_index, total_chunks (1-30), chunk (at most 10 MB), optional total_bytes, original_filename and ai_detection_opt_out on every chunk. Chunks before the last answer { received: true, complete: false }. The final chunk answers the check, judged against the current standard, with SH Labs' AI detection unless ai_detection_opt_out is true (not sent at all when it is left out). The file is then deleted; the check is kept as history, never listed back. 5 checks a day per user by default (DEEJAYTOOLS_AUDIO_CHECKS_PER_DAY), files and links together; 2 file checks in progress at once. Requires deejaytools.songs.write.",
         "operationId": "check_audio_v1_audio_checks_post",
         "parameters": [
           {
@@ -12443,6 +12443,96 @@
           },
           "429": {
             "description": "Too many checks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audio-checks/link": {
+      "post": {
+        "tags": [
+          "audio-checks"
+        ],
+        "summary": "Check a song given as a link, by SH Labs' AI detection",
+        "description": "Body { link }: a Spotify track link, an ISRC or a direct audio URL. Sent to SH Labs' AI detection as SH Labs takes it (spotifyTrackId, isrc or audioUrl); the API never fetches it. Answers the check with the AI result and every standard rule unmeasured, since the file is not measured. Counted with file checks: 5 a day per user by default. The check is kept as history, never listed back. Requires deejaytools.songs.write.",
+        "operationId": "check_audio_link_v1_audio_checks_link_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCheckBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a link SH Labs takes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many checks today.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15294,6 +15384,23 @@
         ],
         "title": "LeadingPairsResponse",
         "description": "Pairs where the caller is user A."
+      },
+      "LinkCheckBody": {
+        "properties": {
+          "link": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Link",
+            "description": "A Spotify track link, an ISRC or a direct audio URL (http or https)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "link"
+        ],
+        "title": "LinkCheckBody",
+        "description": "A song to check, given as a link."
       },
       "ListedSubmissionData": {
         "properties": {
