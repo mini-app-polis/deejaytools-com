@@ -22,6 +22,22 @@ describe("musicLinkKind", () => {
   });
 
   it.each([
+    "https://example.com/open.spotify.com/album/1DFixLWuPkv3KT3TnV35m3",
+    "https://open.spotify.com.example.com/album/1DFixLWuPkv3KT3TnV35m3",
+    "https://example.com/?next=open.spotify.com",
+  ])("judges Spotify by the host, not the text: %s is an audio URL", (text) => {
+    expect(musicLinkKind(text)).toBe("url");
+  });
+
+  it.each([
+    "https://OPEN.SPOTIFY.COM/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    "https://play.spotify.com/album/1DFixLWuPkv3KT3TnV35m3",
+    "https://spotify.com/",
+  ])("refuses a Spotify page that is not a track: %s", (text) => {
+    expect(musicLinkKind(text)).toBeNull();
+  });
+
+  it.each([
     "",
     "my song",
     "ftp://example.com/a.mp3",

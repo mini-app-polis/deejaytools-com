@@ -23,14 +23,19 @@ export function musicLinkKind(text: string): MusicLinkKind | null {
   const raw = text.trim();
   if (!raw || raw.length > LINK_MAX) return null;
   if (SPOTIFY_URL.test(raw) || SPOTIFY_URI.test(raw)) return "spotify";
-  const lower = raw.toLowerCase();
-  if (lower.includes("open.spotify.com") || lower.startsWith("spotify:")) return null;
+  // A Spotify URI that is not a track (an album, a playlist).
+  if (raw.toLowerCase().startsWith("spotify:")) return null;
   if (ISRC.test(raw.replace(/[\s-]/g, "").toUpperCase())) return "isrc";
+  let url: URL;
   try {
-    const url = new URL(raw);
-    if ((url.protocol === "http:" || url.protocol === "https:") && url.hostname) return "url";
+    url = new URL(raw);
   } catch {
     return null;
   }
-  return null;
+  const host = url.hostname.toLowerCase();
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || !host) return null;
+  // A Spotify page that is not a track: judged by the address's host, never
+  // by where the text appears in it.
+  if (host === "spotify.com" || host.endsWith(".spotify.com")) return null;
+  return "url";
 }
