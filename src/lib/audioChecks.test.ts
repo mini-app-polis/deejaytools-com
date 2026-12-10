@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiAudioCheckRule } from "@/schemas";
-import {
-  fixLine,
-  formatGain,
-  formatValue,
-  loudnessAdjustment,
-  measuredText,
-  percent,
-  targetText,
-} from "./audioChecks";
+import { fixLine, formatValue, measuredText, percent, targetText } from "./audioChecks";
 
 function rule(over: Partial<ApiAudioCheckRule>): ApiAudioCheckRule {
   return {
@@ -96,8 +88,8 @@ describe("fixLine", () => {
 
   it("says which way to move the overall loudness", () => {
     const loudness = { rule_id: "integrated_loudness", value: -16, tolerance: 1, unit: "LUFS" };
-    expect(fixLine(rule({ ...loudness, measured: -9.4 }))).toMatch(/^Too loud overall: turn the whole song down until it measures -16 LUFS\./);
-    expect(fixLine(rule({ ...loudness, measured: -21 }))).toMatch(/^Too quiet overall: turn the whole song up/);
+    expect(fixLine(rule({ ...loudness, measured: -9.4 }))).toMatch(/^Too loud overall, by about 6.6 dB: turn the whole song down until it measures -16 LUFS\./);
+    expect(fixLine(rule({ ...loudness, measured: -21 }))).toMatch(/^Too quiet overall, by about 5 dB: turn the whole song up/);
     expect(fixLine(rule({ ...loudness, measured: null }))).toBe(
       "Turn the whole song up or down until it measures -16 LUFS."
     );
@@ -110,59 +102,5 @@ describe("fixLine", () => {
       "Set the bit depth to the target in your export settings."
     );
     expect(fixLine(rule({ rule_id: "channels" }))).toBeNull();
-  });
-});
-
-describe("loudnessAdjustment", () => {
-  const loudness = (measured: number | null, status: "pass" | "flag" = "flag") =>
-    rule({
-      rule_id: "integrated_loudness",
-      status,
-      check: "within",
-      measured,
-      value: -16,
-      tolerance: 1,
-      unit: "LUFS",
-    });
-  const peak = (measured: number) =>
-    rule({ rule_id: "true_peak", check: "at_most", measured, value: -1, unit: "dBTP" });
-  const shortTerm = (measured: number) =>
-    rule({ rule_id: "max_short_term_loudness", check: "at_most", measured, value: -10, unit: "LUFS" });
-
-  it("turns a loud song down and moves true peak and short-term loudness with it", () => {
-    expect(loudnessAdjustment([loudness(-12.4), peak(-0.2), shortTerm(-8.2)])).toEqual({
-      gainDb: -3.6,
-      projected: [
-        { label: "LUFS-I", value: -16, meets: true },
-        { label: "dBTP", value: -3.8, meets: true },
-        { label: "LUFS-S max", value: -11.8, meets: true },
-      ],
-    });
-  });
-
-  it("says when turning a quiet song up would push its peaks past the target", () => {
-    const result = loudnessAdjustment([loudness(-21), peak(-3), shortTerm(-15)]);
-    expect(result?.gainDb).toBe(5);
-    expect(result?.projected[1]).toEqual({ label: "dBTP", value: 2, meets: false });
-    expect(result?.projected[2]).toEqual({ label: "LUFS-S max", value: -10, meets: true });
-  });
-
-  it("is nothing when loudness meets the standard or was not measured", () => {
-    expect(loudnessAdjustment([loudness(-16.2, "pass"), peak(-2)])).toBeNull();
-    expect(loudnessAdjustment([loudness(null)])).toBeNull();
-    expect(loudnessAdjustment([peak(0.5)])).toBeNull();
-  });
-
-  it("leaves out a measure the file has no reading for", () => {
-    expect(loudnessAdjustment([loudness(-14)])?.projected).toEqual([
-      { label: "LUFS-I", value: -16, meets: true },
-    ]);
-  });
-});
-
-describe("formatGain", () => {
-  it("signs a gain change", () => {
-    expect(formatGain(-3.6)).toBe("-3.6 dB");
-    expect(formatGain(5)).toBe("+5 dB");
   });
 });

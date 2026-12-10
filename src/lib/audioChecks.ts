@@ -37,9 +37,10 @@ export function fixLine(rule: ApiAudioCheckRule): string | null {
     case "integrated_loudness": {
       const level = target(rule, "the target");
       if (typeof rule.measured === "number" && rule.value !== null) {
+        const gap = `${trim(Math.abs(rule.measured - rule.value), 1)} dB`;
         return rule.measured > rule.value
-          ? `Too loud overall: turn the whole song down until it measures ${level}.`
-          : `Too quiet overall: turn the whole song up until it measures ${level}, with a limiter at the end so the peaks stay within the true peak target.`;
+          ? `Too loud overall, by about ${gap}: turn the whole song down until it measures ${level}.`
+          : `Too quiet overall, by about ${gap}: turn the whole song up until it measures ${level}, with a limiter at the end so the peaks stay within the true peak target.`;
       }
       return `Turn the whole song up or down until it measures ${level}.`;
     }
@@ -108,69 +109,4 @@ export function percent(value: unknown): string | null {
   return typeof value === "number" && Number.isFinite(value)
     ? `${Math.round(value)}%`
     : null;
-}
-
-/** One loudness measure after a suggested gain change, and whether it then meets its rule. */
-export interface ProjectedLoudness {
-  label: string;
-  value: number;
-  meets: boolean;
-}
-
-/** The whole-song gain change that brings integrated loudness to its target, and what follows from it. */
-export interface LoudnessAdjustment {
-  gainDb: number;
-  projected: ProjectedLoudness[];
-}
-
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-function meets(rule: ApiAudioCheckRule, value: number): boolean {
-  if (rule.value === null) return true;
-  switch (rule.check) {
-    case "at_most":
-      return value <= rule.value;
-    case "at_least":
-      return value >= rule.value;
-    case "within":
-      return Math.abs(value - rule.value) <= (rule.tolerance ?? 0);
-    default:
-      return value === rule.value;
-  }
-}
-
-/**
- * When integrated loudness is flagged, the gain change that brings it to its
- * target, and where integrated loudness, true peak and maximum short-term
- * loudness would then measure: a plain gain moves all three by the same
- * amount. Null when loudness meets the standard or was not measured. The
- * targets are the rules' own, so a new season's standard changes it with it.
- */
-export function loudnessAdjustment(rules: readonly ApiAudioCheckRule[]): LoudnessAdjustment | null {
-  const byId = new Map(rules.map((r) => [r.rule_id, r]));
-  const loudness = byId.get("integrated_loudness");
-  if (!loudness || loudness.status !== "flag") return null;
-  if (typeof loudness.measured !== "number" || loudness.value === null) return null;
-  const gainDb = round1(loudness.value - loudness.measured);
-  const projected: ProjectedLoudness[] = [
-    { label: "LUFS-I", value: loudness.value, meets: true },
-  ];
-  for (const [id, label] of [
-    ["true_peak", "dBTP"],
-    ["max_short_term_loudness", "LUFS-S max"],
-  ] as const) {
-    const rule = byId.get(id);
-    if (!rule || typeof rule.measured !== "number") continue;
-    const value = round1(rule.measured + gainDb);
-    projected.push({ label, value, meets: meets(rule, value) });
-  }
-  return { gainDb, projected };
-}
-
-/** A gain change in dB with its sign: "+2.5 dB", "-3.6 dB". */
-export function formatGain(db: number): string {
-  const text = trim(db, 1);
-  return `${db > 0 ? "+" : ""}${text} dB`;
 }
