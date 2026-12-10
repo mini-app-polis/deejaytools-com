@@ -18,7 +18,13 @@ const STATUS: Record<"pass" | "flag" | "unmeasured", string> = {
 function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
   let text: string;
   if (ai.status === "checked") {
-    const r = ai.response ?? {};
+    // SH Labs puts its verdict under `result`; read the top level too, should it not.
+    const top = ai.response ?? {};
+    const nested = top.result;
+    const r: Record<string, unknown> =
+      nested !== null && typeof nested === "object" && !Array.isArray(nested)
+        ? (nested as Record<string, unknown>)
+        : top;
     const prediction = typeof r.prediction === "string" ? r.prediction : null;
     const probability = percent(r.probability_ai_generated);
     const confidence = percent(r.confidence_score);

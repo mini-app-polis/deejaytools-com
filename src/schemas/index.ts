@@ -404,8 +404,9 @@ export type ApiAudioCheckRule = z.infer<typeof ApiAudioCheckRuleSchema>;
 
 /**
  * SH Labs' AI detection, as SH Labs reported it: information, never a flag.
- * `response` is its answer whole (prediction, probability_ai_generated,
- * confidence_score and more) when `status` is checked.
+ * `response` is its answer whole when `status` is checked: the verdict
+ * (prediction, probability_ai_generated, confidence_score and more) is under
+ * `result`, beside SH Labs' version and usage.
  */
 export const ApiAudioCheckAiSchema = z.object({
   status: z.enum(["checked", "opted_out", "not_asked", "not_configured", "error"]),
