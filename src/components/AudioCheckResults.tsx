@@ -1,19 +1,33 @@
-import { Badge } from "@/components/ui/badge";
+import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import {
   EXPORT_TIP,
   fixLine,
+  formatGain,
+  formatValue,
+  loudnessAdjustment,
   MUSIC_GUIDE_URL,
   measuredText,
   percent,
   targetText,
 } from "@/lib/audioChecks";
-import type { ApiAudioCheck, ApiAudioCheckAi } from "@/schemas";
+import { cn } from "@/lib/utils";
+import type { ApiAudioCheck, ApiAudioCheckAi, ApiAudioCheckRule } from "@/schemas";
 
-const STATUS: Record<"pass" | "flag" | "unmeasured", string> = {
+/** A rule's status in words, for screen readers; the icon shows it. */
+const STATUS: Record<"pass" | "flag", string> = {
   pass: "Meets",
   flag: "Check",
-  unmeasured: "Not measured",
 };
+
+const MEETS = "text-emerald-700 dark:text-emerald-400";
+const CHECK = "text-amber-700 dark:text-amber-400";
+
+function StatusIcon({ status }: { status: ApiAudioCheckRule["status"] }) {
+  const props = { className: "size-5 shrink-0", "aria-hidden": true } as const;
+  if (status === "pass") return <CircleCheck {...props} className={cn(props.className, MEETS)} />;
+  if (status === "flag") return <CircleAlert {...props} className={cn(props.className, CHECK)} />;
+  return <CircleHelp {...props} className={cn(props.className, "text-muted-foreground")} />;
+}
 
 function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
   let text: string;
@@ -45,7 +59,7 @@ function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
     text = "The AI check could not be completed.";
   }
   return (
-    <section aria-label="AI detection" className="mt-4 text-sm">
+    <section aria-label="AI detection" className="mt-4 border-t pt-4 text-sm">
       <h4 className="font-medium">AI detection (SH Labs)</h4>
       <p className="text-muted-foreground">{text}</p>
       <p className="text-xs text-muted-foreground">
@@ -55,10 +69,40 @@ function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
   );
 }
 
+function RuleRow({ rule }: { rule: ApiAudioCheckRule }) {
+  const flagged = rule.status === "flag";
+  const fix = flagged ? fixLine(rule) : null;
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <StatusIcon status={rule.status} />
+        <span className="font-medium">{rule.label}</span>
+        {/* An unmeasured rule's value already says so. */}
+        {rule.status !== "unmeasured" && (
+          <span className="sr-only">{STATUS[rule.status]}</span>
+        )}
+        <span
+          className={cn(
+            "ml-auto text-right font-medium tabular-nums",
+            flagged ? CHECK : rule.status === "unmeasured" && "text-muted-foreground"
+          )}
+        >
+          {measuredText(rule)}
+        </span>
+      </div>
+      <div className="ml-8 text-xs text-muted-foreground">
+        Target: {targetText(rule)}
+      </div>
+      {fix && <div className="ml-8 mt-1 text-sm">{fix}</div>}
+    </li>
+  );
+}
+
 /**
- * One file's audio check against the music standard: each rule with its
- * target, what was measured, whether it meets it, and what to change.
- * Presentational only; the caller fetches the check.
+ * One file's audio check against the music standard: each rule with what was
+ * measured and whether it meets it, then a summary, the whole-song gain change
+ * when loudness is off and what it would give, and what to change. Flags are
+ * advice. Presentational only; the caller fetches the check.
  */
 export default function AudioCheckResults({
   check,
@@ -85,45 +129,59 @@ export default function AudioCheckResults({
     );
   }
   const flagged = check.rules.filter((r) => r.status === "flag");
+  const adjustment = loudnessAdjustment(check.rules);
   return (
-    <div role="region" aria-label="Audio check">
-      <p className="text-sm font-medium">
-        {flagged.length === 0
-          ? "Meets the music standard."
-          : `${flagged.length} ${flagged.length === 1 ? "thing" : "things"} to check against the music standard.`}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Flags are advice: your song is accepted either way. Standard{" "}
-        {check.standard_version}.
-      </p>
-      <ul className="mt-3 space-y-2">
+    <div role="region" aria-label="Audio check" className="text-sm">
+      <ul className="divide-y">
         {check.rules.map((rule) => (
-          <li key={rule.rule_id} className="text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{rule.label}</span>
-              <Badge
-                variant={
-                  rule.status === "flag"
-                    ? "destructive"
-                    : rule.status === "pass"
-                      ? "secondary"
-                      : "outline"
-                }
-              >
-                {STATUS[rule.status]}
-              </Badge>
-            </div>
-            <div className="text-muted-foreground">
-              Target: {targetText(rule)} · Yours: {measuredText(rule)}
-            </div>
-            {rule.status === "flag" && fixLine(rule) && (
-              <div>{fixLine(rule)}</div>
-            )}
-          </li>
+          <RuleRow key={rule.rule_id} rule={rule} />
         ))}
       </ul>
+
+      <div className="mt-2 border-t pt-4">
+        <p
+          className={cn(
+            "flex items-center gap-2 text-base font-semibold",
+            flagged.length === 0 ? MEETS : CHECK
+          )}
+        >
+          {flagged.length === 0 ? (
+            <CircleCheck className="size-5 shrink-0" aria-hidden />
+          ) : (
+            <CircleAlert className="size-5 shrink-0" aria-hidden />
+          )}
+          {flagged.length === 0
+            ? "Meets the music standard."
+            : `${flagged.length} ${flagged.length === 1 ? "thing" : "things"} to check against the music standard.`}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Flags are advice: your song is accepted either way. Standard {check.standard_version}.
+        </p>
+      </div>
+
+      {adjustment && (
+        <section aria-label="Loudness adjustment" className="mt-4">
+          <p className="font-medium">
+            Suggested gain change: <span className="tabular-nums">{formatGain(adjustment.gainDb)}</span>
+          </p>
+          <div className="mt-2 rounded-lg border bg-muted/40 p-3">
+            <p className="text-xs text-muted-foreground">After that change</p>
+            <dl className="mt-1 grid grid-cols-3 gap-2">
+              {adjustment.projected.map((p) => (
+                <div key={p.label} className="flex flex-col-reverse">
+                  <dt className="text-xs text-muted-foreground">{p.label}</dt>
+                  <dd className={cn("text-xl font-semibold tabular-nums", p.meets ? MEETS : CHECK)}>
+                    {formatValue(p.value, null)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      )}
+
       {flagged.length > 0 && (
-        <p className="mt-3 text-sm">
+        <p className="mt-4">
           {EXPORT_TIP}
           {guideUrl && (
             <>

@@ -1,4 +1,5 @@
 import { useAuth } from "@clerk/clerk-react";
+import { AudioLines } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -151,9 +152,20 @@ export default function CheckSongPage() {
       {check && (
         <Card>
           <CardHeader>
-            <CardTitle>
-              <h2 translate="no">{file?.name ?? "Your file"}</h2>
-            </CardTitle>
+            <div className="flex items-center gap-3">
+              <AudioLines className="size-7 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="min-w-0">
+                <CardTitle>
+                  <h2 translate="no" className="truncate">
+                    {file?.name ?? "Your file"}
+                  </h2>
+                </CardTitle>
+                <CardDescription>
+                  {check.status === "checked" ? "Check complete" : "Check finished"} · Standard{" "}
+                  {check.standard_version}
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <AudioCheckResults check={check} />
