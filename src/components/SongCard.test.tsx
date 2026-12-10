@@ -4,6 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiSong } from "@/schemas";
 import { makeCheck } from "@/test/audioChecks";
+import { renderWithQueryClient } from "@/test/render";
+
+vi.mock("@/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/client")>()),
+  useApiClient: () => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn(), postForm: vi.fn() }),
+}));
+
 import SongCard from "./SongCard";
 
 function makeSong(over: Partial<ApiSong> = {}): ApiSong {
@@ -57,13 +64,30 @@ describe("SongCard", () => {
     expect((screen.getByRole("button", { name: "Legacy Song" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("shows the owner's song its audio check, which opens the results", async () => {
-    render(
-      <SongCard song={makeSong({ audio_check: makeCheck({ flagged: 0 }) })} onDelete={vi.fn()} showFile />
+  it("shows the owner's song its audio check, which opens the results and can check it again", async () => {
+    renderWithQueryClient(
+      <SongCard
+        song={makeSong({ drive_file_id: "f1", audio_check: makeCheck({ flagged: 0, recheck_after: null }) })}
+        onDelete={vi.fn()}
+        showFile
+      />
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Audio: Meets standard" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+  });
+
+  it("offers no re-check for a song with no stored file yet", async () => {
+    render(
+      <SongCard
+        song={makeSong({ drive_file_id: null, audio_check: makeCheck({ recheck_after: null }) })}
+        onDelete={vi.fn()}
+      />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^Audio:/ }));
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 
   it("shows no audio check on a shared song, which the API sends none for", () => {

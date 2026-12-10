@@ -5,7 +5,7 @@ import { Api, expect, signIn, silentWav, test } from "./fixtures";
  * standard (a second of silence as an 8-bit 8 kHz WAV, which the standard
  * flags for its sample rate and bit depth), then a song given as a link (an
  * ISRC), which SH Labs alone checks. The page has no AI opt-out, only a
- * disclosure. The results link to the published music standard. Neither is
+ * disclosure, with the day's limit as the API is configured. The results link to the published music standard. Neither is
  * added to the dancer's songs.
  */
 let api: Api;
@@ -26,6 +26,9 @@ test("check a song by file and by link without saving it", async ({ page }) => {
 
   await test.step("check a file", async () => {
     await expect(page.getByText(/Songs you check are sent to SH Labs for an AI check/)).toBeVisible();
+    // The day's limit, as the API is configured: never a number of the page's own.
+    const limits = await api.call<{ checks_per_day: number }>("GET", "/v1/audio-checks/limits");
+    await expect(page.getByText(new RegExp(`You can check ${limits.checks_per_day} songs? a day\\.`))).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByLabel("Audio file").setInputFiles({
       name: "e2e-check.wav",

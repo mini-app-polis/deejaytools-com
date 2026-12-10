@@ -46,6 +46,7 @@ import {
   sleep,
   strictContracts,
 } from "./harness";
+import { READY_DEADLINE_MS, waitUntilReady } from "./ready";
 
 const RUN_PREFIX = "Contract Suite";
 const DIVISION = "Classic";
@@ -255,6 +256,9 @@ async function expectForbidden(request: Promise<unknown>): Promise<void> {
 
 beforeAll(async () => {
   strictContracts();
+  // The development API and its database sleep when idle: wait them awake
+  // before the first call, so a wake is not taken for a failure.
+  await waitUntilReady(cfg.apiUrl);
   paceApiRequests(cfg.apiUrl);
   session = await ClerkTestSession.start(cfg.clerkSecretKey, cfg.userId);
   api = makeClient(cfg.apiUrl, session);
@@ -336,7 +340,7 @@ beforeAll(async () => {
     );
   }
   state.linkedPartnerId = linked.id;
-}, 60_000);
+}, READY_DEADLINE_MS + 60_000);
 
 afterAll(async () => {
   // In dependency order. A song with a live check-in cannot be deleted, so
@@ -615,6 +619,49 @@ describe("contract", () => {
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
 
+  // The audio check limits are public and as the API is configured
+  // (api-deejaytools ADR-0019): the web app shows them, never a number of
+  // its own.
+  it("audio check limits, public", async () => {
+    const limits = await ledger.hit(endpoints.audioChecks.limits);
+    expect(Number.isInteger(limits.checks_per_day) && limits.checks_per_day > 0).toBe(true);
+    expect(Number.isInteger(limits.recheck_wait_hours) && limits.recheck_wait_hours > 0).toBe(true);
+  });
+
+  // The uploaded song checked again by its owner (api-deejaytools
+  // ADR-0019), opted out of AI detection so SH Labs is never called from a
+  // contract run. The scheduler may have checked it first: then the wait
+  // applies, and the refusal says so. Either way a second re-check at once
+  // is refused, and the song's reads say when it can be checked again.
+  it("audio check of an uploaded song, again", async () => {
+    const songId = state.songId!;
+    const { recheck_wait_hours } = await ledger.hit(endpoints.audioChecks.limits);
+    const again = () => ledger.hit(endpoints.audioChecks.recheck, { params: { id: songId }, body: { ai_detection_opt_out: true } });
+    let recheckAfter: number;
+    try {
+      const check = await again();
+      expect(check.ai?.status).toBe("opted_out");
+      expect(check.checked_at).not.toBeNull();
+      expect(check.recheck_after).toBe(check.checked_at! + recheck_wait_hours * 3_600_000);
+      recheckAfter = check.recheck_after!;
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiStatusError);
+      expect((err as ApiStatusError).status).toBe(409);
+      expect((err as ApiStatusError).code).toBe("RECHECK_TOO_SOON");
+      ledger.mark(endpoints.audioChecks.recheck);
+      const listed = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
+      recheckAfter = listed!.audio_check!.recheck_after!;
+    }
+    expect(recheckAfter).toBeGreaterThan(Date.now());
+
+    const refused = await again().catch((err: unknown) => err);
+    expect(refused).toBeInstanceOf(ApiStatusError);
+    expect((refused as ApiStatusError).status).toBe(409);
+    expect((refused as ApiStatusError).code).toMatch(/^(RECHECK_TOO_SOON|CHECK_IN_PROGRESS)$/);
+    const listed = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
+    expect(listed?.audio_check?.recheck_after).toBe(recheckAfter);
+  }, 90_000);
+
   // A file checked against the music standard without being saved
   // (api-deejaytools ADR-0019), with the app's own upload code: a second of
   // silence as an 8-bit 8 kHz WAV, which the standard flags for its sample
@@ -661,9 +708,6 @@ describe("contract", () => {
     expect((await ledger.hit(endpoints.songs.list)).length).toBe(before);
   }, 60_000);
 
-  // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
-  // an ISRC, never fetched by the API, and answered with every standard rule
-  // unmeasured. Whatever SH Labs answers, the AI result has a status.
   // The music standard is public (api-deejaytools ADR-0019): the web app's
   // Music standard page is built from it.
   it("the music standard, public", async () => {
@@ -674,6 +718,9 @@ describe("contract", () => {
     expect(loudness).toMatchObject({ check: "within", unit: "LUFS" });
   });
 
+  // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
+  // an ISRC, never fetched by the API, and answered with every standard rule
+  // unmeasured. Whatever SH Labs answers, the AI result has a status.
   it("audio check of a link, by SH Labs only", async () => {
     const check = await ledger.hit(endpoints.audioChecks.checkLink, { body: { link: "USRC17607839" } });
     expect(check.status).toBe("checked");

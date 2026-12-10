@@ -429,8 +429,28 @@ export const ApiAudioCheckSchema = z.object({
   rules: z.array(ApiAudioCheckRuleSchema),
   measurements: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
   ai: ApiAudioCheckAiSchema.nullable(),
+  /**
+   * For an uploaded song: when it can be checked again, epoch ms. Null when
+   * it has not been checked yet, and on a Check a song answer.
+   */
+  recheck_after: z.number().nullable().optional(),
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
+
+/**
+ * GET /v1/audio-checks/limits: the audio check limits as the API is
+ * configured. The web app shows these and never a number of its own.
+ */
+export const ApiAudioCheckLimitsSchema = z.object({
+  /** Checks a user may make a day: files, links and song re-checks together. */
+  checks_per_day: z.number().int().positive(),
+  /** Hours after its last check before a song can be checked again. */
+  recheck_wait_hours: z.number().int().positive(),
+});
+export type ApiAudioCheckLimits = z.infer<typeof ApiAudioCheckLimitsSchema>;
+
+/** POST /v1/audio-checks/songs/{id}: the AI detection choice, which replaces the song's stored one. */
+export const recheckSongBodySchema = z.object({ ai_detection_opt_out: z.boolean() });
 
 /** GET /v1/audio-checks/standard: the current music standard, as the API's standard file defines it. */
 export const ApiAudioStandardSchema = z.object({
