@@ -1,7 +1,8 @@
 /**
  * The AI detection choice an upload carries (api-deejaytools ADR-0019): the
  * file is sent to SH Labs for an informational AI check unless the box is
- * ticked. Chosen per upload, and not changeable afterwards.
+ * ticked. Chosen per upload, and again when an uploaded song is checked
+ * again, which replaces it.
  */
 export default function AiDetectionChoice({
   id,

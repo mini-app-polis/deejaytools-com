@@ -173,7 +173,11 @@ export default function AdminSongsSection({ open }: { open: boolean }) {
                     {s.deleted_at && (
                       <Badge variant="destructive" className="text-xs font-normal">deleted</Badge>
                     )}
-                    <AudioCheckBadge check={s.audio_check} title={s.song_label} />
+                    <AudioCheckBadge
+                      check={s.audio_check}
+                      title={s.song_label}
+                      songId={!s.is_legacy && !s.deleted_at ? s.id : undefined}
+                    />
                   </div>
                   <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums shrink-0">
                     {formatTime(s.created_at)}

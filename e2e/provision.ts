@@ -1,4 +1,5 @@
 import { ClerkTestSession } from "../src/contract/clerk";
+import { waitUntilReady } from "../src/contract/ready";
 import type { E2eTarget } from "./env";
 
 /**
@@ -99,7 +100,13 @@ async function sync(target: E2eTarget, userId: string, user: (typeof USERS)[keyo
   );
 }
 
+/**
+ * Find or make the suite's three test users (see above) and return their ids.
+ * Waits first for the development API and its database to wake from sleep,
+ * which Playwright's retries do not cover here in the global setup.
+ */
 export async function provisionE2eUsers(target: E2eTarget): Promise<E2eUsers> {
+  await waitUntilReady(target.apiUrl);
   const [userId, dancerUserId, staffUserId] = await Promise.all([
     clerkUser(target.secretKey, USERS.admin),
     clerkUser(target.secretKey, USERS.dancer),

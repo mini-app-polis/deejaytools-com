@@ -27,7 +27,11 @@ export default function SongCard({ song: s, onDelete, showFile = false }: SongCa
         </p>
       </div>
       {showFile && s.shared_with_me && sharedBadge}
-      <AudioCheckBadge check={s.audio_check} title={songLabel(s)} />
+      <AudioCheckBadge
+        check={s.audio_check}
+        title={songLabel(s)}
+        songId={s.drive_file_id && !s.shared_with_me ? s.id : undefined}
+      />
       {showFile && s.original_filename?.trim() && (
         <p className="font-mono text-xs text-muted-foreground leading-snug break-all">
           <span className="text-muted-foreground text-xs not-italic">Uploaded: </span>

@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import { useEndpointMutation } from "@/api/queries";
+import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { aiDetectionField } from "@/components/AiDetectionChoice";
 import AudioCheckResults from "@/components/AudioCheckResults";
 import UploadProgress from "@/components/UploadProgress";
@@ -25,7 +25,10 @@ import { type ApiAudioCheck, ApiAudioCheckSchema } from "@/schemas";
 export function checkErrorMessage(err: unknown): string {
   const code = err instanceof UploadRefused || err instanceof ApiError ? err.code : undefined;
   if (code === "RATE_LIMITED") {
-    return "You've made 5 checks today. Please try again tomorrow.";
+    // The API's own words carry the configured limit.
+    return err instanceof Error && err.message
+      ? err.message
+      : "You've made all your checks for today. Please try again tomorrow.";
   }
   if (code === "TOO_MANY_CHECKS") {
     return "You already have checks in progress. Wait for them to finish, then try again.";
@@ -80,6 +83,8 @@ export default function CheckSongPage() {
   const { getToken } = useAuth();
   const { progress, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const checkLink = useEndpointMutation(endpoints.audioChecks.checkLink);
+  const limits = useEndpointQuery(endpoints.audioChecks.limits);
+  const perDay = limits.data?.checks_per_day;
   const {
     register,
     handleSubmit,
@@ -201,7 +206,8 @@ export default function CheckSongPage() {
             )}
             <p className="text-sm text-muted-foreground">
               Songs you check are sent to SH Labs for an AI check. Its result is shown for information only and never
-              affects your song. You can check 5 songs a day.
+              affects your song.
+              {perDay !== undefined && ` You can check ${perDay} ${perDay === 1 ? "song" : "songs"} a day.`}
             </p>
             <Button type="submit" disabled={!ready || isSubmitting} className="w-full sm:w-auto">
               {isSubmitting ? "Checking…" : "Check song"}

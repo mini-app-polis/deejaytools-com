@@ -14,9 +14,10 @@ vi.mock("@/lib/chunkedSongUpload", async (importOriginal) => ({
   uploadSongInChunks,
 }));
 const post = vi.hoisted(() => vi.fn());
+const get = vi.hoisted(() => vi.fn());
 vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/client")>()),
-  useApiClient: () => ({ get: vi.fn(), post, patch: vi.fn(), put: vi.fn(), del: vi.fn(), postForm: vi.fn() }),
+  useApiClient: () => ({ get, post, patch: vi.fn(), put: vi.fn(), del: vi.fn(), postForm: vi.fn() }),
 }));
 vi.mock("@clerk/clerk-react", () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue("token") }),
@@ -34,6 +35,26 @@ describe("CheckSongPage", () => {
   beforeEach(() => {
     uploadSongInChunks.mockReset();
     post.mockReset();
+    get.mockReset();
+    get.mockImplementation((path: string) =>
+      path === "/v1/audio-checks/limits"
+        ? Promise.resolve({ checks_per_day: 4, recheck_wait_hours: 24 })
+        : Promise.reject(new Error(`unexpected GET ${path}`))
+    );
+  });
+
+  it("says how many songs can be checked a day, as the API is configured", async () => {
+    renderWithQueryClient(<CheckSongPage />);
+
+    expect(await screen.findByText(/You can check 4 songs a day\./)).toBeTruthy();
+    expect(get).toHaveBeenCalledWith("/v1/audio-checks/limits", expect.anything());
+  });
+
+  it("leaves the number out until the API has said it", async () => {
+    get.mockReturnValue(new Promise(() => undefined));
+    renderWithQueryClient(<CheckSongPage />);
+
+    expect(screen.getByText(/Songs you check are sent to SH Labs/).textContent).not.toMatch(/a day/);
   });
 
   it("checks a file without saving it and shows the results", async () => {
@@ -103,7 +124,9 @@ describe("CheckSongPage", () => {
   });
 
   it("says when the day's checks are used up", async () => {
-    post.mockRejectedValue(new ApiError("You can check 5 songs a day.", 429, "RATE_LIMITED"));
+    post.mockRejectedValue(
+      new ApiError("You can check 4 songs a day. Please try again tomorrow.", 429, "RATE_LIMITED")
+    );
     renderWithQueryClient(<CheckSongPage />);
     await userEvent.click(screen.getByRole("radio", { name: "Link" }));
 
@@ -111,7 +134,7 @@ describe("CheckSongPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check song" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "You've made 5 checks today. Please try again tomorrow."
+      "You can check 4 songs a day. Please try again tomorrow."
     );
   });
 
@@ -161,8 +184,9 @@ describe("CheckSongPage", () => {
 
 describe("checkErrorMessage", () => {
   it.each([
-    [new UploadRefused("x", 429, "RATE_LIMITED"), "You've made 5 checks today. Please try again tomorrow."],
-    [new ApiError("x", 429, "RATE_LIMITED"), "You've made 5 checks today. Please try again tomorrow."],
+    [new UploadRefused("You can check 3 songs a day.", 429, "RATE_LIMITED"), "You can check 3 songs a day."],
+    [new ApiError("You can check 3 songs a day.", 429, "RATE_LIMITED"), "You can check 3 songs a day."],
+    [new ApiError("", 429, "RATE_LIMITED"), "You've made all your checks for today. Please try again tomorrow."],
     [
       new UploadRefused("x", 429, "TOO_MANY_CHECKS"),
       "You already have checks in progress. Wait for them to finish, then try again.",

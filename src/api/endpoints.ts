@@ -51,8 +51,10 @@ import {
   ApiSongUploadChunkSchema,
   ApiAudioCheckChunkSchema,
   ApiAudioCheckSchema,
+  ApiAudioCheckLimitsSchema,
   ApiAudioStandardSchema,
   checkAudioLinkBodySchema,
+  recheckSongBodySchema,
   ApiSubmissionTimelineSchema,
   ApiTeamSchema,
   ApiTestInjectionCreatedSchema,
@@ -617,16 +619,30 @@ export const endpoints = {
       id: "audioChecks.check", method: "POST", access: "user", transport: "fetch",
       path: () => "/v1/audio-checks", response: ApiAudioCheckChunkSchema,
     }),
-    /**
-     * A song given as a link (Spotify track, ISRC or audio URL), checked by
-     * SH Labs only: every standard rule comes back unmeasured. Counted with
-     * file checks. Any signed-in user.
-     */
     /** The current music standard: its formats and rules. Public. */
     standard: endpoint<void, void, z.infer<typeof ApiAudioStandardSchema>>({
       id: "audioChecks.standard", method: "GET", access: "public",
       path: () => "/v1/audio-checks/standard", response: ApiAudioStandardSchema,
     }),
+    /** The audio check limits as the API is configured. Public. */
+    limits: endpoint<void, void, z.infer<typeof ApiAudioCheckLimitsSchema>>({
+      id: "audioChecks.limits", method: "GET", access: "public",
+      path: () => "/v1/audio-checks/limits", response: ApiAudioCheckLimitsSchema,
+    }),
+    /**
+     * An uploaded song checked again, by its owner or an admin: its stored
+     * file measured again and the AI question asked again. Counted with file
+     * and link checks; a song waits after its last check.
+     */
+    recheck: endpoint<{ id: string }, z.input<typeof recheckSongBodySchema>, z.infer<typeof ApiAudioCheckSchema>>({
+      id: "audioChecks.recheck", method: "POST", access: "user",
+      path: (p) => `/v1/audio-checks/songs/${id(p)}`, request: recheckSongBodySchema, response: ApiAudioCheckSchema,
+    }),
+    /**
+     * A song given as a link (Spotify track, ISRC or audio URL), checked by
+     * SH Labs only: every standard rule comes back unmeasured. Counted with
+     * file checks. Any signed-in user.
+     */
     checkLink: endpoint<void, z.input<typeof checkAudioLinkBodySchema>, z.infer<typeof ApiAudioCheckSchema>>({
       id: "audioChecks.checkLink", method: "POST", access: "user",
       path: () => "/v1/audio-checks/link", request: checkAudioLinkBodySchema, response: ApiAudioCheckSchema,

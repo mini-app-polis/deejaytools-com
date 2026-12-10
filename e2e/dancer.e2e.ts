@@ -265,7 +265,7 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       .filter({ has: page.getByRole("button", { name: "Remove", exact: true }) })
       .last();
 
-  await test.step("My Content shows the song's audio check", async () => {
+  await test.step("My Content shows the song's audio check, and checks it again", async () => {
     await page.goto("/my-content");
     // The song card naming the song and holding its own Delete button. The
     // check may not have run yet; the badge is there either way.
@@ -278,6 +278,16 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
     const dialog = page.getByRole("dialog", { name: "Audio check" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("region", { name: "Audio check" })).toBeVisible();
+
+    // Check it again, without SH Labs. The scheduler may have checked it
+    // first: then the dialog, or the API's refusal, says when it can be
+    // checked again instead. Either way it ends saying so.
+    const checkAgain = dialog.getByRole("button", { name: "Check again" });
+    if (await checkAgain.isVisible()) {
+      await dialog.getByLabel("Don't send this file to SH Labs").check();
+      await checkAgain.click();
+    }
+    await expect(dialog.getByText(/can be checked again after/)).toBeVisible({ timeout: 60_000 });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
   });
