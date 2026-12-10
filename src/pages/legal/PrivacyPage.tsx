@@ -75,8 +75,8 @@ export default function PrivacyPage() {
           <li>Clerk: your account and signing in</li>
           <li>Google Drive: song files</li>
           <li>
-            SH Labs: an AI check of each song file you upload or check, shown to you for information, unless you
-            choose not to send the file when you upload it
+            SH Labs: an AI check of each song file you upload, unless you choose not to send it, and of each song you
+            check on Check a song, by file or by link; the result is shown to you for information
           </li>
           <li>Stripe: payments for events</li>
           <li>Brevo: the emails we send</li>

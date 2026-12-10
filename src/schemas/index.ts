@@ -432,6 +432,9 @@ export const ApiAudioCheckSchema = z.object({
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 
+/** POST /v1/audio-checks/link: a song given as a link (Spotify track, ISRC or audio URL). */
+export const checkAudioLinkBodySchema = z.object({ link: z.string().min(1).max(2048) });
+
 /**
  * POST /v1/audio-checks, one chunk's answer: chunks before the last are
  * acknowledged; the last answers with the check.

@@ -126,6 +126,16 @@ describe("AudioCheckResults", () => {
     expect(screen.getByText(/your song is accepted either way/)).toBeTruthy();
   });
 
+  it("shows only the AI result for a song given as a link", () => {
+    const rules = PASSING.map((r) => ({ ...r, status: "unmeasured" as const, measured: null }));
+    render(<AudioCheckResults check={check({ rules, flagged: 0 })} fromLink />);
+
+    expect(screen.getByText(/The music standard checks need the file itself/)).toBeTruthy();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByText(/music standard\.$/)).toBeNull();
+    expect(within(screen.getByLabelText("AI detection")).getByText(/Human Made/)).toBeTruthy();
+  });
+
   it("says when there is one thing to check, and leaves out the guide link without one", () => {
     const rules = PASSING.map((r) =>
       r.rule_id === "true_peak" ? { ...r, status: "flag" as const } : r

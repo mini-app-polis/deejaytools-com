@@ -103,10 +103,24 @@ function RuleRow({ rule }: { rule: ApiAudioCheckRule }) {
 export default function AudioCheckResults({
   check,
   guideUrl = MUSIC_GUIDE_URL,
+  fromLink = false,
 }: {
   check: ApiAudioCheck;
   guideUrl?: string | null;
+  /** A song given as a link: only SH Labs checked it, so there are no rules to show. */
+  fromLink?: boolean;
 }) {
+  if (fromLink) {
+    return (
+      <div role="region" aria-label="Audio check" className="text-sm">
+        <p className="text-muted-foreground">
+          The music standard checks need the file itself: check the file to see its format, sample rate,
+          loudness and the rest.
+        </p>
+        {check.ai && <AiDetection ai={check.ai} />}
+      </div>
+    );
+  }
   if (check.status === "pending") {
     return (
       <div role="region" aria-label="Audio check">

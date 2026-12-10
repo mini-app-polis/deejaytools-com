@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { endpoints } from "@/api/endpoints";
 import { UploadInterrupted, UploadRefused } from "@/lib/chunkedSongUpload";
+import { ApiError } from "@/api/client";
 import { makeCheck } from "@/test/audioChecks";
+import { renderWithQueryClient } from "@/test/render";
 
 const uploadSongInChunks = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/chunkedSongUpload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chunkedSongUpload")>()),
   uploadSongInChunks,
+}));
+const post = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/client")>()),
+  useApiClient: () => ({ get: vi.fn(), post, patch: vi.fn(), put: vi.fn(), del: vi.fn(), postForm: vi.fn() }),
 }));
 vi.mock("@clerk/clerk-react", () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue("token") }),
@@ -26,11 +33,12 @@ function chooseFile(name = "routine.wav", size = 2048) {
 describe("CheckSongPage", () => {
   beforeEach(() => {
     uploadSongInChunks.mockReset();
+    post.mockReset();
   });
 
   it("checks a file without saving it and shows the results", async () => {
     uploadSongInChunks.mockResolvedValue(makeCheck({ flagged: 1 }));
-    render(<CheckSongPage />);
+    renderWithQueryClient(<CheckSongPage />);
     expect(screen.getByRole("button", { name: "Check song" })).toBeDisabled();
 
     const file = chooseFile();
@@ -44,23 +52,74 @@ describe("CheckSongPage", () => {
     expect(options.buildFormFields()).toEqual({ ai_detection_opt_out: "false" });
   });
 
-  it("sends the opt-out when the box is ticked", async () => {
+  it("always sends a file to SH Labs, and says so instead of offering an opt-out", async () => {
     uploadSongInChunks.mockResolvedValue(makeCheck({ flagged: 0, rules: [] }));
-    render(<CheckSongPage />);
+    renderWithQueryClient(<CheckSongPage />);
     chooseFile();
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Don't send this file to SH Labs" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByText(/Songs you check are sent to SH Labs for an AI check/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Check song" }));
 
     await screen.findByText("Meets the music standard.");
-    expect(uploadSongInChunks.mock.calls[0]![0].buildFormFields()).toEqual({ ai_detection_opt_out: "true" });
+    expect(uploadSongInChunks.mock.calls[0]![0].buildFormFields()).toEqual({ ai_detection_opt_out: "false" });
+  });
+
+  it("checks a song by link with SH Labs only", async () => {
+    post.mockResolvedValue(
+      makeCheck({
+        flagged: 0,
+        rules: [],
+        ai: { status: "checked", response: { result: { prediction: "Human Made" } }, error: null },
+      })
+    );
+    renderWithQueryClient(<CheckSongPage />);
+
+    await userEvent.click(screen.getByRole("radio", { name: "Link" }));
+    expect(screen.queryByLabelText("Audio file")).toBeNull();
+    const link = "https://open.spotify.com/track/2JUDGXTQYGQZrVVUgq40Ke";
+    await userEvent.type(screen.getByLabelText("Song link"), `  ${link} `);
+    await userEvent.click(screen.getByRole("button", { name: "Check song" }));
+
+    expect(await screen.findByRole("heading", { name: link })).toBeTruthy();
+    expect(post).toHaveBeenCalledWith("/v1/audio-checks/link", { link });
+    expect(screen.getByText(/The music standard checks need the file itself/)).toBeTruthy();
+    expect(screen.getByLabelText("AI detection").textContent).toContain("Human Made");
+    expect(screen.queryByText(/to check against the music standard/)).toBeNull();
+    expect(uploadSongInChunks).not.toHaveBeenCalled();
+  });
+
+  it("refuses something that is not a link before sending it", async () => {
+    renderWithQueryClient(<CheckSongPage />);
+    await userEvent.click(screen.getByRole("radio", { name: "Link" }));
+
+    await userEvent.type(screen.getByLabelText("Song link"), "my favourite song");
+    await userEvent.click(screen.getByRole("button", { name: "Check song" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Give a Spotify track link, an ISRC or a direct link to an audio file."
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("says when the day's checks are used up", async () => {
+    post.mockRejectedValue(new ApiError("You can check 5 songs a day.", 429, "RATE_LIMITED"));
+    renderWithQueryClient(<CheckSongPage />);
+    await userEvent.click(screen.getByRole("radio", { name: "Link" }));
+
+    await userEvent.type(screen.getByLabelText("Song link"), "USRC17607839");
+    await userEvent.click(screen.getByRole("button", { name: "Check song" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "You've made 5 checks today. Please try again tomorrow."
+    );
   });
 
   it("says why a check could not be made", async () => {
     uploadSongInChunks.mockRejectedValue(
       new UploadRefused("This file could not be read as audio. Check that it is an MP3, AAC, WAV, AIFF or FLAC file.", 400, "BAD_REQUEST")
     );
-    render(<CheckSongPage />);
+    renderWithQueryClient(<CheckSongPage />);
     chooseFile("notes.txt");
 
     await userEvent.click(screen.getByRole("button", { name: "Check song" }));
@@ -70,7 +129,7 @@ describe("CheckSongPage", () => {
   });
 
   it("refuses a file over 100 MB before sending it", async () => {
-    render(<CheckSongPage />);
+    renderWithQueryClient(<CheckSongPage />);
     chooseFile("huge.wav", 100 * 1024 * 1024 + 1);
 
     await userEvent.click(screen.getByRole("button", { name: "Check song" }));
@@ -83,7 +142,7 @@ describe("CheckSongPage", () => {
     uploadSongInChunks.mockRejectedValue(
       new UploadInterrupted("The upload stopped.", { file: new File([], "x"), uploadId: "u", chunkSize: 1, nextChunk: 0 }, 0)
     );
-    render(<CheckSongPage />);
+    renderWithQueryClient(<CheckSongPage />);
     chooseFile();
 
     await userEvent.click(screen.getByRole("button", { name: "Check song" }));
@@ -102,7 +161,8 @@ describe("CheckSongPage", () => {
 
 describe("checkErrorMessage", () => {
   it.each([
-    [new UploadRefused("x", 429, "RATE_LIMITED"), "You've checked 10 files in the last hour. Please try again later."],
+    [new UploadRefused("x", 429, "RATE_LIMITED"), "You've made 5 checks today. Please try again tomorrow."],
+    [new ApiError("x", 429, "RATE_LIMITED"), "You've made 5 checks today. Please try again tomorrow."],
     [
       new UploadRefused("x", 429, "TOO_MANY_CHECKS"),
       "You already have checks in progress. Wait for them to finish, then try again.",
