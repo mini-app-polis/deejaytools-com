@@ -88,8 +88,8 @@ describe("fixLine", () => {
 
   it("says which way to move the overall loudness", () => {
     const loudness = { rule_id: "integrated_loudness", value: -16, tolerance: 1, unit: "LUFS" };
-    expect(fixLine(rule({ ...loudness, measured: -9.4 }))).toMatch(/^Too loud overall: turn the whole song down until it measures -16 LUFS\./);
-    expect(fixLine(rule({ ...loudness, measured: -21 }))).toMatch(/^Too quiet overall: turn the whole song up/);
+    expect(fixLine(rule({ ...loudness, measured: -9.4 }))).toMatch(/^Too loud overall, by about 6.6 dB: turn the whole song down until it measures -16 LUFS\./);
+    expect(fixLine(rule({ ...loudness, measured: -21 }))).toMatch(/^Too quiet overall, by about 5 dB: turn the whole song up/);
     expect(fixLine(rule({ ...loudness, measured: null }))).toBe(
       "Turn the whole song up or down until it measures -16 LUFS."
     );

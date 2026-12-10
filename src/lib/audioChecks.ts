@@ -37,9 +37,10 @@ export function fixLine(rule: ApiAudioCheckRule): string | null {
     case "integrated_loudness": {
       const level = target(rule, "the target");
       if (typeof rule.measured === "number" && rule.value !== null) {
+        const gap = `${trim(Math.abs(rule.measured - rule.value), 1)} dB`;
         return rule.measured > rule.value
-          ? `Too loud overall: turn the whole song down until it measures ${level}.`
-          : `Too quiet overall: turn the whole song up until it measures ${level}, with a limiter at the end so the peaks stay within the true peak target.`;
+          ? `Too loud overall, by about ${gap}: turn the whole song down until it measures ${level}.`
+          : `Too quiet overall, by about ${gap}: turn the whole song up until it measures ${level}, with a limiter at the end so the peaks stay within the true peak target.`;
       }
       return `Turn the whole song up or down until it measures ${level}.`;
     }

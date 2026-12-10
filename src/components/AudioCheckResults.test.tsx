@@ -81,20 +81,17 @@ describe("AudioCheckResults", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(PASSING.length);
     const rate = within(item("Sample rate"));
     expect(rate.getByText("Meets")).toBeTruthy();
-    expect(rate.getByText("Target: 48 kHz · Yours: 48 kHz")).toBeTruthy();
-    expect(
-      within(item("Integrated loudness")).getByText(
-        "Target: -16 LUFS ± 1 · Yours: -16.2 LUFS"
-      )
-    ).toBeTruthy();
-    expect(
-      within(item("True peak")).getByText("Target: At most -1 dBTP · Yours: -1.4 dBTP")
-    ).toBeTruthy();
-    expect(
-      within(item("File extension")).getByText(
-        "Target: Matches the file's format · Yours: .wav"
-      )
-    ).toBeTruthy();
+    expect(rate.getByText("Target: 48 kHz")).toBeTruthy();
+    expect(rate.getByText("48 kHz")).toBeTruthy();
+    const loudness = within(item("Integrated loudness"));
+    expect(loudness.getByText("Target: -16 LUFS ± 1")).toBeTruthy();
+    expect(loudness.getByText("-16.2 LUFS")).toBeTruthy();
+    const peak = within(item("True peak"));
+    expect(peak.getByText("Target: At most -1 dBTP")).toBeTruthy();
+    expect(peak.getByText("-1.4 dBTP")).toBeTruthy();
+    const extension = within(item("File extension"));
+    expect(extension.getByText("Target: Matches the file's format")).toBeTruthy();
+    expect(extension.getByText(".wav")).toBeTruthy();
     expect(screen.queryByText(EXPORT_TIP)).toBeNull();
     expect(screen.getByText(/Standard 2027\.1/)).toBeTruthy();
   });
@@ -117,7 +114,8 @@ describe("AudioCheckResults", () => {
     expect(screen.getByText("2 things to check against the music standard.")).toBeTruthy();
     const depth = within(item("Bit depth"));
     expect(depth.getByText("Check")).toBeTruthy();
-    expect(depth.getByText("Target: 24-bit · Yours: 16-bit")).toBeTruthy();
+    expect(depth.getByText("Target: 24-bit")).toBeTruthy();
+    expect(depth.getByText("16-bit")).toBeTruthy();
     expect(depth.getByText("Set the bit depth to 24-bit in your export settings.")).toBeTruthy();
     expect(within(item("True peak")).getByText(/true-peak limiter/)).toBeTruthy();
     expect(within(item("Sample rate")).queryByText(/Set the sample rate/)).toBeNull();
@@ -146,7 +144,7 @@ describe("AudioCheckResults", () => {
 
     const depth = within(item("Bit depth"));
     expect(depth.getAllByText("Not measured")).toHaveLength(1);
-    expect(depth.getByText("Target: 24-bit · Yours: Not measured")).toBeTruthy();
+    expect(depth.getByText("Target: 24-bit")).toBeTruthy();
   });
 
   it("says a file that could not be checked could not be checked", () => {
