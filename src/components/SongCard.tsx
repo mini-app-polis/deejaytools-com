@@ -1,6 +1,7 @@
 import AudioCheckBadge from "@/components/AudioCheckBadge";
+import SongWaveform from "@/components/SongWaveform";
 import { songLabel } from "@/lib/songLabel";
-import type { ApiSong } from "@/schemas";
+import type { ApiListedEventSongSubmission, ApiSong } from "@/schemas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -9,9 +10,18 @@ type SongCardProps = {
   onDelete: (id: string) => void;
   /** Also show the uploaded file name and the Drive / legacy action. */
   showFile?: boolean;
+  /** The song's event submissions, to list the events it is in; leave out to say nothing. */
+  submissions?: readonly ApiListedEventSongSubmission[];
 };
 
-export default function SongCard({ song: s, onDelete, showFile = false }: SongCardProps) {
+/** The events a song is submitted to, each once, soonest first. */
+function submittedEvents(submissions: readonly ApiListedEventSongSubmission[]) {
+  const byEvent = new Map<string, ApiListedEventSongSubmission>();
+  for (const sub of submissions) if (!byEvent.has(sub.event_id)) byEvent.set(sub.event_id, sub);
+  return [...byEvent.values()].sort((a, b) => a.event_start_date.localeCompare(b.event_start_date));
+}
+
+export default function SongCard({ song: s, onDelete, showFile = false, submissions }: SongCardProps) {
   const partnerName = s.partnership_label?.trim() || null;
   const driveUrl = s.drive_file_id ? `https://drive.google.com/file/d/${s.drive_file_id}/view` : null;
   const sharedBadge = <Badge variant="outline">Shared with you</Badge>;
@@ -32,6 +42,18 @@ export default function SongCard({ song: s, onDelete, showFile = false }: SongCa
         title={songLabel(s)}
         songId={s.drive_file_id && !s.shared_with_me ? s.id : undefined}
       />
+      <SongWaveform peaks={s.audio_check?.waveform_peaks} title={songLabel(s)} />
+      {submissions &&
+        (submissions.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Not submitted to any event</p>
+        ) : (
+          <p className="text-sm">
+            <span className="text-muted-foreground text-xs">Submitted to </span>
+            {submittedEvents(submissions)
+              .map((sub) => sub.event_name)
+              .join(", ")}
+          </p>
+        ))}
       {showFile && s.original_filename?.trim() && (
         <p className="font-mono text-xs text-muted-foreground leading-snug break-all">
           <span className="text-muted-foreground text-xs not-italic">Uploaded: </span>

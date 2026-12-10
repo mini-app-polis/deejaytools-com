@@ -1,5 +1,8 @@
 import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import {
+  aiClassLabel,
+  aiVerdict,
+  classLikelihoods,
   EXPORT_TIP,
   fixLine,
   MUSIC_GUIDE_URL,
@@ -26,39 +29,68 @@ function StatusIcon({ status }: { status: ApiAudioCheckRule["status"] }) {
   return <CircleHelp {...props} className={cn(props.className, "text-muted-foreground")} />;
 }
 
+/** SH Labs' verdict, each part only when it gave one. */
+function AiVerdict({ response }: { response: ApiAudioCheckAi["response"] }) {
+  // SH Labs puts its verdict under `result`; aiVerdict reads the top level too, should it not.
+  const r = aiVerdict(response);
+  const prediction = typeof r.prediction === "string" && r.prediction.trim() ? r.prediction : null;
+  const probability = percent(r.probability_ai_generated);
+  const confidence = percent(r.confidence_score);
+  const scores = [
+    probability ? `AI probability ${probability}` : null,
+    confidence ? `confidence ${confidence}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const spectral = classLikelihoods(r.spectral_probabilities);
+  const temporal = classLikelihoods(r.temporal_probabilities);
+  const aiType =
+    typeof r.most_likely_ai_type === "string" && r.most_likely_ai_type.trim() ? r.most_likely_ai_type : null;
+  const label = prediction ? aiClassLabel(prediction) : null;
+  return (
+    <div className="space-y-1 text-muted-foreground">
+      <p>
+        {label ? (
+          <>
+            <span className="font-medium text-foreground">{label}</span>
+            {label !== prediction && ` (SH Labs: ${prediction})`}
+          </>
+        ) : (
+          "No prediction"
+        )}
+      </p>
+      {scores && <p>{scores}</p>}
+      {spectral && <p>Spectral (how it sounds): {spectral}</p>}
+      {temporal && (
+        <p>
+          Temporal (how it moves over time): {temporal}. Counts for less of the final score: about 30%,
+          SubmitHub says.
+        </p>
+      )}
+      {aiType && <p>Most likely AI type: {aiType}</p>}
+    </div>
+  );
+}
+
 function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
-  let text: string;
-  if (ai.status === "checked") {
-    // SH Labs puts its verdict under `result`; read the top level too, should it not.
-    const top = ai.response ?? {};
-    const nested = top.result;
-    const r: Record<string, unknown> =
-      nested !== null && typeof nested === "object" && !Array.isArray(nested)
-        ? (nested as Record<string, unknown>)
-        : top;
-    const prediction = typeof r.prediction === "string" ? r.prediction : null;
-    const probability = percent(r.probability_ai_generated);
-    const confidence = percent(r.confidence_score);
-    text = [
-      prediction ?? "No prediction",
-      probability ? `AI probability ${probability}` : null,
-      confidence ? `confidence ${confidence}` : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  } else if (ai.status === "opted_out") {
+  let text: string | null = null;
+  if (ai.status === "opted_out") {
     text = "Not checked: you chose not to send this file.";
   } else if (ai.status === "not_asked") {
     text = "Not checked.";
   } else if (ai.status === "not_configured") {
     text = "Not checked yet.";
-  } else {
+  } else if (ai.status === "error") {
     text = "The AI check could not be completed.";
   }
   return (
     <section aria-label="AI detection" className="mt-4 border-t pt-4 text-sm">
       <h4 className="font-medium">AI detection (SH Labs)</h4>
-      <p className="text-muted-foreground">{text}</p>
+      {ai.status === "checked" ? (
+        <AiVerdict response={ai.response} />
+      ) : (
+        <p className="text-muted-foreground">{text}</p>
+      )}
       <p className="text-xs text-muted-foreground">
         Shown for information, as SH Labs reports it. It never affects your song.
       </p>
@@ -66,9 +98,9 @@ function AiDetection({ ai }: { ai: ApiAudioCheckAi }) {
   );
 }
 
-function RuleRow({ rule }: { rule: ApiAudioCheckRule }) {
+function RuleRow({ rule, rules }: { rule: ApiAudioCheckRule; rules: readonly ApiAudioCheckRule[] }) {
   const flagged = rule.status === "flag";
-  const fix = flagged ? fixLine(rule) : null;
+  const fix = flagged ? fixLine(rule, rules) : null;
   return (
     <li className="py-2.5">
       <div className="flex items-center gap-3">
@@ -143,7 +175,7 @@ export default function AudioCheckResults({
     <div role="region" aria-label="Audio check" className="text-sm">
       <ul className="divide-y">
         {check.rules.map((rule) => (
-          <RuleRow key={rule.rule_id} rule={rule} />
+          <RuleRow key={rule.rule_id} rule={rule} rules={check.rules} />
         ))}
       </ul>
 

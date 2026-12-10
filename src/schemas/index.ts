@@ -434,6 +434,13 @@ export const ApiAudioCheckSchema = z.object({
    * it has not been checked yet, and on a Check a song answer.
    */
   recheck_after: z.number().nullable().optional(),
+  /**
+   * For an uploaded song: its waveform to draw, numbers from 0 to 1 in play
+   * order, each the peak of one equal stretch as a fraction of full scale
+   * (not normalised). Null when there is none yet, and on a Check a song
+   * answer: draw nothing then.
+   */
+  waveform_peaks: z.array(z.number()).nullable().optional(),
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 

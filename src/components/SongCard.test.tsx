@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiSong } from "@/schemas";
 import { makeCheck } from "@/test/audioChecks";
+import { fx } from "@/test/fixtures";
 import { renderWithQueryClient } from "@/test/render";
 
 vi.mock("@/api/client", async (importOriginal) => ({
@@ -100,5 +101,55 @@ describe("SongCard", () => {
     );
 
     expect(screen.queryByRole("button", { name: /^Audio:/ })).toBeNull();
+  });
+
+  it("draws the song's waveform from its audio check", () => {
+    renderWithQueryClient(
+      <SongCard
+        song={makeSong({ audio_check: makeCheck({ waveform_peaks: [0.1, 0.5, 0.25] }) })}
+        onDelete={vi.fn()}
+        showFile
+      />
+    );
+
+    expect(screen.getByRole("img", { name: /^Waveform of / })).toBeTruthy();
+  });
+
+  it("draws no waveform when the check has none", () => {
+    renderWithQueryClient(
+      <SongCard
+        song={makeSong({ audio_check: makeCheck({ waveform_peaks: null }) })}
+        onDelete={vi.fn()}
+        showFile
+      />
+    );
+
+    expect(screen.queryByRole("img", { name: /^Waveform of / })).toBeNull();
+  });
+
+  it("lists the events the song is submitted to, each once and soonest first", () => {
+    render(
+      <SongCard
+        song={makeSong()}
+        onDelete={vi.fn()}
+        showFile
+        submissions={[
+          fx.listedEventSongSubmission({ id: "a", event_id: "e2", event_name: "Summer Swing", event_start_date: "2026-07-01" }),
+          fx.listedEventSongSubmission({ id: "b", event_id: "e1", event_name: "Spring Classic", event_start_date: "2026-04-01" }),
+          fx.listedEventSongSubmission({ id: "c", event_id: "e1", event_name: "Spring Classic", event_start_date: "2026-04-01", round: "finals_only" }),
+        ]}
+      />
+    );
+
+    expect(screen.getByText("Spring Classic, Summer Swing")).toBeTruthy();
+  });
+
+  it("says when the song is in no event, and says nothing without the submissions", () => {
+    const { rerender } = render(<SongCard song={makeSong()} onDelete={vi.fn()} showFile submissions={[]} />);
+    expect(screen.getByText("Not submitted to any event")).toBeTruthy();
+
+    rerender(<SongCard song={makeSong()} onDelete={vi.fn()} showFile />);
+    expect(screen.queryByText("Not submitted to any event")).toBeNull();
+    expect(screen.queryByText(/Submitted to/)).toBeNull();
   });
 });

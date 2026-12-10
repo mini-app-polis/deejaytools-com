@@ -32,6 +32,7 @@ import { roundDisplayLabel } from "@/lib/submissionRounds";
 import { toastFirstError } from "@/lib/formErrors";
 import { MAX_FILE_BYTES, UploadRefused, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
+import SongUploadedNotice from "@/components/SongUploadedNotice";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import UploadProgress from "@/components/UploadProgress";
 
@@ -144,6 +145,8 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   // The AI detection choice this upload carries (AiDetectionChoice).
   const [aiOptOut, setAiOptOut] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  // A dancer's own upload just finished: say it isn't in any event yet.
+  const [uploaded, setUploaded] = useState(false);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
   const form = useForm<SongUploadValues>({
@@ -231,6 +234,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
     } = values;
     // The schema has refused a submit without a file.
     if (!file) return;
+    setUploaded(false);
     try {
       await upload({
         file,
@@ -270,6 +274,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
         endpoints.eventSongSubmissions.list,
         endpoints.events.songSubmissions,
         endpoints.admin.songs,
+        endpoints.registrationReminders.list,
       ];
       for (const ep of added) {
         void queryClient.invalidateQueries({ queryKey: queryKey(ep) });
@@ -287,6 +292,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
       });
       setFileInputKey((k) => k + 1);
       setFormKey((k) => k + 1);
+      setUploaded(forSelf);
       onUploaded?.();
     } catch (err) {
       if (staffOnBehalf && err instanceof UploadRefused && err.code === "ENTITY_SLOT_TAKEN") {
@@ -542,6 +548,13 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
 
         <AiDetectionChoice id="song-ai-opt-out" optOut={aiOptOut} onChange={setAiOptOut} />
 
+        {forSelf && (
+          <p className="text-xs text-muted-foreground">
+            Uploading doesn&apos;t enter the song in any event. Submit it to each event{" "}
+            {variant === "self" ? "you're" : "they're"} competing at.
+          </p>
+        )}
+
         <div className="sticky bottom-0 z-10 -mx-6 border-t bg-card/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
           <Button type="submit" disabled={variant === "managed" ? managedSubmitDisabled : selfSubmitDisabled} className="w-full sm:w-auto">
             {isSubmitting ? "Uploading…" : "Upload song"}
@@ -554,6 +567,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
           onResume={() => void handleSubmit((values) => handleUpload(values, interrupted), toastFirstError)()}
           resumeDisabled={isSubmitting}
         />
+        {uploaded && <SongUploadedNotice />}
       </form>
     </Form>
   );

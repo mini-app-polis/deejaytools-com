@@ -184,17 +184,66 @@ describe("AudioCheckResults", () => {
     render(<AudioCheckResults check={check()} />);
 
     const ai = within(screen.getByLabelText("AI detection"));
-    expect(
-      ai.getByText("Human Made · AI probability 3% · confidence 91%")
-    ).toBeTruthy();
+    expect(ai.getByText("Human-made")).toBeTruthy();
+    expect(ai.getByText(/\(SH Labs: Human Made\)/)).toBeTruthy();
+    expect(ai.getByText("AI probability 3% · confidence 91%")).toBeTruthy();
+    expect(ai.queryByText(/Spectral/)).toBeNull();
     expect(ai.getByText(/never affects your song/)).toBeTruthy();
+  });
+
+  it("shows SH Labs' spectral and temporal results per class, and the likely AI type", () => {
+    const response = {
+      result: {
+        prediction: "Processed AI",
+        probability_ai_generated: 71.6,
+        confidence_score: 64,
+        spectral_probabilities: { human: 12, processed_ai: 66, pure_ai: 22 },
+        temporal_probabilities: { human: 40, processed_ai: 45, pure_ai: 15 },
+        most_likely_ai_type: "Suno",
+      },
+      version: "v4.3",
+    };
+    render(<AudioCheckResults check={check({ ai: { status: "checked", response, error: null } })} />);
+
+    const ai = within(screen.getByLabelText("AI detection"));
+    expect(ai.getByText("Hybrid: AI-generated, then processed")).toBeTruthy();
+    expect(ai.getByText("AI probability 72% · confidence 64%")).toBeTruthy();
+    expect(
+      ai.getByText(
+        "Spectral (how it sounds): unlikely human (12%) · likely processed AI (66%) · could be pure AI (22%)"
+      )
+    ).toBeTruthy();
+    expect(ai.getByText(/^Temporal \(how it moves over time\): could be human \(40%\)/)).toBeTruthy();
+    expect(ai.getByText(/about 30%, SubmitHub says/)).toBeTruthy();
+    expect(ai.getByText("Most likely AI type: Suno")).toBeTruthy();
+  });
+
+  it("names the level a loud MP3 is turned down to, at which true peak and the loudest section clear", () => {
+    // A real file: MP3 at 147 kbps, -9.6 LUFS-I, +2.1 dBTP, -3.5 LUFS max short-term.
+    const rules: ApiAudioCheckRule[] = [
+      rule({ rule_id: "bitrate", label: "Bitrate", check: "at_least", status: "flag", measured: 147000, value: 256000, unit: "bps" }),
+      rule({ rule_id: "integrated_loudness", label: "Integrated loudness", check: "within", status: "flag", measured: -9.6, value: -16, tolerance: 1, unit: "LUFS" }),
+      rule({ rule_id: "true_peak", label: "True peak", check: "at_most", status: "flag", measured: 2.1, value: -1, unit: "dBTP" }),
+      rule({ rule_id: "max_short_term_loudness", label: "Maximum short-term loudness", check: "at_most", status: "flag", measured: -3.5, value: -10, unit: "LUFS" }),
+    ];
+    render(<AudioCheckResults check={check({ rules, flagged: 4, format_id: "mp3" })} />);
+
+    expect(
+      within(item("Integrated loudness")).getByText(/Too loud overall, by about 6.4 dB: .* until it measures -16.1 LUFS\./)
+    ).toBeTruthy();
+    expect(within(item("True peak")).getByText(/clears once the whole song measures -16.1 LUFS/)).toBeTruthy();
+    expect(within(item("True peak")).queryByText(/limiter/)).toBeNull();
+    const loudest = within(item("Maximum short-term loudness"));
+    expect(loudest.getByText(/clears once the whole song measures -16.1 LUFS/)).toBeTruthy();
+    expect(loudest.queryByText(/stands out from the rest\./)).toBeNull();
+    expect(within(item("Bitrate")).getByText(/get a better copy of the song/)).toBeTruthy();
   });
 
   it.each([
     [
       "at the top level",
       { prediction: "Pure AI Generated", probability_ai_generated: 95.2, confidence_score: 92.3 },
-      "Pure AI Generated · AI probability 95% · confidence 92%",
+      "AI probability 95% · confidence 92%",
     ],
     ["with no verdict", { result: {} }, "No prediction"],
   ])("reads SH Labs' answer %s", (_, response, text) => {

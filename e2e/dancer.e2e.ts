@@ -140,8 +140,16 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       mimeType: "audio/wav",
       buffer: silentWav(),
     });
+    // Uploading enters the song in no event: the form says so before and after.
+    await expect(page.getByText(/Uploading doesn't enter the song in any event/)).toBeVisible();
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
+    const uploaded = page.getByRole("status", { name: "Song uploaded" });
+    await expect(uploaded).toContainText("It isn't submitted to any event yet.");
+    await expect(uploaded.getByRole("link", { name: "Submit to an event", exact: true })).toHaveAttribute(
+      "href",
+      "/event-submissions"
+    );
   });
 
   // The pages name a song by its pieces, and the version only arrives with
@@ -292,6 +300,21 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
     await expect(dialog).toHaveCount(0);
   });
 
+  await test.step("My Content's song card names the event it is in, and draws its waveform once there is one", async () => {
+    await page.goto("/my-content");
+    const card = page
+      .locator("div")
+      .filter({ hasText: label })
+      .filter({ has: page.getByRole("button", { name: "Delete", exact: true }) })
+      .last();
+    await expect(card).toContainText(`Submitted to ${EVENT_NAME}`);
+    // The waveform comes with the check: drawn when the API has one, nothing otherwise.
+    type Checked = Song & { audio_check?: { waveform_peaks?: number[] | null } | null };
+    const song = (await api.call<Checked[]>("GET", "/v1/songs")).find((s) => s.id === songId);
+    const peaks = song?.audio_check?.waveform_peaks;
+    await expect(card.getByRole("img", { name: `Waveform of ${label}` })).toHaveCount(peaks?.length ? 1 : 0);
+  });
+
   await test.step("My Content's Edit songs opens the event's submission page", async () => {
     await page.goto("/my-content");
     // The event card naming the event and holding its own Edit songs link.
@@ -322,6 +345,14 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
 
   await test.step("My Content offers a shortcut to The Open", async () => {
     await page.goto("/my-content");
+    // Taken back out, the song is in no event.
+    await expect(
+      page
+        .locator("div")
+        .filter({ hasText: label })
+        .filter({ has: page.getByRole("button", { name: "Delete", exact: true }) })
+        .last()
+    ).toContainText("Not submitted to any event");
     // Another Open event on dev sends the shortcut to the picker instead.
     await expect(page.getByRole("link", { name: "Submit to The Open", exact: true })).toHaveAttribute(
       "href",
