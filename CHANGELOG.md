@@ -1,3 +1,10 @@
+# [2.83.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.82.0...v2.83.0) (2026-12-10)
+
+
+### Features
+
+* **audio-checks:** publish the music standard as a help page, linked from checks ([98d5441](https://github.com/mini-app-polis/deejaytools-com/commit/98d54417ef00c6a9fab193df0503351529d0363e))
+
 # [2.82.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.81.0...v2.82.0) (2026-12-10)
 
 
