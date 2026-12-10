@@ -54,9 +54,12 @@ function check(over: Partial<ApiAudioCheck> = {}): ApiAudioCheck {
     ai: {
       status: "checked",
       response: {
-        prediction: "Human Made",
-        probability_ai_generated: 3.4,
-        confidence_score: 91.2,
+        result: {
+          prediction: "Human Made",
+          probability_ai_generated: 3.4,
+          confidence_score: 91.2,
+        },
+        version: "v4.3",
       },
       error: null,
     },
@@ -177,6 +180,21 @@ describe("AudioCheckResults", () => {
       ai.getByText("Human Made · AI probability 3% · confidence 91%")
     ).toBeTruthy();
     expect(ai.getByText(/never affects your song/)).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "at the top level",
+      { prediction: "Pure AI Generated", probability_ai_generated: 95.2, confidence_score: 92.3 },
+      "Pure AI Generated · AI probability 95% · confidence 92%",
+    ],
+    ["with no verdict", { result: {} }, "No prediction"],
+  ])("reads SH Labs' answer %s", (_, response, text) => {
+    render(
+      <AudioCheckResults check={check({ ai: { status: "checked", response, error: null } })} />
+    );
+
+    expect(within(screen.getByLabelText("AI detection")).getByText(text)).toBeTruthy();
   });
 
   it.each([
