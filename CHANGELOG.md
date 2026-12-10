@@ -1,3 +1,15 @@
+# [2.82.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.81.0...v2.82.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **audio-checks:** judge a Spotify link by its host, not by text anywhere in it ([c1e4a0a](https://github.com/mini-app-polis/deejaytools-com/commit/c1e4a0a5559e5506cb313ac64fffcf4753761d90))
+
+
+### Features
+
+* **audio-checks:** check a song by Spotify link, ISRC or audio URL, with a disclosure in place of the opt-out ([aa55740](https://github.com/mini-app-polis/deejaytools-com/commit/aa55740748e44e8e3e4ec17a68d36b690d3289b3))
+
 # [2.81.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.80.1...v2.81.0) (2026-12-10)
 
 
