@@ -1,3 +1,10 @@
+## [2.80.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.80.0...v2.80.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **audio-checks:** read SH Labs' verdict from its result object ([fa63642](https://github.com/mini-app-polis/deejaytools-com/commit/fa63642f1171fc22d6d4d3611c2266d003a3c7b0))
+
 # [2.80.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.79.0...v2.80.0) (2026-12-09)
 
 
