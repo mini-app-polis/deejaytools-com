@@ -1,3 +1,10 @@
+# [2.84.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.83.0...v2.84.0) (2026-12-10)
+
+
+### Features
+
+* **audio-checks:** check an uploaded song again from its audio check ([63fb0fd](https://github.com/mini-app-polis/deejaytools-com/commit/63fb0fd5a3b1512bc158405efc07ad2305d9a9bf))
+
 # [2.83.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.82.0...v2.83.0) (2026-12-10)
 
 
