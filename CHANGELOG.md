@@ -1,3 +1,15 @@
+# [2.81.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.80.1...v2.81.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **audio-checks:** say how far loudness is off instead of suggesting a gain change ([9e39fae](https://github.com/mini-app-polis/deejaytools-com/commit/9e39fae6e64b0a89af336a21f3396230eb4681c4))
+
+
+### Features
+
+* **audio-checks:** lay out check results as a report, with the gain change loudness needs ([1e64366](https://github.com/mini-app-polis/deejaytools-com/commit/1e6436661806f7da004e9a554d16d9a0d9913a53))
+
 ## [2.80.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.80.0...v2.80.1) (2026-12-10)
 
 
