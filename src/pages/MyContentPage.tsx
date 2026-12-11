@@ -1,4 +1,4 @@
-import type { ApiEventSongSubmission } from "@/schemas";
+import type { ApiEventSongSubmission, ApiListedEventSongSubmission } from "@/schemas";
 import { ROUND_SPLIT_DIVISION, isOpenEvent } from "@/schemas";
 import { missingClassicRounds, roundDisplayLabel } from "@/lib/submissionRounds";
 import { songPieces } from "@/lib/songLabel";
@@ -123,6 +123,17 @@ export default function MyContentPage() {
     }
     return map;
   }, [eventSubmissions]);
+
+  // Each song's submissions, for its card.
+  const submissionsBySongId = useMemo(() => {
+    const map = new Map<string, ApiListedEventSongSubmission[]>();
+    for (const s of submissionsQuery.data ?? NO_ROWS) {
+      const list = map.get(s.song_id) ?? [];
+      list.push(s);
+      map.set(s.song_id, list);
+    }
+    return map;
+  }, [submissionsQuery.data]);
 
   const sortedAvailableEvents = useMemo(
     () => availableEvents.slice().sort(compareEventChrono),
@@ -367,7 +378,13 @@ export default function MyContentPage() {
               </p>
             )}
             {songs.map((s) => (
-              <SongCard key={s.id} song={s} showFile onDelete={setPendingDeleteSongId} />
+              <SongCard
+                key={s.id}
+                song={s}
+                showFile
+                onDelete={setPendingDeleteSongId}
+                submissions={submissionsQuery.data ? (submissionsBySongId.get(s.id) ?? NO_ROWS) : undefined}
+              />
             ))}
           </div>
         </div>

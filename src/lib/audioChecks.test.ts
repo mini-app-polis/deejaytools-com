@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ApiAudioCheckRule } from "@/schemas";
-import { fixLine, formatValue, measuredText, percent, targetText } from "./audioChecks";
+import {
+  aiClassLabel,
+  aiVerdict,
+  classLikelihoods,
+  fixLine,
+  formatValue,
+  likelihood,
+  measuredText,
+  percent,
+  targetText,
+} from "./audioChecks";
 
 function rule(over: Partial<ApiAudioCheckRule>): ApiAudioCheckRule {
   return {
@@ -78,6 +88,9 @@ describe("fixLine", () => {
     expect(fixLine(rule({ rule_id: "bitrate", value: 256000, unit: "bps" }))).toMatch(
       /^Export at 256 kbps or higher/
     );
+    expect(fixLine(rule({ rule_id: "bitrate", value: 256000, unit: "bps" }))).toMatch(
+      /get a better copy of the song instead: a WAV, or a download at 256 kbps or higher/
+    );
     expect(fixLine(rule({ rule_id: "true_peak", value: -1, unit: "dBTP" }))).toMatch(
       /ceiling at -1 dBTP\.$/
     );
@@ -102,5 +115,122 @@ describe("fixLine", () => {
       "Set the bit depth to the target in your export settings."
     );
     expect(fixLine(rule({ rule_id: "channels" }))).toBeNull();
+  });
+});
+
+// The standard's loudness rules, as the API sends them for a flagged song.
+function loudnessRules(m: { integrated: number; truePeak: number; maxShortTerm: number }): ApiAudioCheckRule[] {
+  const flag = (measured: number, ok: boolean) => ({ measured, status: ok ? ("pass" as const) : ("flag" as const) });
+  return [
+    rule({
+      rule_id: "integrated_loudness",
+      check: "within",
+      value: -16,
+      tolerance: 1,
+      unit: "LUFS",
+      ...flag(m.integrated, Math.abs(m.integrated + 16) <= 1),
+    }),
+    rule({ rule_id: "true_peak", check: "at_most", value: -1, unit: "dBTP", ...flag(m.truePeak, m.truePeak <= -1) }),
+    rule({
+      rule_id: "max_short_term_loudness",
+      check: "at_most",
+      value: -10,
+      unit: "LUFS",
+      ...flag(m.maxShortTerm, m.maxShortTerm <= -10),
+    }),
+  ];
+}
+
+function lineFor(rules: ApiAudioCheckRule[], id: string): string | null {
+  return fixLine(rules.find((r) => r.rule_id === id)!, rules);
+}
+
+describe("fixLine, with the loudness on target", () => {
+  it("names the level that clears true peak and the loudest section (a real MP3)", () => {
+    // 147 kbps, -9.6 LUFS-I, +2.1 dBTP, -3.5 LUFS max short-term. At -16 the
+    // loudest section would be -9.9, still over -10: at -16.1 it is -10 and
+    // true peak -4.4, both within, and still inside the target window.
+    const rules = loudnessRules({ integrated: -9.6, truePeak: 2.1, maxShortTerm: -3.5 });
+    expect(lineFor(rules, "integrated_loudness")).toBe(
+      "Too loud overall, by about 6.4 dB: turn the whole song down until it measures -16.1 LUFS."
+    );
+    expect(lineFor(rules, "true_peak")).toBe(
+      "This clears once the whole song measures -16.1 LUFS: turning it down brings the peaks down with it."
+    );
+    expect(lineFor(rules, "max_short_term_loudness")).toBe(
+      "This clears once the whole song measures -16.1 LUFS: no section stands out, so turning it down brings this down too."
+    );
+  });
+
+  it("names the target itself when it already clears both", () => {
+    const rules = loudnessRules({ integrated: -12, truePeak: -0.5, maxShortTerm: -8 });
+    expect(lineFor(rules, "integrated_loudness")).toMatch(/until it measures -16 LUFS\.$/);
+    expect(lineFor(rules, "true_peak")).toMatch(/^This clears once the whole song measures -16 LUFS/);
+  });
+
+  it("names a level lower in the window when the loudest section needs it", () => {
+    const rules = loudnessRules({ integrated: -9.6, truePeak: 2.1, maxShortTerm: -3.1 });
+    expect(lineFor(rules, "integrated_loudness")).toMatch(/until it measures -16.5 LUFS\.$/);
+    expect(lineFor(rules, "max_short_term_loudness")).toMatch(/^This clears once the whole song measures -16.5 LUFS/);
+  });
+
+  it("keeps each flag's own advice, and the target, when the level would fall below the window", () => {
+    // True peak would need -17.6 LUFS, below -16 ± 1.
+    const rules = loudnessRules({ integrated: -9.6, truePeak: 7, maxShortTerm: -3.5 });
+    expect(lineFor(rules, "integrated_loudness")).toMatch(/until it measures -16 LUFS\.$/);
+    expect(lineFor(rules, "true_peak")).toMatch(/^Put a true-peak limiter last/);
+    expect(lineFor(rules, "max_short_term_loudness")).not.toMatch(/^This clears/);
+  });
+
+  it("says a section stands out only when its gap is wider than the standard allows", () => {
+    const outlier = loudnessRules({ integrated: -9.6, truePeak: 2.1, maxShortTerm: -1.5 });
+    expect(lineFor(outlier, "max_short_term_loudness")).toMatch(/^Your loudest section stands out from the rest/);
+    expect(lineFor(outlier, "true_peak")).toMatch(/^Put a true-peak limiter last/);
+
+    const loudOverall = loudnessRules({ integrated: -15.2, truePeak: -2, maxShortTerm: -9.5 });
+    expect(lineFor(loudOverall, "max_short_term_loudness")).toBe(
+      "No section stands out from the rest: the song is loud overall. Turning it down within the target loudness brings this under -10 LUFS."
+    );
+  });
+
+  it("keeps the advice of a too-quiet song: turning it up makes peaks louder", () => {
+    const rules = loudnessRules({ integrated: -22, truePeak: 0, maxShortTerm: -8 });
+    expect(lineFor(rules, "integrated_loudness")).toMatch(/until it measures -16 LUFS, with a limiter/);
+    expect(lineFor(rules, "true_peak")).toMatch(/^Put a true-peak limiter last/);
+    expect(lineFor(rules, "max_short_term_loudness")).toMatch(/stands out from the rest/);
+  });
+});
+
+describe("SH Labs' verdict", () => {
+  it("reads the verdict under result, or the answer itself", () => {
+    expect(aiVerdict({ result: { prediction: "Human Made" }, version: "v4.3" })).toEqual({ prediction: "Human Made" });
+    expect(aiVerdict({ prediction: "Pure AI" })).toEqual({ prediction: "Pure AI" });
+    expect(aiVerdict(null)).toEqual({});
+  });
+
+  it.each([
+    ["Human Made", "Human-made"],
+    ["Processed AI", "Hybrid: AI-generated, then processed"],
+    ["Pure AI Generated", "AI-generated"],
+    ["Something new", "Something new"],
+  ])("names %s plainly", (prediction, label) => {
+    expect(aiClassLabel(prediction)).toBe(label);
+  });
+
+  it("puts a chance in plain words", () => {
+    expect(likelihood(92)).toBe("likely");
+    expect(likelihood(35)).toBe("could be");
+    expect(likelihood(4)).toBe("unlikely");
+  });
+
+  it("reads each class's result as percentages or as fractions", () => {
+    expect(classLikelihoods({ human: 92.1, processed_ai: 30, pure_ai: 2 })).toBe(
+      "likely human (92%) · could be processed AI (30%) · unlikely pure AI (2%)"
+    );
+    expect(classLikelihoods({ human: 0.1, processed_ai: 0.05, pure_ai: 0.85 })).toBe(
+      "unlikely human (10%) · unlikely processed AI (5%) · likely pure AI (85%)"
+    );
+    expect(classLikelihoods({ human: "high" })).toBeNull();
+    expect(classLikelihoods(undefined)).toBeNull();
   });
 });

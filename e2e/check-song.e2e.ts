@@ -1,3 +1,4 @@
+import { e2eConfig } from "./env";
 import { Api, expect, signIn, silentWav, test } from "./fixtures";
 
 /**
@@ -68,4 +69,83 @@ test("check a song by file and by link without saving it", async ({ page }) => {
   await test.step("nothing was saved", async () => {
     expect((await api.call<unknown[]>("GET", "/v1/songs")).length).toBe(before);
   });
+});
+
+/**
+ * The results of a loud MP3, with the API's answer stood in for: a real
+ * file's measurements (147 kbps, -9.6 LUFS integrated, +2.1 dBTP true peak,
+ * -3.5 LUFS loudest three seconds) and an SH Labs v4.3 verdict. Turned down
+ * to -16.1 LUFS, inside the target window, the peaks and the loudest section
+ * meet the standard, so the results name that level and say they clear
+ * there rather than ask for a limiter.
+ */
+const LOUD_MP3 = {
+  status: "checked",
+  checked_at: 1_765_000_000_000,
+  error: null,
+  standard_version: "2027.1",
+  format_id: "mp3",
+  flagged: 4,
+  rules: [
+    { rule_id: "bitrate", label: "Bitrate", status: "flag", severity: "flag", check: "at_least", measured: 147000, value: 256000, tolerance: null, unit: "bps" },
+    { rule_id: "integrated_loudness", label: "Integrated loudness", status: "flag", severity: "flag", check: "within", measured: -9.6, value: -16, tolerance: 1, unit: "LUFS" },
+    { rule_id: "true_peak", label: "True peak", status: "flag", severity: "flag", check: "at_most", measured: 2.1, value: -1, tolerance: null, unit: "dBTP" },
+    { rule_id: "max_short_term_loudness", label: "Maximum short-term loudness", status: "flag", severity: "flag", check: "at_most", measured: -3.5, value: -10, tolerance: null, unit: "LUFS" },
+  ],
+  measurements: {},
+  ai: {
+    status: "checked",
+    response: {
+      result: {
+        prediction: "Human Made",
+        probability_ai_generated: 4.2,
+        confidence_score: 88,
+        spectral_probabilities: { human: 91, processed_ai: 6, pure_ai: 3 },
+        temporal_probabilities: { human: 70, processed_ai: 25, pure_ai: 5 },
+        most_likely_ai_type: null,
+      },
+      version: "v4.3",
+    },
+    error: null,
+  },
+  recheck_after: null,
+  waveform_peaks: null,
+};
+
+test("check results name the level at which the flags clear, and SH Labs' result per class", async ({ page }) => {
+  await signIn(page, api.session.user.email);
+  await page.route(`${e2eConfig().apiUrl}/v1/audio-checks`, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          headers: {
+            "Access-Control-Allow-Origin": route.request().headers()["origin"] ?? "*",
+            "Access-Control-Allow-Credentials": "true",
+          },
+          json: { data: LOUD_MP3, meta: { version: "v1", count: 1, total: 1 } },
+        })
+      : route.fallback()
+  );
+  await page.goto("/check-song");
+  await page.getByLabel("Audio file").setInputFiles({
+    name: "e2e-loud.mp3",
+    mimeType: "audio/mpeg",
+    buffer: silentWav(8000),
+  });
+  await page.getByRole("button", { name: "Check song" }).click();
+
+  const results = page.getByRole("region", { name: "Audio check" });
+  await expect(results).toBeVisible({ timeout: 60_000 });
+  const row = (label: string) => results.getByRole("listitem").filter({ hasText: label });
+  await expect(row("Integrated loudness")).toContainText("Too loud overall, by about 6.4 dB");
+  await expect(row("Integrated loudness")).toContainText("until it measures -16.1 LUFS.");
+  await expect(row("True peak")).toContainText("clears once the whole song measures -16.1 LUFS");
+  await expect(row("True peak")).not.toContainText("limiter");
+  await expect(row("Maximum short-term loudness")).toContainText("clears once the whole song measures -16.1 LUFS");
+  await expect(row("Bitrate")).toContainText("get a better copy of the song");
+
+  const ai = page.getByLabel("AI detection");
+  await expect(ai).toContainText("Human-made");
+  await expect(ai).toContainText("AI probability 4% · confidence 88%");
+  await expect(ai).toContainText("Spectral (how it sounds): likely human (91%)");
+  await expect(ai).toContainText("about 30%, SubmitHub says");
 });

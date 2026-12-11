@@ -590,6 +590,23 @@ describe("MyContentPage — Songs section", () => {
     expect(within(own).getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
+  it("shows on each song card the events it is submitted to, or that there are none", async () => {
+    const other = fx.song({ id: "song-other", routine_name: "Other Routine", partnership_label: "Cy Doe & Di Roe" });
+    withGets({
+      "/v1/songs": [UPLOADED, other],
+      "/v1/event-song-submissions": [
+        fx.listedEventSongSubmission({ id: "sub-a", event_id: "ev-b", event_name: "Summer Swing", event_start_date: "2026-07-01", song_id: "song-up" }),
+        fx.listedEventSongSubmission({ id: "sub-b", event_id: "ev-a", event_name: "Spring Classic", event_start_date: "2026-04-01", song_id: "song-up" }),
+      ],
+    });
+    renderPage();
+
+    const card = (await screen.findByText("Ann Lee & Bo Kim - Classic - Fever - v02")).closest("div.rounded-lg")!;
+    await waitFor(() => expect(card).toHaveTextContent("Submitted to Spring Classic, Summer Swing"));
+    const otherCard = screen.getByText("Other Routine").closest("div.rounded-lg")!;
+    expect(otherCard).toHaveTextContent("Not submitted to any event");
+  });
+
   it("reports a failure to load songs", async () => {
     withGets({ "/v1/songs": () => Promise.reject(new Error("songs down")) });
     renderPage();

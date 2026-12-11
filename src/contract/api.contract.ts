@@ -702,6 +702,8 @@ describe("contract", () => {
       const flagged = check.rules.filter((r) => r.status === "flag").map((r) => r.rule_id);
       expect(flagged).toEqual(expect.arrayContaining(["sample_rate_lossless", "bit_depth"]));
       expect(check.ai?.status).toBe("opted_out");
+      // A file checked without being saved has no waveform.
+      expect(check.waveform_peaks).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -850,6 +852,9 @@ describe("contract", () => {
     // The owner's own song carries its audio check (api-deejaytools
     // ADR-0019): measured from the scheduler, so pending until then.
     expect(["pending", "checked", "error"]).toContain(song?.audio_check?.status);
+    // Its waveform, for My Content: peaks from 0 to 1, or null until measured.
+    const peaks = song?.audio_check?.waveform_peaks;
+    expect(peaks === null || (Array.isArray(peaks) && peaks.every((p) => p >= 0 && p <= 1))).toBe(true);
 
     const submission = await ledger.hit(endpoints.eventSongSubmissions.create, {
       body: { event_id: state.eventId!, song_id: songId },
@@ -859,6 +864,13 @@ describe("contract", () => {
     expect(submission).toMatchObject({ event_id: state.eventId, song_id: songId, division: DIVISION, round: "prelims_and_finals" });
     const forEvent = await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId: state.eventId! } });
     expect(forEvent.map((s) => s.id)).toContain(submission.id);
+    // Every event, as My Content lists each song's: the event named, by song.
+    const everywhere = await ledger.hit(endpoints.eventSongSubmissions.list);
+    expect(everywhere.find((s) => s.id === submission.id)).toMatchObject({
+      song_id: songId,
+      event_id: state.eventId,
+      event_name: expect.any(String),
+    });
 
     // The pair "partners and pairs" made: the user leading the song's partner.
     const pair = await ledger.hit(endpoints.pairs.findOrCreate, { body: { partner_id: state.partnerId! } });

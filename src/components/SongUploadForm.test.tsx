@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -225,6 +225,9 @@ describe("SongUploadForm — uploading", () => {
     });
     expect(onUploaded).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(/routine \/ song name/i)).toHaveValue("");
+    // The admin's own registrations say nothing about the dancer's.
+    expect(screen.queryByRole("status", { name: "Song uploaded" })).toBeNull();
+    expect(screen.queryByText(/Uploading doesn't enter the song in any event/)).toBeNull();
   });
 
   it("uploads for a dancer at an event as event staff: picks their partner and submits to the event", async () => {
@@ -476,6 +479,55 @@ describe("SongUploadForm — uploading", () => {
     expect(uploadSongInChunks.mock.calls[1]![0].resume).toBe(stopped.resume);
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Retry upload" })).not.toBeInTheDocument();
+  });
+});
+
+describe("SongUploadForm — events", () => {
+  beforeEach(() => {
+    uploadSongInChunks.mockReset();
+    vi.mocked(toast.success).mockClear();
+  });
+
+  it("says before uploading that the song is not entered in any event", async () => {
+    mockLoadedSelfForm();
+    renderForm();
+    await screen.findByLabelText(/audio file/i);
+
+    expect(
+      screen.getByText("Uploading doesn't enter the song in any event. Submit it to each event you're competing at.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Song uploaded" })).toBeNull();
+  });
+
+  it("after uploading, says the song is in no event yet and offers the event the dancer is registered at", async () => {
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/partners") {
+        return Promise.resolve([fx.partner({ id: "p1", first_name: "Alex", last_name: "Lee", partner_role: "leader" })]);
+      }
+      if (path === "/v1/auth/me") return Promise.resolve(fx.authMe({ id: "u1", first_name: "Alex", last_name: "Lee" }));
+      if (path === "/v1/registration-reminders") {
+        return Promise.resolve([
+          fx.registrationReminder({ event_id: "ev-7", event_name: "Spring Classic" }),
+          fx.registrationReminder({ registration_id: "reg-2", event_id: "ev-8", event_name: "Maybe Me", match: "possible" }),
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+    uploadSongInChunks.mockResolvedValue(undefined);
+    renderForm();
+    await screen.findByLabelText(/audio file/i);
+    chooseFile(audioFile());
+    chooseDivision("Classic");
+    submit();
+
+    const notice = await screen.findByRole("status", { name: "Song uploaded" });
+    expect(notice).toHaveTextContent("It isn't submitted to any event yet.");
+    expect(await within(notice).findByRole("link", { name: "Submit to Spring Classic" })).toHaveAttribute(
+      "href",
+      "/event-submissions/ev-7"
+    );
+    expect(within(notice).queryByText(/Maybe Me/)).toBeNull();
+    expect(within(notice).getByRole("link", { name: "Submit to an event" })).toHaveAttribute("href", "/event-submissions");
   });
 });
 
