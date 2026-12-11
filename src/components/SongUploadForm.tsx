@@ -30,11 +30,12 @@ import {
 } from "@/schemas";
 import { roundDisplayLabel } from "@/lib/submissionRounds";
 import { toastFirstError } from "@/lib/formErrors";
-import { MAX_FILE_BYTES, UploadRefused, type UploadInterrupted } from "@/lib/chunkedSongUpload";
+import { MAX_FILE_BYTES, UploadRefused, uploadedSongId, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
-import SongUploadedNotice from "@/components/SongUploadedNotice";
+import SongUploadedDialog from "@/components/SongUploadedDialog";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
-import UploadProgress from "@/components/UploadProgress";
+import { useUploadAudioCheck } from "@/hooks/useUploadAudioCheck";
+import UploadProgress, { AudioCheckProgress } from "@/components/UploadProgress";
 
 // Divisions handled only by the (future) solo/teams portal — hidden from the standard upload picker.
 // Other stays: choosing it means typing the division (ADR-0018 in api-deejaytools).
@@ -145,8 +146,14 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   // The AI detection choice this upload carries (AiDetectionChoice).
   const [aiOptOut, setAiOptOut] = useState(false);
   const [formKey, setFormKey] = useState(0);
-  // A dancer's own upload just finished: say it isn't in any event yet.
-  const [uploaded, setUploaded] = useState(false);
+  // A dancer's own upload just finished: the song it saved, whose audio
+  // check the form waits for (unless skipped) before the dialog offering to
+  // add it to an event.
+  const [uploaded, setUploaded] = useState<{ songId: string | null; skipped: boolean } | null>(null);
+  const audioCheck = useUploadAudioCheck(uploaded && !uploaded.skipped ? uploaded.songId : null);
+  const showUploadedDialog =
+    uploaded !== null &&
+    (uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
   const form = useForm<SongUploadValues>({
@@ -234,9 +241,9 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
     } = values;
     // The schema has refused a submit without a file.
     if (!file) return;
-    setUploaded(false);
+    setUploaded(null);
     try {
-      await upload({
+      const saved = await upload({
         file,
         getToken,
         buildFormFields: () => {
@@ -292,7 +299,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
       });
       setFileInputKey((k) => k + 1);
       setFormKey((k) => k + 1);
-      setUploaded(forSelf);
+      if (forSelf) setUploaded({ songId: uploadedSongId(saved), skipped: false });
       onUploaded?.();
     } catch (err) {
       if (staffOnBehalf && err instanceof UploadRefused && err.code === "ENTITY_SLOT_TAKEN") {
@@ -567,8 +574,19 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
           onResume={() => void handleSubmit((values) => handleUpload(values, interrupted), toastFirstError)()}
           resumeDisabled={isSubmitting}
         />
-        {uploaded && <SongUploadedNotice />}
+        {uploaded && !showUploadedDialog && (
+          <AudioCheckProgress onSkip={() => setUploaded({ ...uploaded, skipped: true })} />
+        )}
       </form>
+      <SongUploadedDialog
+        open={showUploadedDialog}
+        onOpenChange={(open) => {
+          if (!open) setUploaded(null);
+        }}
+        songId={uploaded?.songId ?? null}
+        song={audioCheck.song}
+        variant={variant}
+      />
     </Form>
   );
 }

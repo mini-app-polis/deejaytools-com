@@ -392,6 +392,64 @@ describe("EventSubmissionsPage — event page", () => {
   });
 });
 
+describe("EventSubmissionsPage — the song to start with (?song=)", () => {
+  it("starts with the named song picked and its division filled in, ready to submit", async () => {
+    mockApi([EVENT], [SONG, SONG_SHOWCASE]);
+    apiPost.mockResolvedValue(fx.eventSongSubmission());
+    const user = userEvent.setup();
+    renderAt("/event-submissions/ev1?song=song3");
+
+    const songField = await screen.findByRole("combobox", { name: /song/i });
+    await waitFor(() => expect(songField).toHaveTextContent("Showcase - My Routine"));
+    expect(screen.getByRole("combobox", { name: /division/i })).toHaveTextContent("Showcase");
+    await user.click(screen.getByRole("button", { name: /^submit$/i }));
+
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith("/v1/event-song-submissions", {
+        event_id: "ev1",
+        song_id: "song3",
+        division: "Showcase",
+      });
+    });
+  });
+
+  it("ignores a song that isn't one of the user's", async () => {
+    mockApi([EVENT], [SONG]);
+    renderAt("/event-submissions/ev1?song=someone-elses");
+
+    const songField = await screen.findByRole("combobox", { name: /song/i });
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith(expect.stringMatching(/event-song-submissions/)));
+    expect(songField).toHaveTextContent("Select a song");
+    expect(screen.getByRole("button", { name: /^submit$/i })).toBeDisabled();
+  });
+
+  it("ignores a song already submitted to the event", async () => {
+    mockApi(
+      [EVENT],
+      [SONG, SONG_SHOWCASE],
+      [{ id: "sub1", event_id: "ev1", song_id: "song1", song_label: "2026_Classic_MyRoutine.mp3", division: "Classic", created_at: 1, can_withdraw: true }]
+    );
+    renderAt("/event-submissions/ev1?song=song1");
+
+    expect(await screen.findByText("Your submissions")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /song/i })).toHaveTextContent("Select a song");
+  });
+
+  it("carries the song from the event picker to the chosen event", async () => {
+    mockApi([EVENT], [SONG, SONG_SHOWCASE]);
+    const user = userEvent.setup();
+    renderAt("/event-submissions?song=song3");
+
+    await user.click(await screen.findByRole("combobox", { name: /event/i }));
+    await user.click(await screen.findByRole("option", { name: /spring classic/i }));
+
+    expect(await screen.findByRole("heading", { name: "Spring Classic" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: /song/i })).toHaveTextContent("Showcase - My Routine")
+    );
+  });
+});
+
 describe("EventSubmissionsPage — the event's own divisions", () => {
   it("offers only the event's divisions, its own and Other included", async () => {
     useEventDivisionsMock.mockReturnValue(CHOSEN_EVENT_DIVISIONS);

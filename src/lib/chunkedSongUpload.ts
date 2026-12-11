@@ -205,6 +205,15 @@ function formatMB(bytes: number): string {
 }
 
 /**
+ * The saved song's id from a routine upload's final chunk answer (what
+ * uploadSongInChunks resolves to), or null when the answer carries none.
+ */
+export function uploadedSongId(data: unknown): string | null {
+  const song = (data as { song?: { id?: unknown } } | null | undefined)?.song;
+  return typeof song?.id === "string" ? song.id : null;
+}
+
+/**
  * Uploads a song file to the chunk endpoint in chunkSizeFor(file.size)
  * pieces, each under its own timeout, retrying failed chunks with backoff, and
  * reports progress through `onProgress`. Throws UploadInterrupted when a chunk

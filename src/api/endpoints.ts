@@ -654,6 +654,11 @@ export const endpoints = {
       id: "songs.list", method: "GET", access: "user",
       path: () => "/v1/songs", response: z.array(ApiSongSchema),
     }),
+    /** One of the caller's songs, or one shared with them, with its audio check (the owner's only). */
+    get: endpoint<{ id: string }, void, z.infer<typeof ApiSongSchema>>({
+      id: "songs.get", method: "GET", access: "user",
+      path: (p) => `/v1/songs/${id(p)}`, response: ApiSongSchema,
+    }),
     remove: endpoint<{ id: string }, void, void>({
       id: "songs.remove", method: "DELETE", access: "user",
       path: (p) => `/v1/songs/${id(p)}`, response: null,

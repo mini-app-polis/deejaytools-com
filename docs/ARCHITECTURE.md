@@ -456,6 +456,10 @@ Built for slow mobile uplinks. DevTools' Slow 4G is about 400 kbps up (~50 KB/s)
 
 (`idle` is the form's pre-upload state, not set by the uploader itself.)
 
+### After an own upload: the audio check
+
+After a dancer's own upload (self, managed partnership, or a special division; never an upload on someone's behalf), the form shows a second stage, **Checking the audio…** (`AudioCheckProgress` in `UploadProgress.tsx`), while `useUploadAudioCheck` reads `GET /v1/songs/{id}` every 3 s until the song's `audio_check` is no longer `pending` (the API checks the song once its build finishes, whether anyone waits or not). Then `SongUploadedDialog` opens with the waveform and `AudioCheckResults` above the add-to-event choices. After two minutes, or on **Skip**, it opens anyway and says the results will appear on My Content. Leaving the page only stops the reads.
+
 ### User-facing error strings (exact)
 
 **Chunk uploader** (`lib/chunkedSongUpload.ts`):

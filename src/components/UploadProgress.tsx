@@ -64,3 +64,24 @@ export default function UploadProgress({
     </div>
   );
 }
+
+/**
+ * The stage after a dancer's own upload: the file is in, and the API is
+ * checking its audio. The API gives no percentage, so the bar only moves.
+ * Skip shows the uploaded dialog at once, without the results.
+ */
+export function AudioCheckProgress({ onSkip }: { onSkip: () => void }) {
+  return (
+    <div role="status" aria-label="Checking the audio" className="mt-3 space-y-1">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>File uploaded. Checking the audio…</span>
+        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={onSkip}>
+          Skip
+        </Button>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full w-full animate-pulse bg-primary/60" />
+      </div>
+    </div>
+  );
+}

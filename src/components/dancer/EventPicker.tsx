@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import {
@@ -32,9 +32,16 @@ function eventOptionLabel(e: ApiEvent): string {
   return `${e.name} · ${e.start_date}`;
 }
 
-/** `/event-submissions`: pick an event; choosing one navigates to its page. */
+/**
+ * `/event-submissions`: pick an event; choosing one navigates to its page,
+ * carrying `?song=` (the song to start picked there) along.
+ */
 export default function EventPicker() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const songId = searchParams.get("song");
+  const eventHref = (id: string) =>
+    songId ? `/event-submissions/${id}?song=${encodeURIComponent(songId)}` : `/event-submissions/${id}`;
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const events = useMemo(
     () => (eventsQuery.data ?? NO_ROWS).filter((e) => e.status !== "completed"),
@@ -81,7 +88,7 @@ export default function EventPicker() {
           ) : (
             <div className="space-y-2">
               <Label htmlFor="event-submissions-event">Event</Label>
-              <Select onValueChange={(id) => navigate(`/event-submissions/${id}`)}>
+              <Select onValueChange={(id) => navigate(eventHref(id))}>
                 <SelectTrigger id="event-submissions-event">
                   <SelectValue placeholder="Select an event" />
                 </SelectTrigger>

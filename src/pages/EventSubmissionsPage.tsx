@@ -8,9 +8,9 @@ import {
   type SubmissionRound,
 } from "@/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
@@ -61,6 +61,9 @@ const ROUND_OPTIONS: { value: SubmissionRound; label: string }[] = [
  *   existing submissions. Every event uses the same form: pick a song,
  *   optionally override its division, and — for Classic at The Open only —
  *   choose which round(s) the entry occupies.
+ * Either takes `?song=<id>` (as after an upload): that song starts picked
+ * when it is one of the user's songs that can still go in; otherwise the
+ * param is ignored.
  */
 export default function EventSubmissionsPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -92,7 +95,12 @@ const EMPTY_SUBMISSION: SubmissionForm = {
 
 function EventSubmissionForm({ eventId }: { eventId: string }) {
   // The event's own list: the divisions it runs, Other last.
-  const { divisions, error: divisionsError, retry: retryDivisions } = useEventDivisions(eventId);
+  const {
+    divisions,
+    loading: divisionsLoading,
+    error: divisionsError,
+    retry: retryDivisions,
+  } = useEventDivisions(eventId);
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const songsQuery = useEndpointQuery(endpoints.songs.list);
   const event = useMemo(
@@ -124,7 +132,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const division = watch("division");
   const otherDivision = watch("otherDivision");
   const round = watch("round");
-  const setRound = (r: SubmissionRound) => setValue("round", r);
+  const setRound = useCallback((r: SubmissionRound) => setValue("round", r), [setValue]);
 
   const submissionReads = [endpoints.eventSongSubmissions.list, endpoints.events.songSubmissions];
   const createSubmission = useEndpointMutation(endpoints.eventSongSubmissions.create, {
@@ -154,7 +162,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const roundsAllowed = !!event && isOpenEvent(event.name);
   const showRoundField = roundsAllowed && division === ROUND_SPLIT_DIVISION;
 
-  const handleSongChange = (songId: string) => {
+  const handleSongChange = useCallback((songId: string) => {
     setValue("songId", songId);
     const song = songs.find((s) => s.id === songId);
     // A new song is a fresh entry: re-derive the division from it and drop any
@@ -167,7 +175,20 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
     // alone, a Finals Only pick survives a hop through a non-Classic song and
     // is posted for the next Classic song without ever being displayed.
     setRound("prelims_and_finals");
-  };
+  }, [songs, divisions, setValue, setRound]);
+
+  // The song named by `?song=`, picked once everything it depends on has
+  // loaded: the songs, this event's submissions (a song already in is not
+  // offered) and the divisions (the song's own fills the Division field).
+  const [searchParams] = useSearchParams();
+  const requestedSongId = searchParams.get("song");
+  const preselected = useRef(false);
+  const preselectReady = !!songsQuery.data && !!submissionsQuery.data && !divisionsLoading;
+  useEffect(() => {
+    if (preselected.current || !requestedSongId || !preselectReady) return;
+    preselected.current = true;
+    if (songsForSelect.some((s) => s.id === requestedSongId)) handleSongChange(requestedSongId);
+  }, [requestedSongId, preselectReady, songsForSelect, handleSongChange]);
 
   const handleDivisionChange = (value: string) => {
     setValue("division", value);
