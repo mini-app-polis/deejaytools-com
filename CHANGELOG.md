@@ -1,3 +1,10 @@
+# [2.85.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.84.0...v2.85.0) (2026-12-11)
+
+
+### Features
+
+* **songs:** clearer audio check advice, song waveforms and event submission status ([3abbbbf](https://github.com/mini-app-polis/deejaytools-com/commit/3abbbbf8db5015a43b0dc6e6794c5bae0bc18316))
+
 # [2.84.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.83.0...v2.84.0) (2026-12-10)
 
 
