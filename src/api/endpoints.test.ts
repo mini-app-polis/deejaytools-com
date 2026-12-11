@@ -63,6 +63,10 @@ describe("endpoint paths", () => {
     );
   });
 
+  it("reads one song by its id", () => {
+    expect(endpoints.songs.get.path({ id: "song 1" })).toBe("/v1/songs/song%201");
+  });
+
   it("appends a pre-built query string only when it is non-empty", () => {
     expect(endpoints.runs.list.path()).toBe("/v1/runs");
     expect(endpoints.runs.list.path({ query: "" })).toBe("/v1/runs");

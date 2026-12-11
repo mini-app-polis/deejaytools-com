@@ -12,6 +12,7 @@ import {
   isRetryableRefusal,
   retryDelay,
   uploadSongInChunks,
+  uploadedSongId,
   type ChunkUploadProgress,
 } from "./chunkedSongUpload";
 
@@ -460,5 +461,18 @@ describe("isRetryableRefusal", () => {
     [413, undefined, false],
   ])("status %i code %s → %s", (status, code, expected) => {
     expect(isRetryableRefusal(status, code)).toBe(expected);
+  });
+});
+
+describe("uploadedSongId", () => {
+  it("reads the saved song's id from the final chunk's answer", () => {
+    expect(uploadedSongId({ received: true, complete: true, song: { id: "song-9" } })).toBe("song-9");
+  });
+
+  it("is null when the answer carries no song", () => {
+    expect(uploadedSongId(undefined)).toBeNull();
+    expect(uploadedSongId(null)).toBeNull();
+    expect(uploadedSongId({ received: true, complete: false })).toBeNull();
+    expect(uploadedSongId({ song: { id: 7 } })).toBeNull();
   });
 });

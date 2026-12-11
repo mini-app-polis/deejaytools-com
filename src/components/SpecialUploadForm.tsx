@@ -18,10 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DIVISION_NAME_MAX, OTHER_DIVISION, TEXT_MAX, type ApiTeam } from "@/schemas";
 import { toastFirstError } from "@/lib/formErrors";
-import { MAX_FILE_BYTES, type UploadInterrupted } from "@/lib/chunkedSongUpload";
+import { MAX_FILE_BYTES, uploadedSongId, type UploadInterrupted } from "@/lib/chunkedSongUpload";
 import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
-import UploadProgress from "@/components/UploadProgress";
+import { useUploadAudioCheck } from "@/hooks/useUploadAudioCheck";
+import UploadProgress, { AudioCheckProgress } from "@/components/UploadProgress";
+import SongUploadedDialog from "@/components/SongUploadedDialog";
 
 // A stable empty list while the teams have not loaded, so the effect over it holds.
 const NO_TEAMS: readonly ApiTeam[] = [];
@@ -108,6 +110,14 @@ export default function SpecialUploadForm() {
   // The AI detection choice this upload carries (AiDetectionChoice).
   const [aiOptOut, setAiOptOut] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  // An upload just finished: the song it saved, whose audio check the form
+  // waits for (unless skipped) before the dialog offering to add it to an
+  // event.
+  const [uploaded, setUploaded] = useState<{ songId: string | null; skipped: boolean } | null>(null);
+  const audioCheck = useUploadAudioCheck(uploaded && !uploaded.skipped ? uploaded.songId : null);
+  const showUploadedDialog =
+    uploaded !== null &&
+    (uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
 
   // An upload that stopped is offered for resuming only with its own file.
@@ -126,9 +136,10 @@ export default function SpecialUploadForm() {
   ) => {
     // The schema has refused a submit without a file.
     if (!file) return;
+    setUploaded(null);
     const isTeams = division === "Teams";
     try {
-      await upload({
+      const saved = await upload({
         file,
         getToken,
         buildFormFields: () => {
@@ -150,11 +161,15 @@ export default function SpecialUploadForm() {
       }, resume);
 
       toast.success("Song uploaded successfully.");
-      // The upload goes through its own fetch loop, so the song list is refreshed here.
-      void queryClient.invalidateQueries({ queryKey: queryKey(endpoints.songs.list) });
+      // The upload goes through its own fetch loop, so the lists it changes
+      // are refreshed here.
+      for (const ep of [endpoints.songs.list, endpoints.registrationReminders.list]) {
+        void queryClient.invalidateQueries({ queryKey: queryKey(ep) });
+      }
       reset({ ...EMPTY_FORM, selectedTeamId: teams.length > 0 ? teams[0].id : "" });
       setFileInputKey((k) => k + 1);
       setFormKey((k) => k + 1);
+      setUploaded({ songId: uploadedSongId(saved), skipped: false });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed.");
     }
@@ -312,6 +327,10 @@ export default function SpecialUploadForm() {
 
         <AiDetectionChoice id="special-ai-opt-out" optOut={aiOptOut} onChange={setAiOptOut} />
 
+        <p className="text-xs text-muted-foreground">
+          Uploading doesn&apos;t enter the song in any event. Submit it to each event you&apos;re competing at.
+        </p>
+
         <div className="sticky bottom-0 z-10 -mx-6 border-t bg-card/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
           <Button type="submit" disabled={submitDisabled} className="w-full sm:w-auto">
             {isSubmitting ? "Uploading…" : "Upload song"}
@@ -325,7 +344,19 @@ export default function SpecialUploadForm() {
           onResume={() => void handleSubmit((values) => handleUpload(values, interrupted), toastFirstError)()}
           resumeDisabled={isSubmitting}
         />
+        {uploaded && !showUploadedDialog && (
+          <AudioCheckProgress onSkip={() => setUploaded({ ...uploaded, skipped: true })} />
+        )}
       </form>
+      <SongUploadedDialog
+        open={showUploadedDialog}
+        onOpenChange={(open) => {
+          if (!open) setUploaded(null);
+        }}
+        songId={uploaded?.songId ?? null}
+        song={audioCheck.song}
+        variant="self"
+      />
     </Form>
   );
 }

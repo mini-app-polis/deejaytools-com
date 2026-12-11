@@ -849,6 +849,10 @@ describe("contract", () => {
     const songId = state.songId!;
     const song = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
     expect(song?.drive_file_id).toBeTruthy();
+    // The single read the upload dialog polls for its audio check: the same song.
+    const single = await ledger.hit(endpoints.songs.get, { params: { id: songId } });
+    expect(single).toMatchObject({ id: songId, drive_file_id: song?.drive_file_id });
+    expect(["pending", "checked", "error"]).toContain(single.audio_check?.status);
     // The owner's own song carries its audio check (api-deejaytools
     // ADR-0019): measured from the scheduler, so pending until then.
     expect(["pending", "checked", "error"]).toContain(song?.audio_check?.status);

@@ -34,6 +34,7 @@ vi.mock("@/lib/chunkedSongUpload", async (importOriginal) => ({
 }));
 
 import SpecialUploadForm from "./SpecialUploadForm";
+import { makeCheck } from "@/test/audioChecks";
 import { fx } from "@/test/fixtures";
 import { toast } from "sonner";
 import { expectFieldError } from "@/test/fieldErrors";
@@ -59,11 +60,20 @@ function audioFile(name = "mix.mp3", bytes = 2 * 1024 * 1024) {
   return f;
 }
 
-function renderForm(teams: unknown[] | (() => Promise<unknown>) = [TEAM_A, TEAM_B]) {
+/** GET /v1/songs/{id}: the uploaded song, its audio check finished. */
+function uploadedSong(path: string) {
+  return fx.song({ id: path.slice("/v1/songs/".length), audio_check: makeCheck() });
+}
+
+function renderForm(
+  teams: unknown[] | (() => Promise<unknown>) = [TEAM_A, TEAM_B],
+  song: (path: string) => unknown = uploadedSong
+) {
   apiGet.mockImplementation((path: string) => {
     if (path === "/v1/teams") {
       return typeof teams === "function" ? teams() : Promise.resolve(teams);
     }
+    if (path.startsWith("/v1/songs/")) return Promise.resolve(song(path));
     return Promise.resolve([]);
   });
   return renderWithQueryClient(
@@ -197,6 +207,8 @@ describe("SpecialUploadForm", () => {
     await act(async () => finish());
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Song uploaded successfully."));
     expect(screen.queryByText("Saving…")).not.toBeInTheDocument();
+    // Back from the dialog to the upload page.
+    await user.click(await screen.findByRole("button", { name: "Upload another song" }));
     expect(screen.getByRole("radio", { name: "Teams" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByLabelText("Routine / Song name")).toHaveValue("");
     expect(screen.getByLabelText("Personal descriptor")).toHaveValue("");
@@ -246,6 +258,78 @@ describe("SpecialUploadForm", () => {
     });
   });
 
+  it("says before upload that uploading enters no event", async () => {
+    renderForm();
+
+    expect(
+      await screen.findByText(
+        "Uploading doesn't enter the song in any event. Submit it to each event you're competing at."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("after an upload, opens a dialog offering to add the song to an event, with it picked", async () => {
+    uploadSongInChunks.mockResolvedValue({ received: true, complete: true, song: fx.song({ id: "song-c" }) });
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(await screen.findByRole("radio", { name: "Cabaret" }));
+    await user.type(screen.getByLabelText("Group Name"), "The Troupe");
+    await user.upload(fileInput(), audioFile());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Upload song" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    expect(dialog).toHaveAccessibleDescription(
+      "It isn't submitted to any event yet. Add it to each event you're competing at."
+    );
+    expect(within(dialog).getByRole("link", { name: "Choose an event" })).toHaveAttribute(
+      "href",
+      "/event-submissions?song=song-c"
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: "Upload another song" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("radio", { name: "Cabaret" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("checks the audio after the upload, then shows the results above the event choices", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let reads = 0;
+      uploadSongInChunks.mockResolvedValue({ received: true, complete: true, song: fx.song({ id: "song-c" }) });
+      renderForm([TEAM_A, TEAM_B], (path) =>
+        fx.song({
+          id: path.slice("/v1/songs/".length),
+          audio_check: ++reads < 2 ? makeCheck({ status: "pending", flagged: 0, rules: [] }) : makeCheck(),
+        })
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(await screen.findByRole("radio", { name: "Cabaret" }));
+      await user.type(screen.getByLabelText("Group Name"), "The Troupe");
+      await user.upload(fileInput(), audioFile());
+      await user.click(screen.getByRole("button", { name: "Upload song" }));
+
+      expect(await screen.findByRole("status", { name: "Checking the audio" })).toHaveTextContent(
+        "Checking the audio…"
+      );
+      await waitFor(() => expect(reads).toBe(1));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+      const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+      expect(apiGet).toHaveBeenCalledWith("/v1/songs/song-c");
+      expect(within(dialog).getByRole("region", { name: "Audio check results" })).toHaveTextContent("True peak");
+      expect(within(dialog).getByRole("link", { name: "Choose an event" })).toHaveAttribute(
+        "href",
+        "/event-submissions?song=song-c"
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the upload error and keeps what the user entered", async () => {
     uploadSongInChunks.mockRejectedValue(new Error("Drive is full"));
     const user = userEvent.setup();
@@ -258,6 +342,7 @@ describe("SpecialUploadForm", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Drive is full"));
     expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByLabelText("Group Name")).toHaveValue("The Troupe");
     expect(screen.getByRole("button", { name: "Upload song" })).toBeEnabled();
   });

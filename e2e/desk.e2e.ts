@@ -151,6 +151,10 @@ test("at the desk, a manager uploads a dancer's song, checks them in, and works 
     });
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
+    // An upload on a dancer's behalf opens no dialog about the uploader's own events.
+    await expect(page.getByRole("dialog", { name: "Song uploaded" })).toHaveCount(0);
+    // Nor does it wait for the song's audio check.
+    await expect(page.getByRole("status", { name: "Checking the audio" })).toHaveCount(0);
   });
 
   await test.step("the song is built and entered in the event", async () => {

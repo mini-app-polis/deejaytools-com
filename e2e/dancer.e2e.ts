@@ -122,9 +122,12 @@ test.afterAll(async () => {
 });
 
 test("a dancer uploads a song, enters it, checks in, sees their place, withdraws, and manages submissions", async ({ page, browser }) => {
-  test.setTimeout(240_000);
+  // Up to two minutes of it waiting for the upload's audio check.
+  test.setTimeout(360_000);
   await signIn(page, api.session.user.email);
 
+  // The upload dialog's link to the event picker, carrying the saved song.
+  let chooseEventHref = "";
   await test.step("upload a song on Add Song", async () => {
     await page.goto("/songs/add");
     await expect(page.getByRole("heading", { level: 1, name: "Add Song" })).toBeVisible();
@@ -140,16 +143,37 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       mimeType: "audio/wav",
       buffer: silentWav(),
     });
-    // Uploading enters the song in no event: the form says so before and after.
+    // Uploading enters the song in no event: the form says so, and a dialog
+    // after the upload offers adding it to one, with the song picked there.
     await expect(page.getByText(/Uploading doesn't enter the song in any event/)).toBeVisible();
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
-    const uploaded = page.getByRole("status", { name: "Song uploaded" });
+    // Then the second stage: the API checks the audio once the song is built,
+    // and the form waits for it (up to two minutes) before the dialog. A
+    // check that finishes at once can skip straight to the dialog.
+    const uploaded = page.getByRole("dialog", { name: "Song uploaded" });
+    const checking = page.getByRole("status", { name: "Checking the audio" });
+    await expect(checking.or(uploaded)).toBeVisible();
+    if (await checking.isVisible()) await expect(checking).toContainText("Checking the audio…");
+    await expect(uploaded).toBeVisible({ timeout: 135_000 });
+    await expect(checking).toBeHidden();
+    // The check's results at the top, or, if it outran the wait, that it is
+    // still running.
+    await expect(
+      uploaded
+        .getByRole("region", { name: "Audio check results" })
+        .or(uploaded.getByText("The audio check is still running."))
+    ).toBeVisible();
     await expect(uploaded).toContainText("It isn't submitted to any event yet.");
-    await expect(uploaded.getByRole("link", { name: "Submit to an event", exact: true })).toHaveAttribute(
-      "href",
-      "/event-submissions"
-    );
+    // The picker link: "Choose an event", or "Add to another event" beside
+    // events the dancer is registered at.
+    const chooseEvent = uploaded.getByRole("link", { name: /^(Choose an event|Add to another event)$/ });
+    await expect(chooseEvent).toHaveAttribute("href", /^\/event-submissions\?song=[\w-]+$/);
+    chooseEventHref = (await chooseEvent.getAttribute("href")) ?? "";
+    // Back to the upload page, the form emptied for the next song.
+    await uploaded.getByRole("button", { name: "Upload another song", exact: true }).click();
+    await expect(uploaded).toBeHidden();
+    await expect(page.getByLabel("Routine / Song name")).toHaveValue("");
   });
 
   // The pages name a song by its pieces, and the version only arrives with
@@ -161,6 +185,8 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
   await test.step("the API builds the song and uploads it to Google Drive", async () => {
     const song = await waitForSongBuild(api, page, ROUTINE);
     songId = song.id;
+    // The dialog's link named the song it saved.
+    expect(chooseEventHref).toBe(`/event-submissions?song=${song.id}`);
     expect(song.processed_filename).toMatch(/\.wav$/);
     label = songLabel(song);
     expect(label).toContain(ROUTINE);
@@ -168,17 +194,17 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
   });
 
   await test.step("enter the song in the event", async () => {
-    await page.goto("/event-submissions");
+    // Where the upload dialog's link goes: the picker, carrying the song.
+    await page.goto(chooseEventHref);
     // Exact: only the Event field itself.
     await page.getByRole("combobox", { name: "Event", exact: true }).click();
     // Anchored: option names match on substrings, and the test Open event's
     // name ("The Open E2E Dancer …") contains this one.
     await page.getByRole("option", { name: new RegExp(`^${EVENT_NAME} · `) }).click();
-    // Choosing the event opens its page: pick the song, whose own division
-    // fills the Division field, and submit it.
+    // Choosing the event opens its page with the uploaded song already
+    // picked; its own division fills the Division field. Submit it.
     await expect(page.getByRole("heading", { name: EVENT_NAME })).toBeVisible();
-    await page.getByRole("combobox", { name: "Song", exact: true }).click();
-    await page.getByRole("option", { name: label, exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Song", exact: true })).toContainText(label);
     await expect(page.getByRole("combobox", { name: "Division", exact: true })).toContainText(DIVISION);
     await page.getByRole("button", { name: "Submit", exact: true }).click();
     await expect(page.getByText(`Song added to ${EVENT_NAME}.`)).toBeVisible();
@@ -312,7 +338,7 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
     type Checked = Song & { audio_check?: { waveform_peaks?: number[] | null } | null };
     const song = (await api.call<Checked[]>("GET", "/v1/songs")).find((s) => s.id === songId);
     const peaks = song?.audio_check?.waveform_peaks;
-    await expect(card.getByRole("img", { name: `Waveform of ${label}` })).toHaveCount(peaks?.length ? 1 : 0);
+    await expect(card.getByRole("img", { name: `Waveform of ${label}, against full scale` })).toHaveCount(peaks?.length ? 1 : 0);
   });
 
   await test.step("My Content's Edit songs opens the event's submission page", async () => {
