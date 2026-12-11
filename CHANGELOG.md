@@ -1,3 +1,10 @@
+# [2.86.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.85.0...v2.86.0) (2026-12-11)
+
+
+### Features
+
+* **songs:** check the audio after upload and offer the song's next step in a dialog ([1761981](https://github.com/mini-app-polis/deejaytools-com/commit/176198167f557c80017299b299d926061d44a338))
+
 # [2.85.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.84.0...v2.85.0) (2026-12-11)
 
 
