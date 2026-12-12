@@ -503,7 +503,11 @@ describe("EventDetailPage — entered entities", () => {
     await waitFor(() => expect(screen.getByText("Alex Kim & Jo Ruiz")).toBeInTheDocument());
     expect(screen.getByText("Sam Lee")).toBeInTheDocument();
     // Couples are what the event page counts; their songs are not shown.
-    expect(screen.queryByText(/\bsongs?\b/)).toBeNull();
+    // (The caller's own no-song notice is not the entry list.)
+    const songWords = screen
+      .queryAllByText(/\bsongs?\b/)
+      .filter((el) => !el.closest('[data-testid="no-event-submission"]'));
+    expect(songWords).toEqual([]);
   });
 
   it("counts distinct entities in the heading", async () => {
@@ -1151,5 +1155,91 @@ describe("EventDetailPage — submissions chart", () => {
     await screen.findByRole("heading", { name: /test event/i });
     expect(apiGet).not.toHaveBeenCalledWith("/v1/events/ev-1/submission-timeline");
     expect(screen.queryByRole("region", { name: /music submissions/i })).toBeNull();
+  });
+});
+
+describe("EventDetailPage — no song submitted to the event", () => {
+  function submission(opts: { id: string; canWithdraw?: boolean }) {
+    return fx.listedEventSongSubmission({
+      id: opts.id,
+      song_id: `song-${opts.id}`,
+      division: "Classic",
+      can_withdraw: opts.canWithdraw ?? true,
+    });
+  }
+
+  function mockEvent(submissions: unknown[] | "reject" | "pending") {
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing" }));
+      if (path.startsWith("/v1/event-song-submissions")) {
+        if (submissions === "reject") return Promise.reject(new Error("submissions unavailable"));
+        if (submissions === "pending") return new Promise(() => {});
+        return Promise.resolve(submissions);
+      }
+      return Promise.resolve([]);
+    });
+  }
+
+  const requestedSubmissions = () =>
+    apiGet.mock.calls.some(([p]) => String(p) === "/v1/event-song-submissions?event_id=ev-1");
+
+  it("tells a signed-in dancer with nothing submitted, and links to submitting to this event", async () => {
+    mockEvent([]);
+    renderPage();
+
+    const notice = await screen.findByTestId("no-event-submission");
+    expect(notice).toHaveTextContent(/haven't submitted a song to this event/i);
+    expect(notice).toHaveClass("bg-red-600", "text-white");
+    expect(within(notice).getByRole("link", { name: /submit a song/i })).toHaveAttribute(
+      "href",
+      "/event-submissions/ev-1"
+    );
+    expect(requestedSubmissions()).toBe(true);
+  });
+
+  it("says nothing once the dancer has a song submitted", async () => {
+    mockEvent([submission({ id: "own" })]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("says nothing when a linked partner's shared song is submitted", async () => {
+    mockEvent([submission({ id: "partner", canWithdraw: false })]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("says nothing while the submissions load or when they fail", async () => {
+    mockEvent("pending");
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+    unmount();
+
+    mockEvent("reject");
+    renderPage();
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("is not shown to a signed-out visitor, and their submissions are not requested", async () => {
+    signedIn = false;
+    mockEvent([]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+    expect(requestedSubmissions()).toBe(false);
   });
 });

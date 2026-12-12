@@ -751,6 +751,21 @@ describe("SessionDetailPage — no song submitted to the event", () => {
     expect(screen.queryByTestId("no-event-submission")).toBeNull();
   });
 
+  it("says nothing when a linked partner's shared song is submitted", async () => {
+    signedIn = true;
+    apiGet.mockClear();
+    stubGets({
+      session: laterSession(),
+      eventSubmissions: [{ ...makeSubmission("song_shared"), can_withdraw: false }],
+    });
+    renderAt();
+    await waitFor(() =>
+      expect(apiGet.mock.calls.some(([p]) => String(p).startsWith("/v1/event-song-submissions"))).toBe(true)
+    );
+    expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
   it("is not shown to a signed-out visitor, and their submissions are not requested", async () => {
     signedIn = false;
     apiGet.mockClear();

@@ -226,6 +226,12 @@ export default function HelpSubmittingMusicPage() {
             single most common support question — if you see it, go submit the song to the event first,
             then return to the session page.
           </p>
+          <p>
+            Signed in, the event&apos;s page and each of its session pages tell you in red when you
+            have nothing submitted to that event yet, with a{" "}
+            <strong className="text-foreground">Submit a song</strong> link to its submission page. A
+            song your partner submitted for the two of you counts.
+          </p>
         </HelpSection>
       </div>
     </HelpLayout>

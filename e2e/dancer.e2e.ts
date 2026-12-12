@@ -4,12 +4,13 @@ import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild,
 
 /**
  * A dancer's floor trial day, through the screens they use: upload a song on
- * Add Song, enter it in the event from the dialog the upload ends in, check
- * in on the session page, see their place in line there and on the public
- * queue, then withdraw from My Content and see the entry gone. Then, with the
- * same song: reach the event's page from My Content and take the song back
- * out, and enter it in The Open on its submission page choosing a round,
- * which only The Open allows.
+ * Add Song (the event's page asking for one until then), enter it in the
+ * event from the dialog the upload ends in, check in on the session page,
+ * see their place in line there and on the public queue, then withdraw from
+ * My Content and see the entry gone. Then, with the same song: reach the
+ * event's page from My Content and take the song back out, and enter it in
+ * The Open on its submission page choosing a round, which only The Open
+ * allows.
  *
  * Only what an organizer would have done beforehand is set up through the
  * API as the test user (an admin): the event, its session, and a partner to
@@ -149,6 +150,19 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in, sees
     earlierSubmissionId = entered.id;
   });
 
+  // Signed in with nothing in the event, its page says so in red and links
+  // to submitting a song to it.
+  const noSongNotice = () => page.getByText("You haven't submitted a song to this event yet", { exact: false });
+  await test.step("the event page says the dancer has no song in the event", async () => {
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
+    await expect(noSongNotice()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Submit a song →", exact: true })).toHaveAttribute(
+      "href",
+      `/event-submissions/${eventId}`
+    );
+  });
+
   await test.step("upload a song on Add Song, and submit it from the dialog", async () => {
     await page.goto("/songs/add");
     await expect(page.getByRole("heading", { level: 1, name: "Add Song" })).toBeVisible();
@@ -253,6 +267,14 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in, sees
       `/v1/event-song-submissions?event_id=${encodeURIComponent(openEventId!)}`
     );
     expect(inOpen.map((s) => s.song_id)).toEqual([earlierSongId]);
+  });
+
+  await test.step("with the song in, the event page no longer says so", async () => {
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
+    // The event's session is listed, so the page has loaded past its header.
+    await expect(page.locator(`a[href="/sessions/${sessionId}"]`)).toBeVisible();
+    await expect(noSongNotice()).toHaveCount(0);
   });
 
   await test.step("check in on the session page", async () => {
