@@ -1,3 +1,15 @@
+# [2.88.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.87.0...v2.88.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **submissions:** offer the event again after a cancelled replace, and name entered songs as the dancer's library has them ([53fa167](https://github.com/mini-app-polis/deejaytools-com/commit/53fa1675c586e5cb14eb644ac41deddf6b01260d))
+
+
+### Features
+
+* **songs:** drop the no-partner upload choice and the Solo check-in fallback, and split the dancer e2e test ([93cef52](https://github.com/mini-app-polis/deejaytools-com/commit/93cef529250b62b15ffebbb0d68c28c6535bcec6))
+
 # [2.87.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.86.0...v2.87.0) (2026-12-12)
 
 
