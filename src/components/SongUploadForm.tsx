@@ -35,7 +35,7 @@ import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionCho
 import SongUploadedDialog from "@/components/SongUploadedDialog";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import { useUploadAudioCheck } from "@/hooks/useUploadAudioCheck";
-import UploadProgress, { AudioCheckProgress } from "@/components/UploadProgress";
+import UploadProgress from "@/components/UploadProgress";
 
 // Divisions handled only by the (future) solo/teams portal — hidden from the standard upload picker.
 // Other stays: choosing it means typing the division (ADR-0018 in api-deejaytools).
@@ -151,9 +151,9 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   // add it to an event.
   const [uploaded, setUploaded] = useState<{ songId: string | null; skipped: boolean } | null>(null);
   const audioCheck = useUploadAudioCheck(uploaded && !uploaded.skipped ? uploaded.songId : null);
-  const showUploadedDialog =
+  const checkingAudio =
     uploaded !== null &&
-    (uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
+    !(uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
   const form = useForm<SongUploadValues>({
@@ -574,12 +574,11 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
           onResume={() => void handleSubmit((values) => handleUpload(values, interrupted), toastFirstError)()}
           resumeDisabled={isSubmitting}
         />
-        {uploaded && !showUploadedDialog && (
-          <AudioCheckProgress onSkip={() => setUploaded({ ...uploaded, skipped: true })} />
-        )}
       </form>
       <SongUploadedDialog
-        open={showUploadedDialog}
+        open={uploaded !== null}
+        checking={checkingAudio}
+        onSkip={() => uploaded && setUploaded({ ...uploaded, skipped: true })}
         onOpenChange={(open) => {
           if (!open) setUploaded(null);
         }}

@@ -68,7 +68,8 @@ export default function UploadProgress({
 /**
  * The stage after a dancer's own upload: the file is in, and the API is
  * checking its audio. The API gives no percentage, so the bar only moves.
- * Skip shows the uploaded dialog at once, without the results.
+ * It shows in the uploaded dialog; Skip moves the dialog on to the results
+ * line at once, without the results.
  */
 export function AudioCheckProgress({ onSkip }: { onSkip: () => void }) {
   return (

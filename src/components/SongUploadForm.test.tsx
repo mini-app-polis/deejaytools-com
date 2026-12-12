@@ -607,7 +607,7 @@ describe("SongUploadForm — events", () => {
     expect(dialog).toHaveAccessibleDescription(
       "It isn't submitted to any event yet. Add it to each event they're competing at."
     );
-    expect(within(dialog).getByRole("link", { name: "Choose an event" })).toHaveAttribute(
+    expect(await within(dialog).findByRole("link", { name: "Choose an event" })).toHaveAttribute(
       "href",
       "/event-submissions?song=song-m"
     );
@@ -645,17 +645,20 @@ describe("SongUploadForm — audio check after uploading", () => {
     mockLoadedSelfForm((path) => uploadedSong(path, ++reads < 3 ? PENDING_CHECK : undefined));
     await uploadOwnSong();
 
-    const stage = await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    const stage = within(dialog).getByRole("status", { name: "Checking the audio" });
     expect(stage).toHaveTextContent("File uploaded. Checking the audio…");
     await waitFor(() => expect(songReads()).toBe(1));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Audio check results" })).toBeNull();
 
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     await waitFor(() => expect(songReads()).toBe(2));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(3_000));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    // The same dialog moves on to the results in place.
+    await within(dialog).findByRole("region", { name: "Audio check results" });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBe(dialog);
     expect(songReads()).toBe(3);
     const results = within(dialog).getByRole("region", { name: "Audio check results" });
     expect(within(results).getByRole("img", { name: /^Waveform of Alex Lee & Pat Partner - Classic/ })).toBeInTheDocument();
@@ -674,18 +677,47 @@ describe("SongUploadForm — audio check after uploading", () => {
   it("after two minutes still pending, opens the dialog saying the check is still running, and stops reading", async () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     await uploadOwnSong();
-    await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await within(dialog).findByRole("status", { name: "Checking the audio" });
 
     await act(() => vi.advanceTimersByTimeAsync(119_000));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1_000));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Checking the audio" })).toBeNull());
     expect(dialog).toHaveTextContent("The audio check is still running. Its results will appear on My Content.");
     expect(within(dialog).getByRole("link", { name: "Choose an event" })).toBeInTheDocument();
     const after = songReads();
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(songReads()).toBe(after);
+  });
+
+  it("holds the form behind the dialog while the check runs: Upload song can't be clicked and focus stays in the dialog", async () => {
+    mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await uploadOwnSong();
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await within(dialog).findByRole("status", { name: "Checking the audio" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    // The form is inert behind the modal: it is not reachable by role, and
+    // the button takes no click, so no second upload starts.
+    expect(screen.queryByRole("button", { name: "Upload song" })).toBeNull();
+    const uploads = uploadSongInChunks.mock.calls.length;
+    await expect(user.click(screen.getByText("Upload song", { selector: "button" }))).rejects.toThrow(
+      /pointer-events/
+    );
+    expect(uploadSongInChunks.mock.calls.length).toBe(uploads);
+
+    // Tabbing, and Escape, leave focus in the dialog, still on its checking stage.
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("shows a check that ended in an error as the results do", async () => {
@@ -702,13 +734,13 @@ describe("SongUploadForm — audio check after uploading", () => {
   it("Skip opens the dialog at once with the still-running line, and stops reading", async () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     await uploadOwnSong();
-    const stage = await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    const stage = within(dialog).getByRole("status", { name: "Checking the audio" });
     await waitFor(() => expect(songReads()).toBe(1));
 
     fireEvent.click(within(stage).getByRole("button", { name: "Skip" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
-    expect(dialog).toHaveTextContent("The audio check is still running.");
+    await waitFor(() => expect(dialog).toHaveTextContent("The audio check is still running."));
     expect(screen.queryByRole("status", { name: "Checking the audio" })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(songReads()).toBe(1);
@@ -718,6 +750,7 @@ describe("SongUploadForm — audio check after uploading", () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     const { unmount } = await uploadOwnSong();
     await screen.findByRole("status", { name: "Checking the audio" });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
     await waitFor(() => expect(songReads()).toBe(1));
 
     unmount();

@@ -148,15 +148,21 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
     await expect(page.getByText(/Uploading doesn't enter the song in any event/)).toBeVisible();
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
-    // Then the second stage: the API checks the audio once the song is built,
-    // and the form waits for it (up to two minutes) before the dialog. A
-    // check that finishes at once can skip straight to the dialog.
+    // Then the second stage: the dialog opens as a modal at once. The API
+    // checks the audio once the song is built, and the dialog holds focus on
+    // its checking stage (up to two minutes) before showing the results.
+    // A check that finishes at once can skip straight to the results.
     const uploaded = page.getByRole("dialog", { name: "Song uploaded" });
-    const checking = page.getByRole("status", { name: "Checking the audio" });
-    await expect(checking.or(uploaded)).toBeVisible();
-    if (await checking.isVisible()) await expect(checking).toContainText("Checking the audio…");
-    await expect(uploaded).toBeVisible({ timeout: 135_000 });
-    await expect(checking).toBeHidden();
+    const checking = uploaded.getByRole("status", { name: "Checking the audio" });
+    await expect(uploaded).toBeVisible();
+    if (await checking.isVisible()) {
+      await expect(checking).toContainText("Checking the audio…");
+      // The form behind it can't be used: focus stays in the dialog.
+      await page.keyboard.press("Tab");
+      await expect(uploaded.locator(":focus")).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Upload song" })).toBeHidden();
+    }
+    await expect(checking).toBeHidden({ timeout: 135_000 });
     // The check's results at the top, or, if it outran the wait, that it is
     // still running.
     await expect(
