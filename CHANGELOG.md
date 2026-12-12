@@ -1,3 +1,22 @@
+# [2.87.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.86.0...v2.87.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **submissions:** refuse a taken slot on staff upload-for, measure late waveforms, and tidy withdraw and session divisions ([a20901b](https://github.com/mini-app-polis/deejaytools-com/commit/a20901b5de1a2cc6f21938a9c678e0c56bcdb1e4))
+
+
+### Features
+
+* **events:** list the dancer's own submitted songs by division on the event page ([c6d9b40](https://github.com/mini-app-polis/deejaytools-com/commit/c6d9b401569f1198b6d1e9d68b95b3c9e3680303))
+* **events:** show the no-song notice on the event page ([25e8ae1](https://github.com/mini-app-polis/deejaytools-com/commit/25e8ae1db3e236f68fe1e2d56f461adbc79f70a1))
+* **sessions:** let dancers withdraw from the queue on the session page ([0ea6a14](https://github.com/mini-app-polis/deejaytools-com/commit/0ea6a14f0cd4cb866816fd53065cab8b2dc56d66))
+* **sessions:** set each division to priority, standard or not eligible, and prompt events to choose their divisions ([9fc91fc](https://github.com/mini-app-polis/deejaytools-com/commit/9fc91fcdf0c553a88c8f8295cbe415b294701b1c))
+* **songs:** hold focus in the uploaded dialog while the audio check runs ([d3e2342](https://github.com/mini-app-polis/deejaytools-com/commit/d3e23425a98f24d6286c65cb7a6abff863e9a3ba))
+* **staff:** show the Routines role in menus, staff grants, view-as and the activity feed ([f9edab3](https://github.com/mini-app-polis/deejaytools-com/commit/f9edab3b4b8d05af9f65c41b1df5755f71c20689))
+* **submissions:** offer to replace the song in a taken slot, and redraw waveforms as RMS and peak layers ([1948b2a](https://github.com/mini-app-polis/deejaytools-com/commit/1948b2ac8a960de40dfc2527a32827be2fd30164))
+* **upload:** submit a just-uploaded song to an event from the upload dialog in one click ([ad1a546](https://github.com/mini-app-polis/deejaytools-com/commit/ad1a5466485ce272193dd60cfab658675d5e1237))
+
 # [2.86.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.85.0...v2.86.0) (2026-12-11)
 
 
