@@ -205,7 +205,7 @@ export type DivisionSubmissions<T> = {
 
 /**
  * Submissions grouped by their effective division, in the event's division
- * order (useEventDivisions). Divisions the event no longer runs follow, in
+ * order (useEventDivisions). Divisions the event does not run follow, in
  * the order first met, then those with no division. Each group keeps the
  * submissions' own order.
  */
