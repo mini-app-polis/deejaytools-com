@@ -1696,7 +1696,15 @@ describe("SessionDetailPage — withdrawing", () => {
   }
 
   const own = () =>
-    makeMyCheckin({ entityPairId: "pair_own", queueEntryId: "qe_own", divisionName: "Classic", canWithdraw: true });
+    makeMyCheckin({
+      entityPairId: "pair_own",
+      queueEntryId: "qe_own",
+      divisionName: "Classic",
+      entityLabel: "Ann & Bo",
+      canWithdraw: true,
+    });
+  // Each Withdraw names the entry and the division queue it withdraws from.
+  const WITHDRAW_OWN = "Withdraw Ann & Bo from the Classic queue";
 
   afterEach(() => {
     vi.mocked(apiDel).mockReset();
@@ -1713,12 +1721,12 @@ describe("SessionDetailPage — withdrawing", () => {
     renderAt();
 
     // One beside the status at the top, one on the caller's row in the queue.
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2));
     const row = screen.getByText("Ann & Bo").closest("div")!;
     expect(row).toHaveClass("ring-2");
-    expect(within(row).getByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: WITHDRAW_OWN })).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Withdraw" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: WITHDRAW_OWN })[0]!);
     const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
     expect(dialog).toHaveTextContent("You will be removed from the Classic queue");
     fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
@@ -1727,7 +1735,7 @@ describe("SessionDetailPage — withdrawing", () => {
     expect(toast.success).toHaveBeenCalledWith("Withdrawn from queue.");
     // The page refreshes its reads: the entry and its Withdraw are gone, no reload.
     await waitFor(() => expect(screen.queryByText("Ann & Bo")).not.toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: WITHDRAW_OWN })).not.toBeInTheDocument();
     expect(screen.queryByText(/in queue/)).not.toBeInTheDocument();
   });
 
@@ -1736,15 +1744,15 @@ describe("SessionDetailPage — withdrawing", () => {
     stubOwn(() => [own()]);
     renderAt();
 
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2));
-    fireEvent.click(screen.getAllByRole("button", { name: "Withdraw" })[1]!);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: WITHDRAW_OWN })[1]!);
     const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(apiDel).not.toHaveBeenCalled();
     expect(screen.getByText("Ann & Bo")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2);
   });
 
   it("offers no Withdraw on a check-in the partner made, saying the partner checked them in", async () => {

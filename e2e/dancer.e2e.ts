@@ -81,8 +81,8 @@ async function sweep(): Promise<void> {
 test.beforeAll(async () => {
   api = await Api.start();
   await sweep();
-  // Yesterday through tomorrow: the session opens an hour ago and runs two
-  // hours on, which can cross midnight either way.
+  // Yesterday through tomorrow: the sessions open an hour ago and run up to
+  // three hours on, which can cross midnight either way.
   const event = await api.call<{ id: string; start_date: string }>("POST", "/v1/events", {
     name: EVENT_NAME,
     start_date: dateIn(TIMEZONE, -1),
@@ -105,14 +105,15 @@ test.beforeAll(async () => {
     divisions: [{ division_name: DIVISION, state: "standard" }],
   });
   sessionId = session.id;
-  // The same window, with the division set not eligible: its dancers cannot
-  // check in there, and the page says why.
+  // The division set not eligible: its dancers cannot check in there, and
+  // the page says why. Check-in is open as in the first, but the floor trial
+  // follows the first's: two floor trials of one event may not overlap.
   const notEligible = await api.call<{ id: string }>("POST", "/v1/sessions", {
     event_id: eventId,
     name: NOT_ELIGIBLE_SESSION,
     checkin_opens_at: now - 3_600_000,
-    floor_trial_starts_at: now - 60_000,
-    floor_trial_ends_at: now + 7_200_000,
+    floor_trial_starts_at: now + 7_200_000,
+    floor_trial_ends_at: now + 10_800_000,
     active_priority_max: 0,
     active_non_priority_max: 0,
     divisions: [{ division_name: DIVISION, state: "not_eligible" }],
@@ -368,15 +369,17 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in and w
   await test.step("check in on the session page", checkIn);
 
   await test.step("withdraw on the session page", async () => {
-    // Beside the dancer's place at the top, and on their row in the queue.
-    await page.getByRole("button", { name: "Withdraw", exact: true }).first().click();
+    // Beside the dancer's place at the top, and on their row in the queue,
+    // each named for the entry and the division queue it withdraws from.
+    const withdraw = page.getByRole("button", { name: new RegExp(`^Withdraw .+ from the ${DIVISION} queue$`) });
+    await withdraw.first().click();
     const confirm = page.getByRole("dialog", { name: "Withdraw from queue?" });
     await expect(confirm).toContainText(`You will be removed from the ${DIVISION} queue.`);
     await confirm.getByRole("button", { name: "Withdraw", exact: true }).click();
     await expect(page.getByText("Withdrawn from queue.")).toBeVisible();
     // The page updates in place: their place and Withdraw are gone.
     await expect(page.getByText("#1 in queue")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
+    await expect(withdraw).toHaveCount(0);
     const mine = await api.call<{ sessionId: string }[]>("GET", "/v1/checkins/mine");
     expect(mine.filter((c) => c.sessionId === sessionId)).toEqual([]);
   });

@@ -1188,9 +1188,9 @@ describe("EventDetailPage — no song submitted to the event", () => {
     });
   }
 
-  function mockEvent(submissions: unknown[] | "reject" | "pending") {
+  function mockEvent(submissions: unknown[] | "reject" | "pending", status: EventStatus = "upcoming") {
     apiGet.mockImplementation((path: string) => {
-      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing" }));
+      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing", status }));
       if (path.startsWith("/v1/event-song-submissions")) {
         if (submissions === "reject") return Promise.reject(new Error("submissions unavailable"));
         if (submissions === "pending") return new Promise(() => {});
@@ -1215,6 +1215,23 @@ describe("EventDetailPage — no song submitted to the event", () => {
       "/event-submissions/ev-1"
     );
     expect(requestedSubmissions()).toBe(true);
+  });
+
+  it("tells them while the event is active too", async () => {
+    mockEvent([], "active");
+    renderPage();
+
+    expect(await screen.findByTestId("no-event-submission")).toBeInTheDocument();
+  });
+
+  it("says nothing for a completed event, which no longer takes submissions", async () => {
+    mockEvent([], "completed");
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
   });
 
   it("says nothing once the dancer has a song submitted", async () => {

@@ -30,6 +30,7 @@ import {
   type ReconciledRegistration,
 } from "@/lib/eventRegistrations";
 import { eventPagePath, looksLikeEventId, resolveEventSegment } from "@/lib/eventSlug";
+import { isOpenForSubmissions } from "@/lib/eventSubmission";
 import { countFloorTrials, floorTrialBucket, formatFloorTrials } from "@/lib/floorTrials";
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { buildTimelineChart } from "@/lib/submissionTimeline";
@@ -159,7 +160,8 @@ export default function EventDetailPage() {
         </div>
       </div>
       <PortalLinks eventId={event.id} />
-      <NoEventSongNotice eventId={id} submissions={mySubmissions} />
+      {/* Only while the event takes submissions: a finished one can't be submitted to. */}
+      {isOpenForSubmissions(event) && <NoEventSongNotice eventId={id} submissions={mySubmissions} />}
       <YourEventSongs eventId={id} submissions={mySubmissions} />
 
       <div className="space-y-4">

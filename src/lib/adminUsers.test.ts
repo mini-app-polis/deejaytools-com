@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fx } from "@/test/fixtures";
 import { DEFAULT_USER_SORT, nextUserSort, rolesByEvent, sortUsers } from "./adminUsers";
 
-const role = (event_id: string, event_name: string, r: "coordinator" | "dj" | "event-manager") => ({
+const role = (event_id: string, event_name: string, r: "coordinator" | "dj" | "routines" | "event-manager") => ({
   event_id,
   event_name,
   event_start_date: "2026-11-26",
@@ -10,7 +10,7 @@ const role = (event_id: string, event_name: string, r: "coordinator" | "dj" | "e
 });
 
 describe("rolesByEvent", () => {
-  it("groups a user's roles by event, keeping the API's event order, roles least to richest", () => {
+  it("groups a user's roles by event, keeping the API's event order, roles in the site's order", () => {
     const user = fx.adminUser({
       staff_roles: [role("open", "The Open", "event-manager"), role("open", "The Open", "dj"), role("fling", "Fling", "coordinator")],
     });
@@ -47,7 +47,7 @@ describe("sortUsers", () => {
     expect(ids(sortUsers(users, { key: "song_count", direction: "asc" }))).toEqual(["a", "b", "c"]);
   });
 
-  it("ranks roles: admins, then the richest staff role, then how many events", () => {
+  it("groups roles in display order: admins, each staff role in the site's order, then no role", () => {
     const admin = fx.adminUser({ id: "admin", role: "admin", created_at: 9 });
     const manager = fx.adminUser({ id: "em", created_at: 8, staff_roles: [role("e1", "E1", "event-manager")] });
     const twoDj = fx.adminUser({
@@ -57,8 +57,10 @@ describe("sortUsers", () => {
     });
     const oneDj = fx.adminUser({ id: "dj1", created_at: 6, staff_roles: [role("e1", "E1", "dj")] });
     const plain = fx.adminUser({ id: "plain", created_at: 5 });
-    const sorted = sortUsers([plain, oneDj, twoDj, manager, admin], { key: "roles", direction: "desc" });
-    expect(ids(sorted)).toEqual(["admin", "em", "dj2", "dj1", "plain"]);
+    const routines = fx.adminUser({ id: "rt", created_at: 4, staff_roles: [role("e1", "E1", "routines")] });
+    const sorted = sortUsers([plain, routines, oneDj, twoDj, manager, admin], { key: "roles", direction: "asc" });
+    // DJ before Routines before Event manager; within DJ, staff of more events first.
+    expect(ids(sorted)).toEqual(["admin", "dj2", "dj1", "rt", "em", "plain"]);
   });
 
   it("does not change the list it is given", () => {
@@ -73,6 +75,6 @@ describe("nextUserSort", () => {
     expect(nextUserSort(DEFAULT_USER_SORT, "name")).toEqual({ key: "name", direction: "asc" });
     expect(nextUserSort({ key: "name", direction: "asc" }, "name")).toEqual({ key: "name", direction: "desc" });
     expect(nextUserSort({ key: "name", direction: "asc" }, "song_count")).toEqual({ key: "song_count", direction: "desc" });
-    expect(nextUserSort({ key: "song_count", direction: "desc" }, "roles")).toEqual({ key: "roles", direction: "desc" });
+    expect(nextUserSort({ key: "song_count", direction: "desc" }, "roles")).toEqual({ key: "roles", direction: "asc" });
   });
 });

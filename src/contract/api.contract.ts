@@ -572,8 +572,14 @@ describe("contract", () => {
       params: { id: created.id },
       body: { divisions: [{ division_name: DIVISION, state: "standard", sort_order: 0 }] },
     });
+    // The PUT upserts the divisions it names and removes none ("not
+    // eligible" is a state, not a removal): those it left out keep theirs.
     const got = await ledger.hit(endpoints.sessions.get, { params: { id: created.id } });
-    expect((got.divisions ?? []).map((d) => d.division_name)).toEqual([DIVISION]);
+    expect((got.divisions ?? []).map((d) => [d.division_name, d.state, d.priority_run_limit])).toEqual([
+      [DIVISION, "standard", 0],
+      [MOVED_DIVISION, "not_eligible", 0],
+      ["Contract Own", "priority", 2],
+    ]);
     const forEvent = await ledger.hit(endpoints.sessions.list, { params: { eventId: state.eventId! } });
     expect(forEvent.map((s) => s.id)).toContain(created.id);
     await ledger.hit(endpoints.sessions.list);

@@ -87,6 +87,18 @@ describe("SongWaveform", () => {
     expect(svg.getAttribute("viewBox")).toBe("0 0 800 100");
   });
 
+  it("measures the box when the peaks arrive after a first render with none", () => {
+    const resize = fakeResizeObserver();
+    const peaks = Array.from({ length: 800 }, () => 0.5);
+    const { container, rerender } = render(<SongWaveform peaks={null} title="Late" />);
+    expect(container.innerHTML).toBe("");
+
+    rerender(<SongWaveform peaks={peaks} title="Late" />);
+    resize(1000);
+    expect(screen.getByRole("img").getAttribute("viewBox")).toBe("0 0 400 100");
+    expect(bars()).toHaveLength(400);
+  });
+
   it("draws a stored count other than 800 the same way", () => {
     const resize = fakeResizeObserver();
     render(<SongWaveform peaks={Array.from({ length: 333 }, () => 0.5)} title="Older" />);

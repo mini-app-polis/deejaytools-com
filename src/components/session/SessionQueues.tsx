@@ -25,7 +25,7 @@ function MineLine({
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <span className="text-xs font-medium text-primary">You</span>
       {checkin.canWithdraw ? (
-        onWithdraw && <WithdrawButton onClick={() => onWithdraw(checkin.id)} />
+        onWithdraw && <WithdrawButton checkin={checkin} onClick={() => onWithdraw(checkin.id)} />
       ) : (
         <span className="text-xs text-muted-foreground">Your partner checked you in.</span>
       )}

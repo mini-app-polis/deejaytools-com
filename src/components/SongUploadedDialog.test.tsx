@@ -370,6 +370,8 @@ describe("SongUploadedDialog", () => {
       );
       expect(apiPost).toHaveBeenCalledTimes(2);
       expect(apiPost.mock.calls[1]![1]).toEqual({ event_id: "ev-1", song_id: "song-9", division: "Classic", replace: true });
+      // Focus moves to the confirmation, not to the page.
+      await waitFor(() => expect(within(spring).getByRole("status")).toHaveFocus());
     });
 
     it("changes nothing when the replace is cancelled, and offers the event again", async () => {

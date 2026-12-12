@@ -242,6 +242,12 @@ describe("a taken slot", () => {
       'Ann Lee\'s partner already submitted "Ann & Bo - Classic - Waltz" in Classic at Spring Classic. Only they can remove or replace it.'
     );
   });
+
+  it("tells staff submitting for a dancer that the dancer already has the slot", () => {
+    expect(submissionRefusalMessage(taken(true), "Spring Classic", "Classic", "Ann Lee")).toBe(
+      'Ann Lee already has "Ann & Bo - Classic - Waltz" in Classic at Spring Classic.'
+    );
+  });
 });
 
 describe("sendOrReplace", () => {

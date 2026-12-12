@@ -14,7 +14,7 @@ describe("staffPages", () => {
     expect(rolesHeld([...roles, { event_id: "open", role: "routines" }])).toEqual(["coordinator", "dj", "routines"]);
   });
 
-  it("lists the pages any held role opens, in the richest portal's order", () => {
+  it("lists the pages any held role opens, in the event manager portal's order", () => {
     expect(staffPagesFor(roles).map((p) => p.slug)).toEqual(["registrations", "submissions", "music", "dj-songs"]);
     expect(staffPagesFor([{ event_id: "open", role: "routines" }]).map((p) => p.slug)).toEqual([
       "queue",

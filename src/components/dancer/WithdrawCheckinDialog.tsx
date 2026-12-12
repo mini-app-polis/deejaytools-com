@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation } from "@/api/queries";
@@ -17,7 +17,9 @@ import type { ApiMyCheckin } from "@/schemas";
  * Confirm, then withdraw one of the caller's own check-ins
  * (`checkins.withdraw`), for My Content and the session page. Entries behind
  * it move up, so the queues, the session and the caller's check-ins refetch:
- * the same reads a check-in refreshes. Cancelling changes nothing.
+ * the same reads a check-in refreshes. Cancelling changes nothing. A second
+ * click while one withdraw is in flight sends nothing, and a withdraw that
+ * finishes after the dialog has moved to another check-in leaves it open.
  */
 export default function WithdrawCheckinDialog({
   checkinId,
@@ -32,11 +34,20 @@ export default function WithdrawCheckinDialog({
   onClose: () => void;
 }) {
   const [withdrawing, setWithdrawing] = useState(false);
+  // Set at once on click, before the disabled button renders.
+  const inFlight = useRef(false);
+  // The check-in the dialog is on now, read when a withdraw finishes.
+  const currentId = useRef(checkinId);
+  useEffect(() => {
+    currentId.current = checkinId;
+  }, [checkinId]);
   const withdrawCheckin = useEndpointMutation(endpoints.checkins.withdraw, {
     invalidates: [endpoints.queue.active, endpoints.queue.waiting, endpoints.sessions.get, endpoints.checkins.mine],
   });
 
   const handleWithdraw = async (id: string) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setWithdrawing(true);
     try {
       await withdrawCheckin.mutateAsync({ params: { id } });
@@ -44,8 +55,9 @@ export default function WithdrawCheckinDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to withdraw.");
     } finally {
+      inFlight.current = false;
       setWithdrawing(false);
-      onClose();
+      if (currentId.current === id) onClose();
     }
   };
 

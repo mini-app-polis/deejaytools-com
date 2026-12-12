@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe("MyEventsPage", () => {
-  it("lists only the caller's events, each linking to the richest role's portal", async () => {
+  it("lists only the caller's events, each linking to the portal of a role that covers the others", async () => {
     eventRoles = [
       { event_id: "ev-1", role: "coordinator" },
       { event_id: "ev-2", role: "coordinator" },

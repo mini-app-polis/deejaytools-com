@@ -171,7 +171,8 @@ export type ReplaceQuestion = {
  * (ENTITY_SLOT_TAKEN) and a song already in the event (conflict) are said in
  * the dancer's terms: a slot their partner's submission holds says their
  * partner submitted it, since only the partner can take it out; one the
- * dancer holds is offered for replacing before it gets here. Anything else
+ * dancer holds is offered for replacing before it gets here, except to staff
+ * submitting for them, who are told the dancer already has it. Anything else
  * in the API's own words.
  */
 export function submissionRefusalMessage(
@@ -188,6 +189,7 @@ export function submissionRefusalMessage(
       const partner = dancer ? `${dancer}'s partner` : "Your partner";
       return `${partner} already submitted "${holder.song_label}" in ${divisionLabel} at ${eventName}. Only they can remove or replace it.`;
     }
+    if (holder && dancer) return `${dancer} already has "${holder.song_label}" in ${divisionLabel} at ${eventName}.`;
     return `There's already a song in ${divisionLabel} at ${eventName} for ${dancer ? `${dancer}'s` : "this"} partnership. Remove it from the event before adding this one.`;
   }
   if (code === "conflict") return `This song is already submitted to ${eventName}.`;

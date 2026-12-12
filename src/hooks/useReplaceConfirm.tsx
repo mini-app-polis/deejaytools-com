@@ -12,8 +12,9 @@ import type { ReplaceQuestion } from "@/lib/eventSubmission";
 
 /**
  * Ask whether to replace the song in a taken division slot the dancer holds,
- * naming both songs, the division and the event. Every place that submits to
- * an event uses it the same way: on ENTITY_SLOT_TAKEN that the caller can
+ * naming both songs, the division and the event. Every place a dancer submits
+ * to an event uses it the same way (staff uploading for a dancer are refused
+ * instead): on ENTITY_SLOT_TAKEN that the caller can
  * replace (replaceableHolder), `ask` opens the dialog and resolves true on
  * Replace, false on Cancel or close; the caller then resends with replace,
  * or leaves everything as it was.

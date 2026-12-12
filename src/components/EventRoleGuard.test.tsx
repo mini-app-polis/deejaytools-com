@@ -101,7 +101,7 @@ describe("EventRoleGuard", () => {
       expect(screen.getByText("coordinator portal")).toBeInTheDocument();
     });
 
-    it("allows a richer role on the event (DJ)", () => {
+    it("allows a role that covers it on the event (DJ)", () => {
       signedIn([{ event_id: "ev-1", role: "dj" }]);
       renderAt("/events/ev-1/coordinator");
       expect(screen.getByText("coordinator portal")).toBeInTheDocument();

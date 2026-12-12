@@ -451,31 +451,21 @@ describe("SongUploadForm — uploading", () => {
       return onUploaded;
     }
 
-    it("asks to replace it, naming both songs, the division and the event, then uploads again with replace", async () => {
+    it("refuses it, naming the dancer, with no replace offered and nothing sent again", async () => {
       const onUploaded = await refuseThenRender(true);
-      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
-      expect(dialog).toHaveTextContent(
-        "You already have Dana Fox & Bo - Classic - Old Waltz in Classic at Fall Fling. Replace it with New Waltz?"
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Dana Fox already has "Dana Fox & Bo - Classic - Old Waltz" in Classic at Fall Fling. Nothing was uploaded.'
+        )
       );
-      fireEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
-      await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalledTimes(2));
-      const [first] = uploadSongInChunks.mock.calls[0]!;
-      const [second] = uploadSongInChunks.mock.calls[1]!;
-      expect(first.buildFormFields()).not.toHaveProperty("replace");
-      expect(second.buildFormFields()).toMatchObject({ submit_to_event: "true", replace: "true" });
-      await waitFor(() => expect(onUploaded).toHaveBeenCalled());
-      expect(toast.error).not.toHaveBeenCalled();
-    });
-
-    it("uploads nothing more when the replace is cancelled", async () => {
-      const onUploaded = await refuseThenRender(true);
-      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(uploadSongInChunks).toHaveBeenCalledTimes(1);
+      const [first] = uploadSongInChunks.mock.calls[0]!;
+      expect(first.buildFormFields()).not.toHaveProperty("replace");
+      // Nothing is kept for resuming.
+      expect(screen.queryByRole("button", { name: "Retry upload" })).toBeNull();
       expect(onUploaded).not.toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
-      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it("refuses a slot the partner holds, saying the partner submitted it, with no replace offered", async () => {

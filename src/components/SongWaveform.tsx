@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { barsForWidth, mergeWaveform } from "@/lib/waveform";
 
 /** One bar per value, centred on the middle line: half the box either side is full scale. */
@@ -12,12 +12,15 @@ function barsPath(values: readonly number[]): string {
     .join("");
 }
 
-/** The element's width in CSS pixels, kept current as it changes; null until measured. */
+/**
+ * The element's width in CSS pixels, kept current as it changes; null until
+ * measured. The ref is a callback, so an element mounted after the first
+ * render (the box draws nothing until there are peaks) is still measured.
+ */
 function useWidth<T extends Element>() {
-  const ref = useRef<T>(null);
+  const [el, setEl] = useState<T | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measured = el.getBoundingClientRect().width;
     if (measured > 0) setWidth(measured);
@@ -30,8 +33,8 @@ function useWidth<T extends Element>() {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
+  }, [el]);
+  return [setEl, width] as const;
 }
 
 /**

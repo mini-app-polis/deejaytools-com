@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
@@ -138,6 +138,12 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
   // The song it took the place of, when the dancer chose to replace one.
   const [replaced, setReplaced] = useState<string | null>(null);
   const [askReplace, replaceDialog] = useReplaceConfirm();
+  // After a replace, focus moves to the confirmation: the Submit it came
+  // from is gone, and focus would otherwise drop to the page.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (submitted && replaced) statusRef.current?.focus();
+  }, [submitted, replaced]);
 
   const defaults = useMemo(() => songSubmissionDefaults(song, divisions), [song, divisions]);
   const divisionGroups = useMemo(
@@ -183,7 +189,7 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
   if (submitted) {
     return (
       <div role="group" aria-label={event.name} className="rounded-md border border-primary/40 px-3 py-2">
-        <p role="status" className="text-sm">
+        <p ref={statusRef} role="status" tabIndex={-1} className="text-sm outline-none">
           Submitted to <span className="font-medium">{event.name}</span> in{" "}
           <span translate="no">{enteredAs(event, submitted)}</span>
           {replaced && (

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseCalendarDate } from "@/lib/eventDates";
 import { songLabel } from "@/lib/songLabel";
-import type { ApiRegistrationReminder, ApiSong, ApiSongOnFile } from "@/schemas";
+import { OTHER_DIVISION, type ApiRegistrationReminder, type ApiSong, type ApiSongOnFile } from "@/schemas";
 
 const NO_REMINDERS: readonly ApiRegistrationReminder[] = [];
 
@@ -67,8 +67,10 @@ export default function MusicNeededSection({ songs }: { songs: readonly ApiSong[
 
   const handleSubmit = async (r: ApiRegistrationReminder, song: ApiSongOnFile) => {
     setBusyId(r.registration_id);
-    // Entered as the song's own division, as the API does when none is sent.
-    const division = song.division ?? r.division;
+    // Entered as the song's own division, as the API does when none is sent;
+    // for Other, the division typed on the song.
+    const typed = songs.find((s) => s.id === song.song_id)?.other_division?.trim();
+    const division = (song.division === OTHER_DIVISION && typed) || (song.division ?? r.division);
     const body = { event_id: r.event_id, song_id: song.song_id };
     try {
       // A slot the dancer already holds in the division is offered for replacing.

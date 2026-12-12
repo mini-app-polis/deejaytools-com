@@ -22,7 +22,7 @@ export function roleHasSection(role: EventStaffRole, slug: string): boolean {
   return PORTAL_SECTION_LINKS[role].some((s) => s.slug === slug);
 }
 
-/** Every staff page, in the richest portal's order. */
+/** Every staff page, in the event manager portal's order: it has them all. */
 export const ALL_STAFF_PAGES: readonly PortalSectionLink[] = PORTAL_SECTION_LINKS["event-manager"];
 
 /** The staff roles `roles` holds on any event, in the site's order (EVENT_STAFF_ROLES). */
@@ -30,7 +30,7 @@ export function rolesHeld(roles: readonly ApiEventRole[]): EventStaffRole[] {
   return EVENT_STAFF_ROLES.filter((role) => roles.some((r) => r.role === role));
 }
 
-/** The staff pages any role in `roles` opens, in the richest portal's order. */
+/** The staff pages any role in `roles` opens, in the event manager portal's order. */
 export function staffPagesFor(roles: readonly ApiEventRole[]): PortalSectionLink[] {
   const held = rolesHeld(roles);
   return ALL_STAFF_PAGES.filter((page) => held.some((role) => roleHasSection(role, page.slug)));

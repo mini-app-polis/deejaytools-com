@@ -795,6 +795,33 @@ describe("MyContentPage — Music needed notice", () => {
     expect(toast.success).toHaveBeenCalledWith("Song replaced in Classic at The Open 2026.");
   });
 
+  it("names an Other song's typed division when asking to replace and when it is replaced", async () => {
+    const reminder = fx.registrationReminder({
+      event_id: "ev1",
+      event_name: "The Open 2026",
+      song: { ...ON_FILE, division: "Other" },
+    });
+    withGets({
+      "/v1/registration-reminders": [reminder],
+      "/v1/songs": [{ ...MY_SONG, division: "Other", other_division: "Pro Showcase" }],
+    });
+    apiPost
+      .mockRejectedValueOnce(
+        new ApiError("This entity already has a song submitted for Other.", 409, "ENTITY_SLOT_TAKEN", undefined, {
+          submission: { id: "sub-old", song_id: "song-old", song_label: "Pat Dancer & Pat Partner - Pro Showcase - Dawn", can_replace: true },
+        })
+      )
+      .mockResolvedValueOnce(fx.eventSongSubmission({ event_id: "ev1", song_id: "song-1", event_name: "The Open 2026" }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Submit this song" }));
+    const confirm = await screen.findByRole("dialog", { name: "Replace the song in Pro Showcase?" });
+    expect(confirm).toHaveTextContent(" in Pro Showcase at The Open 2026.");
+    await user.click(within(confirm).getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Song replaced in Pro Showcase at The Open 2026."));
+  });
+
   it("sends a song in another division to the event's page rather than submitting it", async () => {
     const reminder = fx.registrationReminder({ song: { ...ON_FILE, same_division: false } });
     withGets({ "/v1/registration-reminders": [reminder] });

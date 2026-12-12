@@ -4,8 +4,8 @@ import type { ApiListedEventSongSubmission } from "@/schemas";
 /**
  * Tells a signed-in dancer they have nothing submitted to an event (theirs
  * or a linked partner's shared song), so they could not check in at its
- * sessions, with a link to submit one. The event page and its session pages
- * both show it.
+ * sessions, with a link to submit one. The event page shows it while the
+ * event takes submissions; its session pages show it always.
  *
  * `submissions` is the caller's list for the event
  * (`eventSongSubmissions.list` with its id), or null when it is not known:

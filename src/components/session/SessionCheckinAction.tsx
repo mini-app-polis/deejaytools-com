@@ -63,7 +63,7 @@ export default function SessionCheckinAction({
                   )}
                   {/* The API refuses it for a check-in the partner made. */}
                   {place.canWithdraw && onWithdraw && (
-                    <WithdrawButton className="ml-2" onClick={() => onWithdraw(place.id)} />
+                    <WithdrawButton checkin={place} className="ml-2" onClick={() => onWithdraw(place.id)} />
                   )}
                 </p>
               ))}

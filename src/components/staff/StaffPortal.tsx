@@ -33,7 +33,7 @@ export default function StaffPortal({
   intro,
 }: {
   roleLabel: string;
-  /** The path segment after the event id: "coordinator", "dj" or "manage". */
+  /** The path segment after the event id: the portal's segment, as eventPortalPath in lib/eventRoles builds it. */
   portalSegment: string;
   sections: PortalSection[];
   /** Shown above every section, once the event is loaded. */
