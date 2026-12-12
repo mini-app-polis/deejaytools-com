@@ -1,7 +1,7 @@
 import type { ApiEventSongSubmission, ApiListedEventSongSubmission } from "@/schemas";
 import { ROUND_SPLIT_DIVISION, isOpenEvent } from "@/schemas";
 import { missingClassicRounds, roundDisplayLabel } from "@/lib/submissionRounds";
-import { songPieces } from "@/lib/songLabel";
+import { ownSongLabel, songPieces } from "@/lib/songLabel";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
@@ -293,7 +293,7 @@ export default function MyContentPage() {
                     <ul className="space-y-1 border-t border-border pt-2">
                       {subs.map((s) => (
                         <li key={s.id} className="text-sm">
-                          <span className="font-medium" translate="no">{s.song_label}</span>
+                          <span className="font-medium" translate="no">{ownSongLabel(s, songs)}</span>
                           {s.division && (
                             <span className="text-muted-foreground">
                               {" "}
@@ -312,7 +312,7 @@ export default function MyContentPage() {
                         className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400"
                       >
                         No Classic song is entered for {missing === "prelims" ? "Prelims" : "Finals"}{" "}
-                        alongside {entered.map((e) => e.song_label).join(" and ")}. Submit a song for{" "}
+                        alongside {entered.map((e) => ownSongLabel(e, songs)).join(" and ")}. Submit a song for{" "}
                         {missing === "prelims" ? "Prelims" : "Finals"}, or re-enter this one as Prelims
                         &amp; Finals.
                       </p>

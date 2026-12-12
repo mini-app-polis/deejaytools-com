@@ -66,6 +66,7 @@ export type SubmissionQuestions = {
   round: boolean;
 };
 
+/** Which questions a choice still needs answered before it can go to the event. */
 export function submissionQuestions(choice: SubmissionChoice, eventName: string): SubmissionQuestions {
   const division = choice.division.trim();
   return {
@@ -139,7 +140,7 @@ export function replaceableHolder(err: unknown): SlotHolder | null {
 /**
  * Send a submission; when the API refuses it for a slot the caller can
  * replace, ask `confirm` about the song holding it and, on yes, send it again
- * with replace. Null when the caller says no: nothing was changed. Any other
+ * with replace. Null when the caller says no, and nothing is sent. Any other
  * refusal, and a refused replacement, is thrown as it came.
  */
 export async function sendOrReplace<T>(

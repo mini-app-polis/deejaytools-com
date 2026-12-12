@@ -501,8 +501,6 @@ export default function ApiSessionPage() {
           checkinSongs={checkinSongs}
           selectedSong={selectedSong}
           dancerName={user?.fullName ?? user?.firstName ?? "You"}
-          isManaged={isManaged}
-          isSolo={isSolo}
           selectedEntityInQueue={selectedEntityInQueue}
           selectedEntityCheckedInByPartner={selectedEntityCheckedInByPartner}
           sessionDivisions={sessionDivisions}

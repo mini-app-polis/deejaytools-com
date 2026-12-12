@@ -62,8 +62,6 @@ function isIOS(): boolean {
 }
 const ROUND_OPTIONS = SUBMISSION_ROUNDS.map((value) => ({ value, label: roundDisplayLabel(value) }));
 
-/** The staff partner picker's "no partner" choice. */
-const NO_PARTNER = "__none__";
 function partnerLabel(p: Partner) { return `${p.first_name} ${p.last_name}`.trim(); }
 function managedPartnershipLabel(p: ApiManagedPartnership) {
   return `${p.leader_first_name} ${p.leader_last_name} & ${p.follower_first_name} ${p.follower_last_name}`;
@@ -74,10 +72,10 @@ function managedPartnershipSummary(p: ApiManagedPartnership) {
 
 /**
  * The upload form's fields, checked in the order the form reads them; only
- * the first problem is reported. A self upload needs a partner unless event
- * staff upload for a dancer; a managed upload needs a partnership.
+ * the first problem is reported. A self upload needs a partner, also when
+ * event staff upload for a dancer; a managed upload needs a partnership.
  */
-function songUploadSchema(variant: "self" | "managed", staffOnBehalf: boolean) {
+function songUploadSchema(variant: "self" | "managed") {
   return z
     .object({
       file: z.custom<File | null>(),
@@ -103,7 +101,7 @@ function songUploadSchema(variant: "self" | "managed", staffOnBehalf: boolean) {
         return fail("otherDivision", `Please keep the division under ${DIVISION_NAME_MAX} characters.`);
       }
       if (variant === "self") {
-        if (!v.selectedPartnerId && !staffOnBehalf) fail("selectedPartnerId", "Please select a partner.");
+        if (!v.selectedPartnerId) fail("selectedPartnerId", "Please select a partner.");
       } else if (!v.selectedManagedPartnershipId) {
         fail("selectedManagedPartnershipId", "Please select a managed partnership.");
       }
@@ -160,7 +158,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
   const form = useForm<SongUploadValues>({
-    resolver: zodResolver(songUploadSchema(variant, staffOnBehalf)),
+    resolver: zodResolver(songUploadSchema(variant)),
     defaultValues: {
       file: null,
       division: "",
@@ -261,7 +259,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             ...aiDetectionField(aiOptOut),
           };
           if (variant === "self") {
-            fields.partner_id = selectedPartnerId || "";
+            fields.partner_id = selectedPartnerId;
           } else {
             fields.managed_partnership_id = selectedManagedPartnershipId;
           }
@@ -347,8 +345,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
   const hasFullName = Boolean(me?.first_name?.trim() && me?.last_name?.trim());
   const selectedManaged = managedPartnerships.find((p) => p.id === selectedManagedPartnershipId) ?? null;
   const managedSubmitDisabled = isSubmitting || managedPartnerships.length === 0 || !selectedManagedPartnershipId;
-  const selfSubmitDisabled =
-    isSubmitting || (!staffOnBehalf && (partners.length === 0 || !selectedPartnerId));
+  const selfSubmitDisabled = isSubmitting || partners.length === 0 || !selectedPartnerId;
 
   return (
     <Form {...form}>
@@ -381,18 +378,21 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             render={({ field }) => (
               <FormItem>
                 <Label>Partner</Label>
-                <FormControl>
-                  <ChoiceGroup
-                    key={formKey}
-                    ariaLabel="Partner"
-                    options={[
-                      ...partners.map((p) => ({ value: p.id, label: partnerLabel(p) })),
-                      { value: NO_PARTNER, label: "No partner" },
-                    ]}
-                    value={field.value || NO_PARTNER}
-                    onChange={(v) => field.onChange(v === NO_PARTNER ? "" : v)}
-                  />
-                </FormControl>
+                {partners.length > 0 ? (
+                  <FormControl>
+                    <ChoiceGroup
+                      key={formKey}
+                      ariaLabel="Partner"
+                      options={partners.map((p) => ({ value: p.id, label: partnerLabel(p) }))}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                ) : (
+                  <p className="text-sm text-amber-600 dark:text-amber-500">
+                    This dancer has no partners. They add one on their My Profile page.
+                  </p>
+                )}
                 <FormDescription className="text-xs">
                   The dancer&apos;s partners. The song is submitted to this event when it uploads.
                 </FormDescription>

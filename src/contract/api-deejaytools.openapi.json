@@ -8342,7 +8342,7 @@
           "songs"
         ],
         "summary": "Create a song record",
-        "description": "A metadata row with no file (legacy path; uploads use the chunked route). Text fields are trimmed, blanks stored as null; the display name defaults to the routine name, then the original filename. The response carries no partner names. Requires deejaytools.songs.write.",
+        "description": "A metadata row with no file (legacy path; uploads use the chunked route). partner_id is required: a song is for a partner or placeholder. Text fields are trimmed, blanks stored as null; the display name defaults to the routine name, then the original filename. The response carries no partner names. Requires deejaytools.songs.write.",
         "operationId": "create_song_v1_songs_post",
         "parameters": [
           {
@@ -8394,7 +8394,7 @@
             }
           },
           "400": {
-            "description": "Not the caller's partner.",
+            "description": "No partner, or not the caller's partner.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8511,7 +8511,7 @@
           "songs"
         ],
         "summary": "Update a song",
-        "description": "The owner's only: a linked partner gets 404. Only the fields sent change. partner_id null or '' clears it; a blank display_name is stored as null; other fields are stored as sent. Setting a new partner on a song that has its Drive file queues sharing the file with the partner's email. Requires deejaytools.songs.write.",
+        "description": "The owner's only: a linked partner gets 404. Only the fields sent change. partner_id null or '' is refused (400) unless the song is a managed partnership's: a song keeps a partner. A blank display_name is stored as null; other fields are stored as sent. Setting a new partner on a song that has its Drive file queues sharing the file with the partner's email. Requires deejaytools.songs.write.",
         "operationId": "patch_song_v1_songs__id__patch",
         "parameters": [
           {
@@ -8584,7 +8584,7 @@
             }
           },
           "400": {
-            "description": "Not the caller's partner.",
+            "description": "No partner, or not the caller's partner.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8831,7 +8831,7 @@
           "events"
         ],
         "summary": "Set an event's divisions",
-        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). The event's sessions follow: a division taken away goes from each of them, and one added comes to each as standard; a division kept keeps its state and limits. 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, check-ins or runs; the message says which.",
+        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). The event's sessions follow: a division taken away goes from each of them, and one added comes to each as standard; a division kept keeps its state and limits. Sessions that are over or cancelled are left as they ran. 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, check-ins or runs; the message says which.",
         "operationId": "put_event_divisions_v1_events__id__divisions_put",
         "parameters": [
           {
@@ -22297,7 +22297,7 @@
               }
             ],
             "default": null,
-            "description": "One of the caller's partners.",
+            "description": "One of the caller's partners or placeholders; required.",
             "title": "Partner Id"
           },
           "display_name": {
@@ -22403,7 +22403,7 @@
               }
             ],
             "default": null,
-            "description": "Partner; null or '' clears.",
+            "description": "Partner or placeholder; null or '' is refused unless the song is a managed partnership's.",
             "title": "Partner Id"
           },
           "display_name": {

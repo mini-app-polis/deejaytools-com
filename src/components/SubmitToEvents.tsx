@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
-import { songLabel } from "@/lib/songLabel";
+import { ownSongLabel, songLabel } from "@/lib/songLabel";
 import {
   SUBMISSION_ROUND_OPTIONS,
   choiceDivisionLabel,
@@ -33,6 +33,7 @@ import { DIVISION_NAME_MAX, OTHER_DIVISION, type ApiEvent, type ApiRegistrationR
 const NO_ROWS: readonly never[] = [];
 
 /** The reads a new submission changes, as the event submission page refreshes them. */
+const NO_SONGS: readonly ApiSong[] = [];
 const SUBMISSION_READS = [endpoints.eventSongSubmissions.list, endpoints.events.songSubmissions];
 
 /**
@@ -128,6 +129,8 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
   const ids = useId();
   const { groups, divisions, loading, error, retry } = useEventDivisions(event.id);
   const create = useEndpointMutation(endpoints.eventSongSubmissions.create, { invalidates: SUBMISSION_READS });
+  // The dancer's songs, to name a song being replaced as they know it.
+  const library = useEndpointQuery(endpoints.songs.list).data ?? NO_SONGS;
   // Set once something has to be asked: what will be sent, as the dancer
   // changes it.
   const [asking, setAsking] = useState<SubmissionChoice | null>(null);
@@ -160,15 +163,19 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
         (replace) => create.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
         (holder) =>
           askReplace({
-            currentSong: holder.song_label,
+            currentSong: ownSongLabel(holder, library),
             newSong: songLabel(song),
             division: choiceDivisionLabel(choice),
             eventName: event.name,
           })
       );
-      // Cancelled: nothing changed, and the event's Submit is offered again.
-      if (!sent) return;
-      setReplaced(sent.replaced?.song_label ?? null);
+      // Cancelled: nothing changed, and the event's Submit is offered again,
+      // the questions put away.
+      if (!sent) {
+        setAsking(null);
+        return;
+      }
+      setReplaced(sent.replaced ? ownSongLabel(sent.replaced, library) : null);
       setSubmitted(choice);
       setAsking(null);
     } catch (err) {

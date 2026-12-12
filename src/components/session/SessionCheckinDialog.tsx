@@ -36,8 +36,6 @@ export default function SessionCheckinDialog({
   checkinSongs,
   selectedSong,
   dancerName,
-  isManaged,
-  isSolo,
   selectedEntityInQueue,
   selectedEntityCheckedInByPartner,
   sessionDivisions,
@@ -58,8 +56,6 @@ export default function SessionCheckinDialog({
   checkinSongs: readonly ApiSong[];
   selectedSong: ApiSong | null;
   dancerName: string;
-  isManaged: boolean;
-  isSolo: boolean;
   selectedEntityInQueue: boolean;
   selectedEntityCheckedInByPartner: boolean;
   sessionDivisions: readonly string[];
@@ -158,9 +154,7 @@ export default function SessionCheckinDialog({
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground w-16 shrink-0 pt-px">Partner</span>
                   <span className="font-medium">
-                    {isManaged || !isSolo
-                      ? <span translate="no">{selectedSong.partnership_label?.trim() || "—"}</span>
-                      : <span className="text-muted-foreground italic">Solo</span>}
+                    <span translate="no">{selectedSong.partnership_label?.trim() || "—"}</span>
                   </span>
                 </div>
                 <div className="flex items-start gap-2">

@@ -188,7 +188,6 @@ describe("RoutinesPortalPage", () => {
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/people?q=ada");
     expect(await screen.findByText("Upload for: Ada Lovelace")).toBeInTheDocument();
     expect(await screen.findByRole("radio", { name: "Bob Byron" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "No partner" })).toBeInTheDocument();
     expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/people/user_42/partners");
     expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
   });

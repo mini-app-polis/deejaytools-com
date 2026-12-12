@@ -393,6 +393,27 @@ describe("SongUploadedDialog", () => {
       expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
     });
 
+    it("offers The Open again when a replace asked after its rounds is cancelled", async () => {
+      mockApi({ events: [OPEN] });
+      apiPost.mockRejectedValueOnce(taken(true));
+      const user = userEvent.setup();
+      renderDialog();
+
+      const open = await row("The Open 2026");
+      await user.click(within(open).getByRole("button", { name: "Submit to The Open 2026" }));
+      const rounds = within(open).getByRole("radiogroup", { name: "Submission round" });
+      await user.click(within(rounds).getByRole("radio", { name: "Prelims Only" }));
+      await user.click(within(open).getByRole("button", { name: "Submit" }));
+      const confirm = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Replace the song in Classic?" })).toBeNull());
+      // The rounds are put away and the event's Submit is back, as before.
+      expect(within(open).queryByRole("radiogroup", { name: "Submission round" })).toBeNull();
+      expect(within(open).getByRole("button", { name: "Submit to The Open 2026" })).toBeEnabled();
+      expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+
     it("says the partner submitted a slot the partner holds, with no replace offered", async () => {
       mockApi();
       apiPost.mockRejectedValueOnce(taken(false));

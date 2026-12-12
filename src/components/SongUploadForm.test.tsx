@@ -93,6 +93,18 @@ function renderForm() {
   );
 }
 
+/** The dancer event staff upload for, with one partner, Sam Hart (p9). */
+function mockDancerWithPartner() {
+  apiGet.mockReset();
+  apiGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === "/v1/events/ev-1/people/u9/partners"
+        ? [fx.partner({ id: "p9", first_name: "Sam", last_name: "Hart", partner_role: "follower" })]
+        : []
+    )
+  );
+}
+
 describe("SongUploadForm division pills", () => {
   beforeEach(() => {
     apiGet.mockReset();
@@ -275,7 +287,7 @@ describe("SongUploadForm — uploading", () => {
     const partner = await screen.findByRole("radiogroup", { name: "Partner" });
     expect(partner).toHaveTextContent("Sam Hart");
     expect(partner).toHaveTextContent("Kim Ode");
-    expect(partner).toHaveTextContent("No partner");
+    expect(within(partner).getAllByRole("radio")).toHaveLength(2);
     fireEvent.click(screen.getByRole("radio", { name: "Kim Ode" }));
     chooseFile(audioFile());
     chooseDivision("Classic");
@@ -306,8 +318,7 @@ describe("SongUploadForm — uploading", () => {
 
   it("event staff pick from the event's own divisions, and send the one picked", async () => {
     vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
-    apiGet.mockReset();
-    apiGet.mockResolvedValue([]);
+    mockDancerWithPartner();
     uploadSongInChunks.mockResolvedValue(undefined);
     renderWithQueryClient(
       <MemoryRouter>
@@ -349,8 +360,7 @@ describe("SongUploadForm — uploading", () => {
   });
 
   it("lets event staff at The Open choose a Classic round, and only for Classic", async () => {
-    apiGet.mockReset();
-    apiGet.mockResolvedValue([]);
+    mockDancerWithPartner();
     uploadSongInChunks.mockResolvedValue(undefined);
     renderWithQueryClient(
       <MemoryRouter>
@@ -360,7 +370,7 @@ describe("SongUploadForm — uploading", () => {
         />
       </MemoryRouter>
     );
-    await screen.findByRole("radio", { name: "No partner" });
+    await screen.findByRole("radio", { name: "Sam Hart" });
     chooseDivision("Showcase");
     expect(screen.queryByRole("radiogroup", { name: "Submission round" })).not.toBeInTheDocument();
     chooseDivision("Classic");
@@ -373,7 +383,7 @@ describe("SongUploadForm — uploading", () => {
     expect(buildFormFields()).toMatchObject({ division: "Classic", submit_to_event: "true", round: "finals_only" });
   });
 
-  it("lets event staff upload with no partner", async () => {
+  it("event staff upload only for one of the dancer's partners: a dancer with none cannot be uploaded for", async () => {
     apiGet.mockReset();
     apiGet.mockResolvedValue([]);
     uploadSongInChunks.mockResolvedValue(undefined);
@@ -382,18 +392,35 @@ describe("SongUploadForm — uploading", () => {
         <SongUploadForm variant="self" onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1" }} />
       </MemoryRouter>
     );
-    expect(await screen.findByRole("radio", { name: "No partner" })).toBeChecked();
+    expect(
+      await screen.findByText("This dancer has no partners. They add one on their My Profile page.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Partner" })).toBeNull();
+    chooseFile(audioFile());
+    chooseDivision("Classic");
+    expect(screen.getByRole("button", { name: "Upload song" })).toBeDisabled();
+    expect(uploadSongInChunks).not.toHaveBeenCalled();
+  });
+
+  it("sends the dancer's partner picked by event staff", async () => {
+    mockDancerWithPartner();
+    uploadSongInChunks.mockResolvedValue(undefined);
+    renderWithQueryClient(
+      <MemoryRouter>
+        <SongUploadForm variant="self" onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1" }} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("radio", { name: "Sam Hart" })).toBeChecked();
     chooseFile(audioFile());
     chooseDivision("Classic");
     submit();
     await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalled());
     const [{ buildFormFields }] = uploadSongInChunks.mock.calls[0]!;
-    expect(buildFormFields()).toMatchObject({ partner_id: "", submit_to_event: "true" });
+    expect(buildFormFields()).toMatchObject({ partner_id: "p9", submit_to_event: "true" });
   });
 
   it("says plainly when the dancer already has a song in that division", async () => {
-    apiGet.mockReset();
-    apiGet.mockResolvedValue([]);
+    mockDancerWithPartner();
     const { UploadRefused } = await import("@/lib/chunkedSongUpload");
     uploadSongInChunks.mockRejectedValue(
       new UploadRefused("This entity already has a song submitted for Classic", 409, "ENTITY_SLOT_TAKEN")
@@ -423,8 +450,7 @@ describe("SongUploadForm — uploading", () => {
 
   describe("a slot the dancer already holds", () => {
     async function refuseThenRender(canReplace: boolean) {
-      apiGet.mockReset();
-      apiGet.mockResolvedValue([]);
+      mockDancerWithPartner();
       const { UploadRefused } = await import("@/lib/chunkedSongUpload");
       uploadSongInChunks.mockReset();
       uploadSongInChunks.mockRejectedValueOnce(

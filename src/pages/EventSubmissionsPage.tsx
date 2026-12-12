@@ -53,7 +53,7 @@ import {
   submissionRefusalMessage,
 } from "@/lib/eventSubmission";
 import { partitionSubmittableSongs } from "@/lib/submittableSongs";
-import { songLabel } from "@/lib/songLabel";
+import { ownSongLabel, songLabel } from "@/lib/songLabel";
 
 // A stable empty list while a query has no data, so memos over it hold.
 const NO_ROWS: readonly never[] = [];
@@ -211,7 +211,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
         (replace) => createSubmission.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
         (holder) =>
           askReplace({
-            currentSong: holder.song_label,
+            currentSong: ownSongLabel(holder, songs),
             newSong: picked ? songLabel(picked) : "this song",
             division: divisionLabel,
             eventName: event.name,
