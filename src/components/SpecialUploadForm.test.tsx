@@ -311,14 +311,19 @@ describe("SpecialUploadForm", () => {
       await user.upload(fileInput(), audioFile());
       await user.click(screen.getByRole("button", { name: "Upload song" }));
 
-      expect(await screen.findByRole("status", { name: "Checking the audio" })).toHaveTextContent(
+      // The dialog opens at once on its checking stage and holds the form.
+      const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+      expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toHaveTextContent(
         "Checking the audio…"
       );
       await waitFor(() => expect(reads).toBe(1));
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(screen.queryByRole("button", { name: "Upload song" })).toBeNull();
       await act(() => vi.advanceTimersByTimeAsync(3_000));
 
-      const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+      // The same dialog moves on to the results.
+      await within(dialog).findByRole("region", { name: "Audio check results" });
+      expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBe(dialog);
       expect(apiGet).toHaveBeenCalledWith("/v1/songs/song-c");
       expect(within(dialog).getByRole("region", { name: "Audio check results" })).toHaveTextContent("True peak");
       expect(within(dialog).getByRole("link", { name: "Choose an event" })).toHaveAttribute(

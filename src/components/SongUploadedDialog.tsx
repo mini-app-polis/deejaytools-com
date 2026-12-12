@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AudioCheckProgress } from "@/components/UploadProgress";
 import { songLabel } from "@/lib/songLabel";
 import type { ApiRegistrationReminder, ApiSong } from "@/schemas";
 
@@ -37,6 +38,13 @@ export type SongUploadedDialogProps = {
    * to show the results; null while the check is still running.
    */
   song: ApiSong | null;
+  /**
+   * The audio check is still running: the dialog shows the checking stage
+   * with Skip in place of the results and choices, and cannot be dismissed.
+   */
+  checking?: boolean;
+  /** Skip waiting for the check; required while `checking`. */
+  onSkip?: () => void;
 };
 
 /** The uploaded song's audio check and waveform, or that the check is still running. */
@@ -69,8 +77,16 @@ function UploadedAudioCheck({ song }: { song: ApiSong | null }) {
  * dancer (exact matches only) with no music in yet each get their own button;
  * a possible match is left to My Content to confirm.
  */
-export default function SongUploadedDialog({ open, onOpenChange, songId, variant, song }: SongUploadedDialogProps) {
-  const query = useEndpointQuery(endpoints.registrationReminders.list, { enabled: open });
+export default function SongUploadedDialog({
+  open,
+  onOpenChange,
+  songId,
+  variant,
+  song,
+  checking = false,
+  onSkip,
+}: SongUploadedDialogProps) {
+  const query = useEndpointQuery(endpoints.registrationReminders.list, { enabled: open && !checking });
   const reminders = query.data ?? NO_REMINDERS;
   const events = useMemo(() => {
     const byId = new Map<string, ApiRegistrationReminder>();
@@ -81,8 +97,8 @@ export default function SongUploadedDialog({ open, onOpenChange, songId, variant
   }, [reminders]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(next) => (next || !checking) && onOpenChange(next)}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto" hideClose={checking}>
         <DialogHeader>
           <DialogTitle>Song uploaded</DialogTitle>
           <DialogDescription>
@@ -90,31 +106,37 @@ export default function SongUploadedDialog({ open, onOpenChange, songId, variant
             {variant === "self" ? "you're" : "they're"} competing at.
           </DialogDescription>
         </DialogHeader>
-        <UploadedAudioCheck song={song} />
-        {events.length > 0 && (
-          <div className="space-y-2 text-sm">
-            <p>You&apos;re registered at {events.length === 1 ? "this event" : "these events"} with no song in yet:</p>
-            <ul className="flex flex-col gap-2">
-              {events.map((r) => (
-                <li key={r.event_id}>
-                  <Button asChild className="w-full">
-                    <Link to={submissionHref(r.event_id, songId)}>Add to {r.event_name}</Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {checking ? (
+          <AudioCheckProgress onSkip={() => onSkip?.()} />
+        ) : (
+          <>
+            <UploadedAudioCheck song={song} />
+            {events.length > 0 && (
+              <div className="space-y-2 text-sm">
+                <p>You&apos;re registered at {events.length === 1 ? "this event" : "these events"} with no song in yet:</p>
+                <ul className="flex flex-col gap-2">
+                  {events.map((r) => (
+                    <li key={r.event_id}>
+                      <Button asChild className="w-full">
+                        <Link to={submissionHref(r.event_id, songId)}>Add to {r.event_name}</Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="ghost">Upload another song</Button>
+              </DialogClose>
+              <Button asChild variant={events.length > 0 ? "outline" : "default"} className="w-full sm:w-auto">
+                <Link to={submissionHref(null, songId)}>
+                  {events.length > 0 ? "Add to another event" : "Choose an event"}
+                </Link>
+              </Button>
+            </DialogFooter>
+          </>
         )}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="ghost">Upload another song</Button>
-          </DialogClose>
-          <Button asChild variant={events.length > 0 ? "outline" : "default"} className="w-full sm:w-auto">
-            <Link to={submissionHref(null, songId)}>
-              {events.length > 0 ? "Add to another event" : "Choose an event"}
-            </Link>
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
