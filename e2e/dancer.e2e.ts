@@ -583,11 +583,13 @@ test("a dancer is refused where their division is not eligible, checks in and wi
     });
 
     await test.step("the entry is gone from the public queue", async () => {
+      // The public reads are cached for a few seconds, each on its own, so
+      // the page is read again until all of it has caught up.
       await expect(async () => {
         await visitor.reload();
         await expect(visitor.getByText("Standard queue is empty.")).toBeVisible({ timeout: 2_000 });
+        await expect(visitor.getByText(PARTNER_LAST)).toHaveCount(0, { timeout: 2_000 });
       }).toPass({ timeout: 20_000 });
-      await expect(visitor.getByText(PARTNER_LAST)).toHaveCount(0);
     });
   } finally {
     await visitor.close();

@@ -652,6 +652,17 @@ describe("contract", () => {
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
 
+  // Every song needs a partner: one still on a song is not deleted.
+  it("a partner on a song is not deleted", async () => {
+    const id = state.partnerId!;
+    await expect(api.del(endpoints.partners.remove.path({ id }))).rejects.toMatchObject({
+      status: 409,
+      code: "PARTNER_HAS_SONGS",
+    });
+    const associations = await ledger.hit(endpoints.partners.associations, { params: { id } });
+    expect(associations.song_count).toBeGreaterThan(0);
+  });
+
   // Every song is for a partner or a managed partnership: an upload naming
   // neither is refused on its final chunk, and no song is made.
   it("song upload without a partner is refused", async () => {

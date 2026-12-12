@@ -4034,7 +4034,7 @@
           "partners"
         ],
         "summary": "Delete a partner",
-        "description": "Refused while a pair with this partner has a live queue entry. Detaches the caller's songs from the partner; pairs with check-in history keep their row with the partner cleared, other pairs are deleted. Requires deejaytools.partners.write.",
+        "description": "Refused while a pair with this partner has a live queue entry, and while the caller has songs with the partner: every song needs a partner. Detaches the caller's deleted songs from the partner; pairs with check-in history keep their row with the partner cleared, other pairs are deleted. Requires deejaytools.partners.write.",
         "operationId": "delete_partner_v1_partners__id__delete",
         "parameters": [
           {
@@ -4100,7 +4100,7 @@
             }
           },
           "409": {
-            "description": "Active check-in.",
+            "description": "Active check-in, or songs with the partner.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13297,7 +13297,7 @@
           "song_count": {
             "type": "integer",
             "title": "Song Count",
-            "description": "The caller's songs with this partner."
+            "description": "The caller's live songs with this partner: the partner can't be deleted while there are any."
           },
           "has_active_checkin": {
             "type": "boolean",
