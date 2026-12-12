@@ -1,3 +1,10 @@
+# [2.89.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.88.0...v2.89.0) (2026-12-12)
+
+
+### Features
+
+* **partners:** say a partner on songs can't be deleted, and settle the public queue check ([97abc3b](https://github.com/mini-app-polis/deejaytools-com/commit/97abc3bb33d242355d611af425acdf0cfd569a95))
+
 # [2.88.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.87.0...v2.88.0) (2026-12-12)
 
 
