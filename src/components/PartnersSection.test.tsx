@@ -355,7 +355,7 @@ describe("PartnersSection — delete warnings", () => {
   });
 
   it("says check-in history is kept", async () => {
-    mockGets({ song_count: 1, has_active_checkin: false, has_checkin_history: true });
+    mockGets({ song_count: 0, has_active_checkin: false, has_checkin_history: true });
     const user = userEvent.setup();
     renderSection();
 
@@ -365,15 +365,16 @@ describe("PartnersSection — delete warnings", () => {
   });
 
   it.each([
-    [1, "1 song."],
-    [3, "3 songs."],
-  ])("says how many songs (%i) lose the partner", async (count, text) => {
-    mockGets({ song_count: count, has_active_checkin: false, has_checkin_history: false });
+    [1, "This partner is on 1 song and cannot be deleted. Move it to another partner, or delete it, first."],
+    [3, "This partner is on 3 songs and cannot be deleted. Move them to another partner, or delete them, first."],
+  ])("blocks deleting a partner on %i song(s): every song needs a partner", async (count, text) => {
+    mockGets({ song_count: count, has_active_checkin: false, has_checkin_history: true });
     const user = userEvent.setup();
     renderSection();
 
     const dialog = await openDeleteFor(user, /Alice Smith/);
-    expect(await within(dialog).findByText(/is linked to/i)).toHaveTextContent(text);
+    expect(await within(dialog).findByText(/cannot be deleted/i)).toHaveTextContent(text);
+    expect(within(dialog).getByRole("button", { name: /^delete$/i })).toBeDisabled();
   });
 
   it("falls back to the plain warning when associations can't be checked", async () => {

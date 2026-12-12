@@ -299,14 +299,16 @@ export default function PartnersSection() {
             <p className="text-sm text-destructive">
               This partner has an active check-in and cannot be deleted. Complete or withdraw the check-in first.
             </p>
+          ) : deleteAssociations && deleteAssociations.song_count > 0 ? (
+            <p className="text-sm text-destructive">
+              This partner is on {deleteAssociations.song_count} song
+              {deleteAssociations.song_count === 1 ? "" : "s"} and cannot be deleted. Move{" "}
+              {deleteAssociations.song_count === 1 ? "it" : "them"} to another partner, or delete{" "}
+              {deleteAssociations.song_count === 1 ? "it" : "them"}, first.
+            </p>
           ) : deleteAssociations?.has_checkin_history ? (
             <p className="text-sm text-muted-foreground">
               This partner has check-in history. Their historical data will be preserved after deletion.
-            </p>
-          ) : deleteAssociations && deleteAssociations.song_count > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              This partner is linked to {deleteAssociations.song_count} song
-              {deleteAssociations.song_count === 1 ? "" : "s"}. Deleting will remove the partner from those songs.
             </p>
           ) : deleteAssociations != null ? (
             <p className="text-sm text-muted-foreground">This action cannot be undone.</p>
@@ -322,7 +324,12 @@ export default function PartnersSection() {
             <Button
               variant="destructive"
               onClick={() => void confirmDeletePartner()}
-              disabled={isDeleting || isCheckingAssociations || !!deleteAssociations?.has_active_checkin}
+              disabled={
+                isDeleting ||
+                isCheckingAssociations ||
+                !!deleteAssociations?.has_active_checkin ||
+                (deleteAssociations?.song_count ?? 0) > 0
+              }
             >
               {isDeleting ? "Removing..." : "Delete"}
             </Button>
