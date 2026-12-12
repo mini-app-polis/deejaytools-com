@@ -30,5 +30,7 @@ export type ErrorEnvelope = {
   error: {
     code: string;
     message: string;
+    /** What the caller needs to act on the error, where a route sends it (ENTITY_SLOT_TAKEN). */
+    details?: unknown;
   };
 };

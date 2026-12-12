@@ -13,9 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { defaultEventId, formatEventDateRange } from "@/lib/eventDates";
-import { EVENT_ROLE_LABELS, richestEventRole } from "@/lib/eventRoles";
+import { EVENT_ROLE_LABELS, portalRolesOn } from "@/lib/eventRoles";
 import { MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
-import { eventsForStaffPage } from "@/lib/staffPages";
+import { eventsForStaffPage, roleHasSection } from "@/lib/staffPages";
 import type { ApiEvent } from "@/schemas";
 
 const NO_EVENTS: readonly ApiEvent[] = [];
@@ -71,13 +71,18 @@ export default function StaffSectionPage() {
     );
     queryClient.setQueryData(queryKey(endpoints.events.get, { id: next.id }), next);
   };
-  const role = event ? richestEventRole(eventRoles, event.id) : null;
+  // The roles held on the picked event that have this page.
+  const roles = event ? portalRolesOn(eventRoles, event.id).filter((r) => roleHasSection(r, section)) : [];
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="page-title text-2xl">{page.label}</h1>
-        {role && <Badge variant="secondary">{EVENT_ROLE_LABELS[role]}</Badge>}
+        {roles.map((role) => (
+          <Badge key={role} variant="secondary">
+            {EVENT_ROLE_LABELS[role]}
+          </Badge>
+        ))}
       </div>
 
       <div className="w-full sm:w-80 space-y-1">

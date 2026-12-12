@@ -2,7 +2,6 @@ import type { ApiListedEventSongSubmission } from "@/schemas";
 import {
   DIVISION_NAME_MAX,
   OTHER_DIVISION,
-  ROUND_SPLIT_DIVISION,
   SUBMISSION_ROUNDS,
   isOpenEvent,
   type SubmissionRound,
@@ -14,6 +13,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import EventPicker from "@/components/dancer/EventPicker";
@@ -42,17 +42,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  SUBMISSION_ROUND_OPTIONS,
+  choiceDivisionLabel,
+  isOpenForSubmissions,
+  offersRoundChoice,
+  sendOrReplace,
+  songSubmissionDefaults,
+  submissionBody,
+  submissionRefusalMessage,
+} from "@/lib/eventSubmission";
 import { partitionSubmittableSongs } from "@/lib/submittableSongs";
 import { songLabel } from "@/lib/songLabel";
 
 // A stable empty list while a query has no data, so memos over it hold.
 const NO_ROWS: readonly never[] = [];
-
-const ROUND_OPTIONS: { value: SubmissionRound; label: string }[] = [
-  { value: "prelims_and_finals", label: "Prelims & Finals" },
-  { value: "prelims_only", label: "Prelims Only" },
-  { value: "finals_only", label: "Finals Only" },
-];
 
 /**
  * Song submissions, keyed off the URL:
@@ -104,7 +108,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const songsQuery = useEndpointQuery(endpoints.songs.list);
   const event = useMemo(
-    () => eventsQuery.data?.find((e) => e.id === eventId && e.status !== "completed") ?? null,
+    () => eventsQuery.data?.find((e) => e.id === eventId && isOpenForSubmissions(e)) ?? null,
     [eventsQuery.data, eventId]
   );
   const songs = songsQuery.data ?? NO_ROWS;
@@ -134,6 +138,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const round = watch("round");
   const setRound = useCallback((r: SubmissionRound) => setValue("round", r), [setValue]);
 
+  const [askReplace, replaceDialog] = useReplaceConfirm();
   const submissionReads = [endpoints.eventSongSubmissions.list, endpoints.events.songSubmissions];
   const createSubmission = useEndpointMutation(endpoints.eventSongSubmissions.create, {
     invalidates: submissionReads,
@@ -160,21 +165,20 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
 
   // Rounds are a Classic-at-The-Open affordance; the API refuses them elsewhere.
   const roundsAllowed = !!event && isOpenEvent(event.name);
-  const showRoundField = roundsAllowed && division === ROUND_SPLIT_DIVISION;
+  const showRoundField = !!event && offersRoundChoice(event.name, division);
 
   const handleSongChange = useCallback((songId: string) => {
     setValue("songId", songId);
-    const song = songs.find((s) => s.id === songId);
     // A new song is a fresh entry: re-derive the division from it and drop any
     // override, rather than silently carrying the previous song's division.
     // A division this event does not run is left for the dancer to pick.
-    const own = song?.division?.trim() ?? "";
-    setValue("division", divisions.includes(own) ? own : "");
-    setValue("otherDivision", own === OTHER_DIVISION ? (song?.other_division ?? "") : "");
     // Round belongs to the division that was showing when it was chosen. Left
     // alone, a Finals Only pick survives a hop through a non-Classic song and
     // is posted for the next Classic song without ever being displayed.
-    setRound("prelims_and_finals");
+    const defaults = songSubmissionDefaults(songs.find((s) => s.id === songId), divisions);
+    setValue("division", defaults.division);
+    setValue("otherDivision", defaults.otherDivision);
+    setRound(defaults.round);
   }, [songs, divisions, setValue, setRound]);
 
   // The song named by `?song=`, picked once everything it depends on has
@@ -197,20 +201,30 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
 
   const submit = async ({ songId, division, otherDivision, round }: SubmissionForm) => {
     if (!event) return;
+    const choice = { division, otherDivision, round };
+    const divisionLabel = choiceDivisionLabel(choice);
+    const body = submissionBody(event, songId, choice);
+    const picked = songs.find((s) => s.id === songId);
     try {
-      await createSubmission.mutateAsync({
-        body: {
-          event_id: event.id,
-          song_id: songId,
-          division,
-          ...(division === OTHER_DIVISION ? { other_division: otherDivision.trim() } : {}),
-          ...(showRoundField ? { round } : {}),
-        },
-      });
+      // A slot the dancer already holds in the division is offered for replacing.
+      const sent = await sendOrReplace(
+        (replace) => createSubmission.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
+        (holder) =>
+          askReplace({
+            currentSong: holder.song_label,
+            newSong: picked ? songLabel(picked) : "this song",
+            division: divisionLabel,
+            eventName: event.name,
+          })
+      );
+      // Cancelled: nothing changed, the form stays as it was.
+      if (!sent) return;
       reset(EMPTY_SUBMISSION);
-      toast.success(`Song added to ${event.name}.`);
+      toast.success(
+        sent.replaced ? `Song replaced in ${divisionLabel} at ${event.name}.` : `Song added to ${event.name}.`
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add song.");
+      toast.error(submissionRefusalMessage(err, event.name, divisionLabel));
     }
   };
 
@@ -273,6 +287,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
 
   return (
     <div className="space-y-6">
+      {replaceDialog}
       <PageHeader title={event.name} subtitle={event.start_date} />
 
       <Card>
@@ -381,7 +396,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
                 <div className="space-y-2">
                   <Label>Round</Label>
                   <ChoiceGroup
-                    options={ROUND_OPTIONS}
+                    options={SUBMISSION_ROUND_OPTIONS}
                     value={round}
                     onChange={setRound}
                     ariaLabel="Submission round"
@@ -441,7 +456,7 @@ export function OpenSubmissionsRedirect() {
   // A failed load forwards to the picker, which says what failed.
   let target: string | null = null;
   if (eventsQuery.data) {
-    const open = eventsQuery.data.filter((e) => e.status !== "completed" && isOpenEvent(e.name));
+    const open = eventsQuery.data.filter((e) => isOpenForSubmissions(e) && isOpenEvent(e.name));
     target = open.length === 1 ? `/event-submissions/${open[0].id}` : "/event-submissions";
   } else if (eventsQuery.error) {
     target = "/event-submissions";

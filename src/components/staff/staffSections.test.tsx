@@ -2,6 +2,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 import { fx } from "@/test/fixtures";
 
 const { apiGet, apiPost, apiPatch, apiPut, apiDel, apiClient, toastError, toastSuccess } = vi.hoisted(() => {
@@ -50,7 +52,7 @@ const live = (id: string) =>
   fx.session({
     id, event_id: "ev-1", status: "in_progress", event_timezone: "America/Chicago",
     checkin_opens_at: NOW - 3_600_000, floor_trial_starts_at: NOW - 60_000, floor_trial_ends_at: NOW + 3_600_000,
-    divisions: [{ id: "d-1", division_name: "Classic", is_priority: false, sort_order: 0, priority_run_limit: null }],
+    divisions: [{ id: "d-1", division_name: "Classic", state: "standard", sort_order: 0, priority_run_limit: null }],
   });
 
 const threeDaysAgo = (id: string) => {
@@ -161,22 +163,71 @@ describe("EventSessionsSection", () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
-  it("marks a checked division as priority, with the run limit", async () => {
+  it("sets each division to priority, standard or not eligible, the run limit on the priority ones", async () => {
     apiPost.mockResolvedValue(live("s-2"));
     const dialog = await openCreate();
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /^Showcase/ }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Showcase" }), { target: { value: "priority" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Masters" }), { target: { value: "not_eligible" } });
     fireEvent.change(within(dialog).getByLabelText("Check-in opens"), { target: { value: "60" } });
     fireEvent.change(within(dialog).getByLabelText("Floor trial duration"), { target: { value: "90" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create session" }));
     await waitFor(() => expect(apiPost).toHaveBeenCalled());
     const body = apiPost.mock.calls[0]![1] as {
       checkin_opens_at: number; floor_trial_starts_at: number; floor_trial_ends_at: number;
-      divisions: { division_name: string; is_priority: boolean; priority_run_limit: number }[];
+      divisions: { division_name: string; state: string; priority_run_limit: number }[];
     };
-    expect(body.divisions.find((d) => d.division_name === "Showcase")).toMatchObject({ is_priority: true, priority_run_limit: 1 });
-    expect(body.divisions.find((d) => d.division_name === "Classic")).toMatchObject({ is_priority: false, priority_run_limit: 0 });
+    expect(body.divisions.find((d) => d.division_name === "Showcase")).toMatchObject({ state: "priority", priority_run_limit: 1 });
+    expect(body.divisions.find((d) => d.division_name === "Classic")).toMatchObject({ state: "standard", priority_run_limit: 0 });
+    expect(body.divisions.find((d) => d.division_name === "Masters")).toMatchObject({ state: "not_eligible", priority_run_limit: 0 });
+    // A session still lists every division its event runs.
+    expect(body.divisions.map((d) => d.division_name)).toEqual(LOADED_EVENT_DIVISIONS.divisions);
     expect(body.floor_trial_starts_at - body.checkin_opens_at).toBe(60 * 60_000);
     expect(body.floor_trial_ends_at - body.floor_trial_starts_at).toBe(90 * 60_000);
+  });
+
+  it("says every division is included, and links to the event's Divisions, while the event has not chosen them", async () => {
+    const dialog = await openCreate();
+    const note = within(dialog).getByRole("note");
+    expect(note).toHaveTextContent("This event hasn't chosen its divisions, so every division is included.");
+    expect(within(note).getByRole("link", { name: "Choose the event's divisions" })).toHaveAttribute(
+      "href",
+      "/events/ev-1/manage/event"
+    );
+  });
+
+  it("says nothing of it once the event has chosen its divisions, and lists only those", async () => {
+    vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+    try {
+      const dialog = await openCreate();
+      expect(within(dialog).queryByRole("note")).toBeNull();
+      expect(within(dialog).getAllByRole("combobox").filter((c) => c.id.startsWith("sess-division-"))).toHaveLength(
+        CHOSEN_EVENT_DIVISIONS.divisions.length
+      );
+      expect(within(dialog).getByRole("combobox", { name: "Pro Showcase" })).toHaveValue("standard");
+    } finally {
+      vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
+    }
+  });
+
+  it("lists a not-eligible division with the session", async () => {
+    apiGet.mockImplementation((p: string) =>
+      Promise.resolve(
+        p === "/v1/sessions?event_id=ev-1"
+          ? [
+              fx.session({
+                ...live("s-1"),
+                divisions: [
+                  { id: "d-1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 1 },
+                  { id: "d-2", division_name: "Masters", state: "not_eligible", sort_order: 1, priority_run_limit: 0 },
+                ],
+              }),
+            ]
+          : []
+      )
+    );
+    inRouter(<EventSessionsSection event={event} />);
+    expect(await screen.findByText("Priority divisions: Classic")).toBeInTheDocument();
+    expect(screen.getByText("Not eligible: Masters")).toBeInTheDocument();
   });
 
   it("reports which leg of an edit failed", async () => {
@@ -391,6 +442,7 @@ describe("LiveQueueSection", () => {
 
   it.each([
     ["dj", true],
+    ["routines", true],
     ["event-manager", false],
     ["coordinator", false],
   ])("shows the processed filename under the song label to a %s: %s", async (role, shown) => {

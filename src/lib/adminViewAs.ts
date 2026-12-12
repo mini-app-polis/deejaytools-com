@@ -15,7 +15,7 @@ const STAFF_VERSION: Record<string, string> = {
   "/admin/events": "event",
 };
 
-const PORTAL = /^\/events\/([^/]+)\/(coordinator|dj|manage)(?:\/([^/]+))?$/;
+const PORTAL = /^\/events\/([^/]+)\/(coordinator|dj|routines|manage)(?:\/([^/]+))?$/;
 const STAFF_PAGE = /^\/staff\/([^/]+)$/;
 
 /**

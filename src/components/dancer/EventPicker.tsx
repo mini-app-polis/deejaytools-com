@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { isOpenForSubmissions } from "@/lib/eventSubmission";
 import {
   Select,
   SelectContent,
@@ -44,7 +45,7 @@ export default function EventPicker() {
     songId ? `/event-submissions/${id}?song=${encodeURIComponent(songId)}` : `/event-submissions/${id}`;
   const eventsQuery = useEndpointQuery(endpoints.events.list);
   const events = useMemo(
-    () => (eventsQuery.data ?? NO_ROWS).filter((e) => e.status !== "completed"),
+    () => (eventsQuery.data ?? NO_ROWS).filter(isOpenForSubmissions),
     [eventsQuery.data]
   );
 

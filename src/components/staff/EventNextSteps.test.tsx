@@ -11,6 +11,8 @@ const { apiGet, apiClient } = vi.hoisted(() => {
 });
 vi.mock("@/api/client", () => ({ useApiClient: () => apiClient }));
 
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 import EventNextSteps from "./EventNextSteps";
 
 const MANAGER = fx.eventStaff({ user_id: "m", role: "event-manager", email: "m@example.com" });
@@ -20,6 +22,8 @@ const SESSION = fx.session({ id: "s-1", event_id: "ev-1" });
 let has: { sessions: unknown[]; staff: unknown[]; failing?: string };
 
 beforeEach(() => {
+  // Chosen unless a test says otherwise.
+  vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
   apiGet.mockReset();
   apiGet.mockImplementation((path: string) => {
     if (has.failing && path.endsWith(has.failing)) return Promise.reject(new Error("down"));
@@ -56,6 +60,30 @@ describe("EventNextSteps", () => {
     expect(await screen.findByText("Add your floor trial sessions")).toHaveTextContent("(done)");
     expect(screen.queryByRole("link", { name: "Add your floor trial sessions" })).toBeNull();
     expect(screen.getByRole("link", { name: "Add your DJs and coordinators" })).toBeInTheDocument();
+  });
+
+  it("asks a new event to choose its divisions, linking to its Divisions", async () => {
+    vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
+    has = { sessions: [], staff: [MANAGER] };
+    show();
+    expect(await screen.findByRole("link", { name: "Choose the divisions your event runs" })).toHaveAttribute(
+      "href",
+      "/events/ev-1/manage/event"
+    );
+  });
+
+  it("stays until the divisions are chosen, even with sessions and staff", async () => {
+    vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
+    has = { sessions: [SESSION], staff: [MANAGER, DJ] };
+    show();
+    expect(await screen.findByRole("link", { name: "Choose the divisions your event runs" })).toBeInTheDocument();
+    expect(screen.getByText("Add your floor trial sessions")).toHaveTextContent("(done)");
+  });
+
+  it("ticks the divisions off once chosen", async () => {
+    has = { sessions: [], staff: [MANAGER] };
+    show();
+    expect(await screen.findByText("Choose the divisions your event runs")).toHaveTextContent("(done)");
   });
 
   it("is gone once there are sessions and staff, with or without a registration list", async () => {

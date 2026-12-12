@@ -23,8 +23,9 @@ import {
  *     the admin's song, its submission and its check-in as shared with them,
  *     without the controls only the owner has;
  *   - the staff member (E2E_STAFF_USER_ID), granted coordinator, then
- *     DJ, then event manager on an event, who finds it on My events and
- *     opens each portal, and is still refused the admin pages.
+ *     DJ, then Routines, then both, then event manager on an event, who
+ *     finds it on My events, opens each portal and sees each role's menus
+ *     in the Event staff bar, and is still refused the admin pages.
  *
  * Everything is set up through the API as the admin, and removed after —
  * except the linked partner row.
@@ -144,7 +145,7 @@ test("a linked partner sees the shared song, its submission and its check-in, wi
       floor_trial_ends_at: now + 7_200_000,
       active_priority_max: 0,
       active_non_priority_max: 0,
-      divisions: [{ division_name: DIVISION, is_priority: false }],
+      divisions: [{ division_name: DIVISION, state: "standard" }],
     });
     await admin.uploadSong(
       { name: "e2e-roles.wav", mimeType: "audio/wav", buffer: silentWav() },
@@ -259,24 +260,83 @@ test("a staff member finds their event on My events and opens each portal it all
     await expectSentHome(page);
   });
 
-  // DJ and event manager each queue a share of the event's Drive folder:
-  // revoked as soon as they are checked, the share finds the role gone and
-  // does nothing.
-  await test.step("as DJ: My events opens the DJ portal", async () => {
+  // The Event staff bar's topics with `role` picked in it.
+  const staffBar = () => page.getByRole("navigation", { name: "Event staff" });
+  const pickRole = async (label: string) => {
+    await staffBar().getByRole("group", { name: "Staff role" }).getByRole("button", { name: label, exact: true }).click();
+  };
+  const topic = (name: string) => staffBar().getByRole("button", { name, exact: true });
+
+  // DJ, Routines and event manager each queue a share of the event's Drive
+  // folder: revoked as soon as they are checked, the share finds the role
+  // gone and does nothing.
+  await test.step("as DJ: My events opens the DJ portal, with the music and no floor trials", async () => {
     await admin.call("PUT", staffPath("dj"));
     try {
       await page.goto("/my-events");
       await expect(card()).toContainText("DJ portal");
       await card().click();
-      // The bare portal URL lands on its first section.
-      await expect(page).toHaveURL(new RegExp(`${base}/dj/queue$`));
+      // The bare portal URL lands on its first section: the event's music.
+      await expect(page).toHaveURL(new RegExp(`${base}/dj/music$`));
       await expect(portalHeading()).toBeVisible();
       const sections = page.getByRole("navigation", { name: "DJ sections" });
-      await sections.getByRole("link", { name: "Run history", exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`${base}/dj/runs$`));
+      await sections.getByRole("link", { name: "My DJ songs", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${base}/dj/dj-songs$`));
+      await expect(sections.getByRole("link", { name: "Live queue", exact: true })).toHaveCount(0);
+      // The DJ's menus: FX and Music Reporting, no Floor Trials.
+      await pickRole("DJ");
+      await expect(topic("FX")).toBeVisible();
+      await expect(topic("Music Reporting")).toBeVisible();
+      await expect(topic("Floor Trials")).toHaveCount(0);
+      await page.goto(`${base}/routines`);
+      await expectSentHome(page);
       await page.goto(`${base}/manage`);
       await expectSentHome(page);
     } finally {
+      await admin.call("DELETE", staffPath("dj"));
+    }
+  });
+
+  await test.step("as Routines: My events opens the Routines portal, with the floor trials and no DJ songs", async () => {
+    await admin.call("PUT", staffPath("routines"));
+    try {
+      await page.goto("/my-events");
+      await expect(card()).toContainText("Routines portal");
+      await card().click();
+      await expect(page).toHaveURL(new RegExp(`${base}/routines/queue$`));
+      await expect(portalHeading()).toBeVisible();
+      const sections = page.getByRole("navigation", { name: "Routines sections" });
+      await sections.getByRole("link", { name: "Run history", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${base}/routines/runs$`));
+      await expect(sections.getByRole("link", { name: "My DJ songs", exact: true })).toHaveCount(0);
+      // Routines' menus: Floor Trials and FX, no Music Reporting.
+      await pickRole("Routines");
+      await expect(topic("Floor Trials")).toBeVisible();
+      await expect(topic("FX")).toBeVisible();
+      await expect(topic("Music Reporting")).toHaveCount(0);
+      await page.goto(`${base}/dj`);
+      await expectSentHome(page);
+    } finally {
+      await admin.call("DELETE", staffPath("routines"));
+    }
+  });
+
+  await test.step("as both DJ and Routines: My events opens both portals", async () => {
+    await admin.call("PUT", staffPath("dj"));
+    await admin.call("PUT", staffPath("routines"));
+    try {
+      await page.goto("/my-events");
+      await expect(card()).toHaveCount(2);
+      await expect(card().filter({ hasText: "DJ portal" })).toHaveAttribute("href", `${base}/dj`);
+      await expect(card().filter({ hasText: "Routines portal" })).toHaveAttribute("href", `${base}/routines`);
+      await pickRole("DJ");
+      await expect(topic("Music Reporting")).toBeVisible();
+      await expect(topic("Floor Trials")).toHaveCount(0);
+      await pickRole("Routines");
+      await expect(topic("Floor Trials")).toBeVisible();
+      await expect(topic("Music Reporting")).toHaveCount(0);
+    } finally {
+      await admin.call("DELETE", staffPath("routines"));
       await admin.call("DELETE", staffPath("dj"));
     }
   });
@@ -292,8 +352,9 @@ test("a staff member finds their event on My events and opens each portal it all
       const sections = page.getByRole("navigation", { name: "Event manager sections" });
       await sections.getByRole("link", { name: "Staff", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${base}/manage/staff$`));
-      // Another event manager can be added here, and none removed.
+      // Another event manager can be added here, and none removed; Routines is offered too.
       await expect(page.getByRole("radio", { name: "Event manager" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Routines" })).toBeVisible();
       await expect(page.getByRole("button", { name: /as Event manager/ })).toHaveCount(0);
       // The dates move a little, and not to another season without an admin.
       await page.goto(`${base}/manage/event`);
@@ -306,9 +367,14 @@ test("a staff member finds their event on My events and opens each portal it all
       await expect(page.getByText(/An event can move at most 30 days from its initial dates/)).toBeVisible();
       await save(dateIn(TIMEZONE, 8));
       await expect(page.getByText("Event updated")).toBeVisible();
-      // A richer role admits the poorer portals too.
-      await page.goto(`${base}/coordinator`);
-      await expect(portalHeading()).toBeVisible();
+      // Every menu: Floor Trials, FX and Music Reporting.
+      await pickRole("Event manager");
+      for (const name of ["Floor Trials", "FX", "Music Reporting"]) await expect(topic(name)).toBeVisible();
+      // The event manager's role admits every other portal too.
+      for (const portal of ["coordinator", "dj", "routines"]) {
+        await page.goto(`${base}/${portal}`);
+        await expect(portalHeading()).toBeVisible();
+      }
     } finally {
       await admin.call("DELETE", staffPath("event-manager"));
     }

@@ -5,9 +5,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiGet = vi.fn();
+const apiPost = vi.fn();
 const apiClient = {
   get: apiGet,
-  post: vi.fn(),
+  post: apiPost,
   patch: vi.fn(),
   del: vi.fn(),
   postForm: vi.fn(),
@@ -49,13 +50,12 @@ const EXPECTED_UPLOAD_DIVISIONS = [
   "Rising Star Showcase",
   "ProAm LeaderAm",
   "ProAm FollowerAm",
-  "NovInt Routines",
+  "NextGen",
   "Sophisticated",
   "Masters",
   "Juniors",
   "Young Adult",
   "Exhibition",
-  "Superstar",
   "Carolina Shag Divisions",
   "Other",
 ];
@@ -403,7 +403,7 @@ describe("SongUploadForm — uploading", () => {
       <MemoryRouter>
         <SongUploadForm
           variant="self"
-          onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1" }}
+          onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1", eventName: "Fall Fling" }}
           onUploaded={onUploaded}
         />
       </MemoryRouter>
@@ -414,11 +414,71 @@ describe("SongUploadForm — uploading", () => {
     submit();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Dana Fox already has a song submitted for Classic at this event. Nothing was uploaded."
+        "There's already a song in Classic at Fall Fling for Dana Fox's partnership. Remove it from the event before adding this one. Nothing was uploaded."
       )
     );
     expect(toast.success).not.toHaveBeenCalled();
     expect(onUploaded).not.toHaveBeenCalled();
+  });
+
+  describe("a slot the dancer already holds", () => {
+    async function refuseThenRender(canReplace: boolean) {
+      apiGet.mockReset();
+      apiGet.mockResolvedValue([]);
+      const { UploadRefused } = await import("@/lib/chunkedSongUpload");
+      uploadSongInChunks.mockReset();
+      uploadSongInChunks.mockRejectedValueOnce(
+        new UploadRefused("This entity already has a song submitted for Classic", 409, "ENTITY_SLOT_TAKEN", {
+          submission: { id: "sub-old", song_id: "song-old", song_label: "Dana Fox & Bo - Classic - Old Waltz", can_replace: canReplace },
+        })
+      );
+      uploadSongInChunks.mockResolvedValue(undefined);
+      const onUploaded = vi.fn();
+      renderWithQueryClient(
+        <MemoryRouter>
+          <SongUploadForm
+            variant="self"
+            onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1", eventName: "Fall Fling" }}
+            onUploaded={onUploaded}
+          />
+        </MemoryRouter>
+      );
+      await screen.findByRole("radiogroup", { name: "Partner" });
+      chooseFile(audioFile());
+      chooseDivision("Classic");
+      fireEvent.change(screen.getByLabelText("Routine / Song name"), { target: { value: "New Waltz" } });
+      submit();
+      return onUploaded;
+    }
+
+    it("refuses it, naming the dancer, with no replace offered and nothing sent again", async () => {
+      const onUploaded = await refuseThenRender(true);
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Dana Fox already has "Dana Fox & Bo - Classic - Old Waltz" in Classic at Fall Fling. Nothing was uploaded.'
+        )
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(uploadSongInChunks).toHaveBeenCalledTimes(1);
+      const [first] = uploadSongInChunks.mock.calls[0]!;
+      expect(first.buildFormFields()).not.toHaveProperty("replace");
+      // Nothing is kept for resuming.
+      expect(screen.queryByRole("button", { name: "Retry upload" })).toBeNull();
+      expect(onUploaded).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("refuses a slot the partner holds, saying the partner submitted it, with no replace offered", async () => {
+      const onUploaded = await refuseThenRender(false);
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Dana Fox\'s partner already submitted "Dana Fox & Bo - Classic - Old Waltz" in Classic at Fall Fling. Only they can remove or replace it. Nothing was uploaded.'
+        )
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(uploadSongInChunks).toHaveBeenCalledTimes(1);
+      expect(onUploaded).not.toHaveBeenCalled();
+    });
   });
 
   it("shows progress while uploading", async () => {
@@ -528,13 +588,19 @@ describe("SongUploadForm — events", () => {
     expect(screen.queryByRole("dialog", { name: "Song uploaded" })).toBeNull();
   });
 
-  it("after uploading, opens a dialog offering the event the dancer is registered at, with the song picked", async () => {
+  it("after uploading, opens a dialog listing the event the dancer is registered at first, and submits the song there in one click", async () => {
     apiGet.mockImplementation((path: string) => {
       if (path === "/v1/partners") {
         return Promise.resolve([fx.partner({ id: "p1", first_name: "Alex", last_name: "Lee", partner_role: "leader" })]);
       }
       if (path === "/v1/auth/me") return Promise.resolve(fx.authMe({ id: "u1", first_name: "Alex", last_name: "Lee" }));
       if (path.startsWith("/v1/songs/")) return Promise.resolve(uploadedSong(path));
+      if (path === "/v1/events") {
+        return Promise.resolve([
+          fx.event({ id: "ev-8", name: "Maybe Me", start_date: "2026-03-01" }),
+          fx.event({ id: "ev-7", name: "Spring Classic", start_date: "2026-04-01" }),
+        ]);
+      }
       if (path === "/v1/registration-reminders") {
         return Promise.resolve([
           fx.registrationReminder({ event_id: "ev-7", event_name: "Spring Classic" }),
@@ -543,7 +609,9 @@ describe("SongUploadForm — events", () => {
       }
       return Promise.resolve([]);
     });
+    apiPost.mockResolvedValue(fx.eventSongSubmission({ event_id: "ev-7", song_id: "song-9", division: "Classic" }));
     uploadSongInChunks.mockResolvedValue(savedSong("song-9"));
+    const user = userEvent.setup();
     renderForm();
     await screen.findByLabelText(/audio file/i);
     chooseFile(audioFile());
@@ -554,15 +622,22 @@ describe("SongUploadForm — events", () => {
     expect(dialog).toHaveAccessibleDescription(
       "It isn't submitted to any event yet. Add it to each event you're competing at."
     );
-    expect(await within(dialog).findByRole("link", { name: "Add to Spring Classic" })).toHaveAttribute(
-      "href",
-      "/event-submissions/ev-7?song=song-9"
-    );
-    expect(within(dialog).queryByText(/Maybe Me/)).toBeNull();
-    expect(within(dialog).getByRole("link", { name: "Add to another event" })).toHaveAttribute(
-      "href",
-      "/event-submissions?song=song-9"
-    );
+    // The upload itself entered the song nowhere.
+    expect(apiPost).not.toHaveBeenCalled();
+    const registered = await within(dialog).findByRole("region", { name: "Registered events" });
+    const spring = within(registered).getByRole("group", { name: "Spring Classic" });
+    // A possible match is not listed as registered.
+    expect(within(registered).queryByText(/Maybe Me/)).toBeNull();
+    expect(within(dialog).getByRole("region", { name: "Other events" })).toHaveTextContent("Maybe Me");
+
+    await user.click(within(spring).getByRole("button", { name: "Submit to Spring Classic" }));
+    expect(await within(spring).findByRole("status")).toHaveTextContent("Submitted to Spring Classic in Classic.");
+    expect(apiPost).toHaveBeenCalledWith("/v1/event-song-submissions", {
+      event_id: "ev-7",
+      song_id: "song-9",
+      division: "Classic",
+    });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBe(dialog);
   });
 
   it("Upload another song closes the dialog and leaves the form reset", async () => {
@@ -607,7 +682,7 @@ describe("SongUploadForm — events", () => {
     expect(dialog).toHaveAccessibleDescription(
       "It isn't submitted to any event yet. Add it to each event they're competing at."
     );
-    expect(within(dialog).getByRole("link", { name: "Choose an event" })).toHaveAttribute(
+    expect(await within(dialog).findByRole("link", { name: "Choose an event" })).toHaveAttribute(
       "href",
       "/event-submissions?song=song-m"
     );
@@ -645,17 +720,20 @@ describe("SongUploadForm — audio check after uploading", () => {
     mockLoadedSelfForm((path) => uploadedSong(path, ++reads < 3 ? PENDING_CHECK : undefined));
     await uploadOwnSong();
 
-    const stage = await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    const stage = within(dialog).getByRole("status", { name: "Checking the audio" });
     expect(stage).toHaveTextContent("File uploaded. Checking the audio…");
     await waitFor(() => expect(songReads()).toBe(1));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Audio check results" })).toBeNull();
 
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     await waitFor(() => expect(songReads()).toBe(2));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(3_000));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    // The same dialog moves on to the results in place.
+    await within(dialog).findByRole("region", { name: "Audio check results" });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBe(dialog);
     expect(songReads()).toBe(3);
     const results = within(dialog).getByRole("region", { name: "Audio check results" });
     expect(within(results).getByRole("img", { name: /^Waveform of Alex Lee & Pat Partner - Classic/ })).toBeInTheDocument();
@@ -674,18 +752,47 @@ describe("SongUploadForm — audio check after uploading", () => {
   it("after two minutes still pending, opens the dialog saying the check is still running, and stops reading", async () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     await uploadOwnSong();
-    await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await within(dialog).findByRole("status", { name: "Checking the audio" });
 
     await act(() => vi.advanceTimersByTimeAsync(119_000));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1_000));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Checking the audio" })).toBeNull());
     expect(dialog).toHaveTextContent("The audio check is still running. Its results will appear on My Content.");
     expect(within(dialog).getByRole("link", { name: "Choose an event" })).toBeInTheDocument();
     const after = songReads();
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(songReads()).toBe(after);
+  });
+
+  it("holds the form behind the dialog while the check runs: Upload song can't be clicked and focus stays in the dialog", async () => {
+    mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await uploadOwnSong();
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    await within(dialog).findByRole("status", { name: "Checking the audio" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    // The form is inert behind the modal: it is not reachable by role, and
+    // the button takes no click, so no second upload starts.
+    expect(screen.queryByRole("button", { name: "Upload song" })).toBeNull();
+    const uploads = uploadSongInChunks.mock.calls.length;
+    await expect(user.click(screen.getByText("Upload song", { selector: "button" }))).rejects.toThrow(
+      /pointer-events/
+    );
+    expect(uploadSongInChunks.mock.calls.length).toBe(uploads);
+
+    // Tabbing, and Escape, leave focus in the dialog, still on its checking stage.
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("status", { name: "Checking the audio" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("shows a check that ended in an error as the results do", async () => {
@@ -702,13 +809,13 @@ describe("SongUploadForm — audio check after uploading", () => {
   it("Skip opens the dialog at once with the still-running line, and stops reading", async () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     await uploadOwnSong();
-    const stage = await screen.findByRole("status", { name: "Checking the audio" });
+    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
+    const stage = within(dialog).getByRole("status", { name: "Checking the audio" });
     await waitFor(() => expect(songReads()).toBe(1));
 
     fireEvent.click(within(stage).getByRole("button", { name: "Skip" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Song uploaded" });
-    expect(dialog).toHaveTextContent("The audio check is still running.");
+    await waitFor(() => expect(dialog).toHaveTextContent("The audio check is still running."));
     expect(screen.queryByRole("status", { name: "Checking the audio" })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(songReads()).toBe(1);
@@ -718,6 +825,7 @@ describe("SongUploadForm — audio check after uploading", () => {
     mockLoadedSelfForm((path) => uploadedSong(path, PENDING_CHECK));
     const { unmount } = await uploadOwnSong();
     await screen.findByRole("status", { name: "Checking the audio" });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
     await waitFor(() => expect(songReads()).toBe(1));
 
     unmount();

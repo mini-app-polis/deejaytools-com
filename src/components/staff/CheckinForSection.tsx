@@ -12,6 +12,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { toastFirstError } from "@/lib/formErrors";
 import { formatSessionTitle } from "@/lib/sessionFormat";
+import { divisionState, notEligibleMessage } from "@/lib/sessionDivisions";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { isOpenEvent, type ApiEvent } from "@/schemas";
 import { FIELD_LABEL_CLASS } from "@/lib/formFields";
@@ -65,7 +66,13 @@ export default function CheckinForSection({ event }: { event: ApiEvent }) {
     () => sessions.filter((s) => s.status === "checkin_open" || s.status === "in_progress"),
     [sessions]
   );
-  const sessionDivisions = (sessions.find((s) => s.id === sessionId)?.divisions ?? []).map((d) => d.division_name);
+  const session = sessions.find((s) => s.id === sessionId) ?? null;
+  const sessionDivisions = (session?.divisions ?? []).map((d) => d.division_name);
+  // A not-eligible division's dancers cannot check in to this session.
+  const notEligible =
+    session && division && divisionState(session.divisions, division) === "not_eligible"
+      ? notEligibleMessage(division, session.name)
+      : null;
 
   const submission = submissions.find((s) => s.id === submissionId) ?? null;
 
@@ -179,6 +186,11 @@ export default function CheckinForSection({ event }: { event: ApiEvent }) {
                       disabled={!sessionId || sessionDivisions.length === 0}
                     />
                   </FormControl>
+                  {notEligible && (
+                    <p role="alert" className="text-xs text-destructive mt-1">
+                      {notEligible}.
+                    </p>
+                  )}
                   <FormMessage className="mt-1" />
                 </FormItem>
               )}
@@ -187,7 +199,7 @@ export default function CheckinForSection({ event }: { event: ApiEvent }) {
               type="submit"
               size="lg"
               className="w-full sm:w-auto"
-              disabled={submitting || !sessionId || !submission || !division}
+              disabled={submitting || !sessionId || !submission || !division || !!notEligible}
             >
               {submitting ? "Checking in…" : "Check in"}
             </Button>

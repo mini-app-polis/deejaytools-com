@@ -282,10 +282,19 @@ export const startEventPurchaseBodySchema = z.object({
   timezone: z.string(),
 });
 
+/**
+ * A division's state in a session: priority, standard, or not eligible (its
+ * dancers cannot check in to that session). Every division the event runs is
+ * in each of its sessions, in one of these states.
+ */
+export const SESSION_DIVISION_STATES = ["priority", "standard", "not_eligible"] as const;
+export const SessionDivisionStateSchema = z.enum(SESSION_DIVISION_STATES);
+export type SessionDivisionState = z.infer<typeof SessionDivisionStateSchema>;
+
 export const ApiSessionDivisionSchema = z.object({
   id: z.string(),
   division_name: z.string(),
-  is_priority: z.boolean(),
+  state: SessionDivisionStateSchema,
   sort_order: z.number(),
   priority_run_limit: z.number().nullable(),
 });
@@ -441,6 +450,13 @@ export const ApiAudioCheckSchema = z.object({
    * answer: draw nothing then.
    */
   waveform_peaks: z.array(z.number()).nullable().optional(),
+  /**
+   * For an uploaded song: the body of its waveform, as many numbers as
+   * `waveform_peaks`, each the RMS level of the same stretch from 0 to 1 of
+   * full scale (not normalised). Null when it has none yet (measured before
+   * RMS was kept), and on a Check a song answer: draw the peaks alone then.
+   */
+  waveform_rms: z.array(z.number()).nullable().optional(),
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 
@@ -647,7 +663,7 @@ export const ApiAdminUserSchema = z.object({
       event_name: z.string(),
       event_start_date: z.string(),
       // Spelled out: EventStaffRoleSchema is declared further down this file.
-      role: z.enum(["coordinator", "dj", "event-manager"]),
+      role: z.enum(["coordinator", "dj", "routines", "event-manager"]),
     })
   ),
 });
@@ -668,10 +684,11 @@ export const ApiTestInjectionSchema = z.object({
 export type ApiTestInjection = z.infer<typeof ApiTestInjectionSchema>;
 
 /**
- * Per-event staff roles. Each is held on one event, never globally; a person
- * with several on one event gets the richest one's portal.
+ * Per-event staff roles. Each is held on one event, never globally. The DJ
+ * plays the music; Routines runs the floor trials; one person may hold both
+ * on one event (see lib/eventRoles for which portals that opens).
  */
-export const EVENT_STAFF_ROLES = ["coordinator", "dj", "event-manager"] as const;
+export const EVENT_STAFF_ROLES = ["coordinator", "dj", "routines", "event-manager"] as const;
 export const EventStaffRoleSchema = z.enum(EVENT_STAFF_ROLES);
 export type EventStaffRole = z.infer<typeof EventStaffRoleSchema>;
 
@@ -890,7 +907,29 @@ export const createEventSongSubmissionBodySchema = z.object({
   other_division: z.string().trim().min(1).max(DIVISION_NAME_MAX).optional(),
   /** Classic on The Open only; rejected elsewhere. Defaults to prelims_and_finals. */
   round: z.enum(SUBMISSION_ROUNDS).optional(),
+  /**
+   * True: when the entity's slot is taken by submissions the caller made,
+   * withdraw them and enter this song in the same request. A slot held by a
+   * partner's submission stays refused (ENTITY_SLOT_TAKEN).
+   */
+  replace: z.boolean().optional(),
 });
+
+/**
+ * `error.details` of a 409 ENTITY_SLOT_TAKEN (POST /v1/event-song-submissions,
+ * and an upload with submit_to_event): the submission holding the slot (the
+ * oldest, when two do), and whether the caller can replace it, which they can
+ * only when they submitted it.
+ */
+export const SlotTakenDetailsSchema = z.object({
+  submission: z.object({
+    id: z.string(),
+    song_id: z.string(),
+    song_label: z.string(),
+    can_replace: z.boolean(),
+  }),
+});
+export type SlotHolder = z.infer<typeof SlotTakenDetailsSchema>["submission"];
 
 /**
  * Admin-facing joined row for event song submissions (cross-user).

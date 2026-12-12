@@ -110,6 +110,7 @@ const LOUD_MP3 = {
   },
   recheck_after: null,
   waveform_peaks: null,
+  waveform_rms: null,
 };
 
 test("check results name the level at which the flags clear, and SH Labs' result per class", async ({ page }) => {

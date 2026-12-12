@@ -84,7 +84,9 @@ export class UploadRefused extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code: string | undefined
+    readonly code: string | undefined,
+    /** The error's details, when the API sent them (ENTITY_SLOT_TAKEN). */
+    readonly details?: unknown
   ) {
     super(message);
     this.name = "UploadRefused";
@@ -313,7 +315,7 @@ export async function uploadSongInChunks({
         controller.abort();
       }, timeoutMs);
       let res: Response;
-      let json: { data?: unknown; error?: { message?: string; code?: string } } | null;
+      let json: { data?: unknown; error?: { message?: string; code?: string; details?: unknown } } | null;
       try {
         res = await fetch(`${apiBase}${path}`, {
           method: "POST",
@@ -349,7 +351,12 @@ export async function uploadSongInChunks({
       }
       if (!res.ok) {
         const code = json?.error?.code;
-        lastErr = new UploadRefused(json?.error?.message ?? `Upload failed (${res.status})`, res.status, code);
+        lastErr = new UploadRefused(
+          json?.error?.message ?? `Upload failed (${res.status})`,
+          res.status,
+          code,
+          json?.error?.details
+        );
         if (!isRetryableRefusal(res.status, code)) throw lastErr;
         continue;
       }

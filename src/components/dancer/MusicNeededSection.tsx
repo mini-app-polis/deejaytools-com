@@ -3,12 +3,14 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
+import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
+import { sendOrReplace, submissionRefusalMessage } from "@/lib/eventSubmission";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseCalendarDate } from "@/lib/eventDates";
 import { songLabel } from "@/lib/songLabel";
-import type { ApiRegistrationReminder, ApiSong, ApiSongOnFile } from "@/schemas";
+import { OTHER_DIVISION, type ApiRegistrationReminder, type ApiSong, type ApiSongOnFile } from "@/schemas";
 
 const NO_REMINDERS: readonly ApiRegistrationReminder[] = [];
 
@@ -42,6 +44,7 @@ export default function MusicNeededSection({ songs }: { songs: readonly ApiSong[
   const reminders = query.data ?? NO_REMINDERS;
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [askReplace, replaceDialog] = useReplaceConfirm();
   const submit = useEndpointMutation(endpoints.eventSongSubmissions.create, {
     invalidates: [endpoints.registrationReminders.list, endpoints.eventSongSubmissions.list],
   });
@@ -64,11 +67,21 @@ export default function MusicNeededSection({ songs }: { songs: readonly ApiSong[
 
   const handleSubmit = async (r: ApiRegistrationReminder, song: ApiSongOnFile) => {
     setBusyId(r.registration_id);
+    // Entered as the song's own division, as the API does when none is sent;
+    // for Other, the division typed on the song.
+    const typed = songs.find((s) => s.id === song.song_id)?.other_division?.trim();
+    const division = (song.division === OTHER_DIVISION && typed) || (song.division ?? r.division);
+    const body = { event_id: r.event_id, song_id: song.song_id };
     try {
-      await submit.mutateAsync({ body: { event_id: r.event_id, song_id: song.song_id } });
-      toast.success(`Submitted to ${r.event_name}.`);
+      // A slot the dancer already holds in the division is offered for replacing.
+      const sent = await sendOrReplace(
+        (replace) => submit.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
+        (holder) =>
+          askReplace({ currentSong: holder.song_label, newSong: suggestedSongLabel(song, songs), division, eventName: r.event_name })
+      );
+      if (sent) toast.success(sent.replaced ? `Song replaced in ${division} at ${r.event_name}.` : `Submitted to ${r.event_name}.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to submit the song.");
+      toast.error(submissionRefusalMessage(err, r.event_name, division));
     } finally {
       setBusyId(null);
     }
@@ -107,6 +120,7 @@ export default function MusicNeededSection({ songs }: { songs: readonly ApiSong[
       aria-labelledby="music-needed"
       className="rounded-lg border-2 border-yellow-400 bg-yellow-400/10"
     >
+      {replaceDialog}
       <div className="flex items-center gap-2 rounded-t-md border-b border-yellow-400/40 bg-yellow-400/20 px-4 py-3">
         <TriangleAlert aria-hidden="true" className="h-5 w-5 shrink-0 fill-yellow-400 text-background" />
         <h2 id="music-needed" className="font-semibold text-yellow-300 scroll-mt-24">

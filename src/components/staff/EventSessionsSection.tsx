@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCanChangeOnEvent } from "@/hooks/useCanChangeOnEvent";
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { SESSION_EDITOR_ROLES } from "@/lib/eventRoles";
+import { divisionsInState } from "@/lib/sessionDivisions";
 import { formatSessionTitle, formatTimeOnly, formatTimezoneAbbr } from "@/lib/sessionFormat";
 import type { ApiEvent, ApiZonedSession } from "@/schemas";
 
@@ -28,7 +29,7 @@ import type { ApiEvent, ApiZonedSession } from "@/schemas";
  * delete. The same form as the admin Sessions page, with the event fixed, so
  * every call names a session of this event (or, on create, this event's id)
  * and the API decides it against the event. Only the event manager (and an
- * admin) changes sessions; anyone else, its DJ among them, sees them only.
+ * admin) changes sessions; anyone else, its Routines staff among them, sees them only.
  */
 export default function EventSessionsSection({ event }: { event: ApiEvent }) {
   const tz = event.timezone;
@@ -89,7 +90,8 @@ export default function EventSessionsSection({ event }: { event: ApiEvent }) {
         <div className="space-y-2">
           {sorted.map((s) => {
             const sTz = s.event_timezone ?? tz;
-            const priority = (s.divisions ?? []).filter((d) => d.is_priority).map((d) => d.division_name);
+            const priority = divisionsInState(s.divisions, "priority");
+            const notEligible = divisionsInState(s.divisions, "not_eligible");
             return (
               <div key={s.id} className="rounded-lg border px-4 py-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -104,6 +106,9 @@ export default function EventSessionsSection({ event }: { event: ApiEvent }) {
                 <p className="text-xs text-muted-foreground">
                   Priority divisions: {priority.length > 0 ? priority.join(", ") : "none"}
                 </p>
+                {notEligible.length > 0 && (
+                  <p className="text-xs text-muted-foreground">Not eligible: {notEligible.join(", ")}</p>
+                )}
                 {canChange && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <SessionStatusControl

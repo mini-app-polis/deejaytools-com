@@ -33,8 +33,8 @@ function compareDivisions(order: readonly string[], a: string, b: string): numbe
  * The event's song submissions, read-only, filterable by division: each
  * song's label, its length and who it belongs to. A length the API has not
  * read yet shows as a dash. Reads the event-scoped
- * GET /v1/events/:id/song-submissions, which the event's coordinator, DJ and
- * event manager may all call.
+ * GET /v1/events/:id/song-submissions, which the event's coordinator, DJ,
+ * Routines and event manager may all call.
  */
 export default function EventSubmissionsSection({ event }: { event: ApiEvent }) {
   const rowsQuery = useEndpointQuery(endpoints.events.songSubmissions, { params: { id: event.id } });

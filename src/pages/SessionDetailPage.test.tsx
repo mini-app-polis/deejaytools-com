@@ -61,7 +61,7 @@ function makeSession(opts: {
   floorTrialEndsAt: string;
   hasActiveCheckin?: boolean;
   activeCheckinDivision?: string | null;
-  divisions?: { division_name: string; is_priority: boolean }[];
+  divisions?: { division_name: string; state: "priority" | "standard" | "not_eligible" }[];
   eventName?: string | null;
 }) {
   const session = fx.session({
@@ -169,7 +169,7 @@ function openCheckinWindowSession(eventName = "GNDC") {
     checkinOpensAt: new Date(nowMs - 60 * 60 * 1000).toISOString(),
     floorTrialStartsAt: new Date(nowMs).toISOString(),
     floorTrialEndsAt: new Date(nowMs + 4 * 60 * 60 * 1000).toISOString(),
-    divisions: [{ division_name: "Classic", is_priority: true }],
+    divisions: [{ division_name: "Classic", state: "priority" }],
   });
 }
 
@@ -274,10 +274,11 @@ describe("SessionDetailPage — header", () => {
         floorTrialStartsAt: "2026-05-23T08:00:00",
         floorTrialEndsAt: "2026-05-23T22:00:00",
         divisions: [
-          { division_name: "Classic", is_priority: true },
-          { division_name: "Showcase", is_priority: true },
-          { division_name: "Masters", is_priority: false },
-          { division_name: "Teams", is_priority: false },
+          { division_name: "Classic", state: "priority" },
+          { division_name: "Showcase", state: "priority" },
+          { division_name: "Masters", state: "standard" },
+          { division_name: "Teams", state: "standard" },
+          { division_name: "Juniors", state: "not_eligible" },
         ],
       }),
     });
@@ -287,6 +288,9 @@ describe("SessionDetailPage — header", () => {
       expect(screen.getByText(/Priority:/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/Standard:/i)).toBeInTheDocument();
+    // A not-eligible division is still listed, as one.
+    expect(screen.getByText(/Not eligible:/i)).toBeInTheDocument();
+    expect(screen.getByText("Juniors")).toBeInTheDocument();
     expect(screen.getByText("Classic")).toBeInTheDocument();
     expect(screen.getByText("Showcase")).toBeInTheDocument();
     expect(screen.getByText("Masters")).toBeInTheDocument();
@@ -747,6 +751,21 @@ describe("SessionDetailPage — no song submitted to the event", () => {
 
     stubGets({ session: laterSession(), eventSubmissions: "reject" });
     renderAt();
+    expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("says nothing when a linked partner's shared song is submitted", async () => {
+    signedIn = true;
+    apiGet.mockClear();
+    stubGets({
+      session: laterSession(),
+      eventSubmissions: [{ ...makeSubmission("song_shared"), can_withdraw: false }],
+    });
+    renderAt();
+    await waitFor(() =>
+      expect(apiGet.mock.calls.some(([p]) => String(p).startsWith("/v1/event-song-submissions"))).toBe(true)
+    );
     expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
     expect(screen.queryByTestId("no-event-submission")).toBeNull();
   });
@@ -1366,6 +1385,71 @@ describe("SessionDetailPage — submitting a check-in", () => {
   });
 });
 
+describe("SessionDetailPage — a division not eligible for the session", () => {
+  function sessionWithNotEligible() {
+    const nowMs = Date.now();
+    return makeSession({
+      eventName: "GNDC",
+      checkinOpensAt: new Date(nowMs - 60 * 60 * 1000).toISOString(),
+      floorTrialStartsAt: new Date(nowMs).toISOString(),
+      floorTrialEndsAt: new Date(nowMs + 4 * 60 * 60 * 1000).toISOString(),
+      divisions: [
+        { division_name: "Classic", state: "priority" },
+        { division_name: "Masters", state: "not_eligible" },
+      ],
+    });
+  }
+
+  it("tells the dancer why their division cannot check in, and does not send it", async () => {
+    signedIn = true;
+    apiPost.mockReset();
+    stubGets({
+      session: sessionWithNotEligible(),
+      songs: [{ ...partnerSong, division: "Masters" }],
+      pairs: [{ id: "pair_1", display_name: "User One & Partner A", partner_b_id: "partner_1" }],
+      eventSubmissions: [makeSubmission("song_pair")],
+    });
+    renderAt();
+
+    await openFormAndPick(/Partner Routine/i);
+    const division = screen.getByRole("radiogroup", { name: /^division$/i });
+    // Still listed, marked, and picked from the song.
+    expect(within(division).getByRole("radio", { name: "Masters (not eligible)" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Masters is not eligible for ignored: its dancers cannot check in to this session."
+    );
+    const submit = screen.getAllByRole("button", { name: /^check in$/i }).find((b) => b.getAttribute("type") === "submit");
+    expect(submit).toBeDisabled();
+
+    // An eligible division clears it.
+    fireEvent.click(within(division).getByRole("radio", { name: "Classic" }));
+    await waitFor(() => expect(screen.queryByText(/is not eligible for/)).toBeNull());
+    expect(submit).toBeEnabled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it("shows the dancer the API's refusal when the division turned not eligible meanwhile", async () => {
+    signedIn = true;
+    apiPost.mockReset();
+    vi.mocked(toast.error).mockClear();
+    const refusal = "Classic is not eligible for ignored: its dancers cannot check in to this session";
+    apiPost.mockRejectedValue(new Error(refusal));
+    stubGets({
+      session: sessionWithNotEligible(),
+      songs: [partnerSong],
+      pairs: [{ id: "pair_1", display_name: "User One & Partner A", partner_b_id: "partner_1" }],
+      eventSubmissions: [makeSubmission("song_pair")],
+    });
+    renderAt();
+
+    await openFormAndPick(/Partner Routine/i);
+    submitForm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal));
+    // The form stays open, so the dancer can pick another division.
+    expect(screen.getByRole("radiogroup", { name: /^division$/i })).toBeInTheDocument();
+  });
+});
+
 describe("SessionDetailPage — loading", () => {
   it("shows a failed load inline, with a retry", async () => {
     signedIn = true;
@@ -1484,7 +1568,7 @@ describe("SessionDetailPage — clock and polling", () => {
       checkinOpensAt: new Date(nowMs + opensInMs).toISOString(),
       floorTrialStartsAt: new Date(nowMs + opensInMs + 3_600_000).toISOString(),
       floorTrialEndsAt: new Date(nowMs + opensInMs + 4 * 3_600_000).toISOString(),
-      divisions: [{ division_name: "Classic", is_priority: true }],
+      divisions: [{ division_name: "Classic", state: "priority" }],
     });
   }
 
@@ -1570,5 +1654,126 @@ describe("SessionDetailPage — clock and polling", () => {
       await vi.advanceTimersByTimeAsync(55_000);
     });
     await waitFor(() => expect(waitingCalls()).toBe(loaded + 1));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Withdrawing from the session page
+// ---------------------------------------------------------------------------
+
+describe("SessionDetailPage — withdrawing", () => {
+  const apiDel = apiClient.del;
+
+  function queueRow(queueEntryId: string, entityPairId: string, label: string) {
+    return {
+      queueEntryId,
+      checkinId: `c_${queueEntryId}`,
+      position: 1,
+      enteredQueueAt: 1,
+      entityPairId,
+      entitySoloUserId: null,
+      entityLabel: label,
+      divisionName: "Classic",
+      songId: "song1",
+      notes: null,
+      initialQueue: "priority",
+      checkedInAt: 1,
+      subQueue: "priority",
+    };
+  }
+
+  function stubOwn(mine: () => unknown[]) {
+    apiGet.mockImplementation((path: string) => {
+      if (path.startsWith("/v1/sessions/")) return Promise.resolve(openCheckinWindowSession());
+      if (path.includes("/active")) return Promise.resolve([]);
+      if (path.includes("/waiting")) {
+        return Promise.resolve(mine().length > 0 ? [queueRow("qe_own", "pair_own", "Ann & Bo")] : []);
+      }
+      if (path === "/v1/checkins/mine") return Promise.resolve(mine());
+      if (path.startsWith("/v1/event-song-submissions")) return Promise.resolve([makeSubmission("song1")]);
+      return Promise.resolve([]);
+    });
+  }
+
+  const own = () =>
+    makeMyCheckin({
+      entityPairId: "pair_own",
+      queueEntryId: "qe_own",
+      divisionName: "Classic",
+      entityLabel: "Ann & Bo",
+      canWithdraw: true,
+    });
+  // Each Withdraw names the entry and the division queue it withdraws from.
+  const WITHDRAW_OWN = "Withdraw Ann & Bo from the Classic queue";
+
+  afterEach(() => {
+    vi.mocked(apiDel).mockReset();
+  });
+
+  it("offers Withdraw beside the caller's status and on their highlighted queue row, and withdraws on confirm", async () => {
+    signedIn = true;
+    let mine: unknown[] = [own()];
+    stubOwn(() => mine);
+    vi.mocked(apiDel).mockImplementation(() => {
+      mine = [];
+      return Promise.resolve({ withdrawn: true });
+    });
+    renderAt();
+
+    // One beside the status at the top, one on the caller's row in the queue.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2));
+    const row = screen.getByText("Ann & Bo").closest("div")!;
+    expect(row).toHaveClass("ring-2");
+    expect(within(row).getByRole("button", { name: WITHDRAW_OWN })).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: WITHDRAW_OWN })[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
+    expect(dialog).toHaveTextContent("You will be removed from the Classic queue");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
+
+    await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/checkins/ci_qe_own"));
+    expect(toast.success).toHaveBeenCalledWith("Withdrawn from queue.");
+    // The page refreshes its reads: the entry and its Withdraw are gone, no reload.
+    await waitFor(() => expect(screen.queryByText("Ann & Bo")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: WITHDRAW_OWN })).not.toBeInTheDocument();
+    expect(screen.queryByText(/in queue/)).not.toBeInTheDocument();
+  });
+
+  it("changes nothing when the withdraw is cancelled", async () => {
+    signedIn = true;
+    stubOwn(() => [own()]);
+    renderAt();
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: WITHDRAW_OWN })[1]!);
+    const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(apiDel).not.toHaveBeenCalled();
+    expect(screen.getByText("Ann & Bo")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: WITHDRAW_OWN })).toHaveLength(2);
+  });
+
+  it("offers no Withdraw on a check-in the partner made, saying the partner checked them in", async () => {
+    signedIn = true;
+    stubOwn(() => [{ ...own(), canWithdraw: false }]);
+    renderAt();
+
+    await waitFor(() => expect(screen.getByText("Your partner checked you in.")).toBeInTheDocument());
+    expect(screen.getAllByText(/checked in by your partner/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
+  });
+
+  it("offers no Withdraw without a check-in in this session", async () => {
+    signedIn = true;
+    stubOwn(() => [makeMyCheckin({ sessionId: "other_session", entityPairId: "pair_own", queueEntryId: "qe_x" })]);
+    renderAt();
+
+    expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(apiGet.mock.calls.some(([p]) => p === "/v1/checkins/mine")).toBe(true)
+    );
+    expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ const VALID = {
   priorityMax: "6",
   nonPriorityMax: "4",
   priorityRunLimit: "1",
-  divisionPriority: { Classic: true },
+  divisionStates: { Classic: "priority" as const },
 };
 
 function issues(result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) {
@@ -43,7 +43,7 @@ describe("sessionFormSchema", () => {
     [{ priorityRunLimit: "-1" }, true, "priorityRunLimit", `Priority run limit ${WHOLE}`],
     [{ priorityRunLimit: "" }, true, "priorityRunLimit", `Priority run limit ${WHOLE}`],
     [{ priorityRunLimit: "0.5" }, true, "priorityRunLimit", `Priority run limit ${WHOLE}`],
-    [{}, false, "divisionPriority", "The division list has not loaded yet"],
+    [{}, false, "divisionStates", "The division list has not loaded yet"],
   ])("refuses %j with one message", (patch, loaded, path, message) => {
     expect(issues(sessionFormSchema(loaded).safeParse({ ...VALID, ...patch }))).toEqual([[path, message]]);
   });
@@ -73,25 +73,26 @@ describe("newSessionForm / sessionFormFromSession", () => {
       checkin_opens_at: start - 45 * 60_000, floor_trial_starts_at: start, floor_trial_ends_at: start + 90 * 60_000,
       active_priority_max: 5, active_non_priority_max: 3,
       divisions: [
-        { id: "d1", division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 2 },
-        { id: "d2", division_name: "Showcase", is_priority: false, sort_order: 1, priority_run_limit: null },
+        { id: "d1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 2 },
+        { id: "d2", division_name: "Showcase", state: "standard", sort_order: 1, priority_run_limit: null },
+        { id: "d3", division_name: "Masters", state: "not_eligible", sort_order: 2, priority_run_limit: null },
       ],
     });
     expect(sessionFormFromSession(s, "America/Chicago")).toEqual({
       eventId: "e-1", date: "2027-03-01", startTime: "07:00", checkinOffsetMins: "45", durationMins: "90",
       priorityMax: "5", nonPriorityMax: "3", priorityRunLimit: "2",
-      divisionPriority: { Classic: true, Showcase: false },
+      divisionStates: { Classic: "priority", Showcase: "standard", Masters: "not_eligible" },
     });
   });
 });
 
 describe("buildSessionPayload", () => {
-  it("builds the session's fields in the event's timezone and every division in order", () => {
+  it("builds the session's fields in the event's timezone and every division in order, with its state", () => {
     const start = Date.UTC(2027, 2, 1, 13, 0);
     const { fields, divisions } = buildSessionPayload(
-      { ...VALID, priorityRunLimit: "2" },
+      { ...VALID, priorityRunLimit: "2", divisionStates: { Classic: "priority", Masters: "not_eligible" } },
       "America/Chicago",
-      ["Classic", "Showcase"]
+      ["Classic", "Showcase", "Masters"]
     );
     expect(fields).toEqual({
       event_id: "e-1",
@@ -104,8 +105,10 @@ describe("buildSessionPayload", () => {
       active_non_priority_max: 4,
     });
     expect(divisions).toEqual([
-      { division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 2 },
-      { division_name: "Showcase", is_priority: false, sort_order: 1, priority_run_limit: 0 },
+      // The run limit is the priority divisions'; one not set is standard.
+      { division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 2 },
+      { division_name: "Showcase", state: "standard", sort_order: 1, priority_run_limit: 0 },
+      { division_name: "Masters", state: "not_eligible", sort_order: 2, priority_run_limit: 0 },
     ]);
   });
 });

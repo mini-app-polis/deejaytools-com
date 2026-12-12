@@ -130,9 +130,22 @@ describe("divisionForRegistration", () => {
     ["SWING - Pro Am Routine - Open Leader AM (ages 6+)", "ProAm LeaderAm"],
     ["SWING - Pro Am Routine - Sophisticated Follow AM (ages 35+)", "ProAm FollowerAm"],
     ["Rising Star Classic", "Rising Star Classic"],
+    // NovInt, novice, intermediate and NextGen are all NextGen.
+    ["NovInt Routines", "NextGen"],
+    ["Novice Routine", "NextGen"],
+    ["Intermediate Routines (NASDE)", "NextGen"],
+    ["NextGen", "NextGen"],
+    ["Next Gen Routines", "NextGen"],
+    // Superstar is not a shared division: nothing maps to it.
+    ["Superstar", null],
     ["Lindy Hop Jam", null],
   ])("%s → %s", (name, division) => {
     expect(divisionForRegistration(name, TEST_DIVISIONS)).toBe(division);
+  });
+
+  it("names an event's own Superstar only by its exact name", () => {
+    expect(divisionForRegistration("Superstar", [...TEST_DIVISIONS, "Superstar"])).toBe("Superstar");
+    expect(divisionForRegistration("Superstar Jack & Jill", [...TEST_DIVISIONS, "Superstar"])).toBeNull();
   });
 });
 

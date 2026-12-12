@@ -642,7 +642,7 @@ export function setup() {
       checkin_opens_at: opensAt,
       floor_trial_starts_at: opensAt + 30 * 60000,
       floor_trial_ends_at: opensAt + 3 * 3600000,
-      divisions: [{ division_name: DIVISION, is_priority: false }],
+      divisions: [{ division_name: DIVISION, state: "standard" }],
     }),
     "Creating the session"
   );

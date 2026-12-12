@@ -35,6 +35,7 @@ vi.mock("./AdminPage", () => ({ default: () => <p>AdminPage</p> }));
 vi.mock("./ManagerPage", () => ({ default: () => <p>ManagerPage</p> }));
 vi.mock("./CoordinatorPortalPage", () => ({ default: () => <p>CoordinatorPortalPage</p> }));
 vi.mock("./DjPortalPage", () => ({ default: () => <p>DjPortalPage</p> }));
+vi.mock("./RoutinesPortalPage", () => ({ default: () => <p>RoutinesPortalPage</p> }));
 vi.mock("./EventManagerPortalPage", () => ({ default: () => <p>EventManagerPortalPage</p> }));
 vi.mock("./EventSubmissionsPage", () => ({ default: () => <p>EventSubmissionsPage</p>, OpenSubmissionsRedirect: () => <p>OpenSubmissionsRedirect</p> }));
 
@@ -121,7 +122,9 @@ describe("App routes", () => {
     ["/events/e1/coordinator", "coordinator", "CoordinatorPortalPage"],
     ["/events/e1/coordinator/registrations", "coordinator", "CoordinatorPortalPage"],
     ["/events/e1/dj", "dj", "DjPortalPage"],
-    ["/events/e1/dj/queue", "dj", "DjPortalPage"],
+    ["/events/e1/dj/music", "dj", "DjPortalPage"],
+    ["/events/e1/routines", "routines", "RoutinesPortalPage"],
+    ["/events/e1/routines/queue", "routines", "RoutinesPortalPage"],
     ["/events/e1/manage", "event-manager", "EventManagerPortalPage"],
     ["/events/e1/manage/staff", "event-manager", "EventManagerPortalPage"],
   ])("loads %s lazily behind the %s event-role guard", async (path, role, page) => {

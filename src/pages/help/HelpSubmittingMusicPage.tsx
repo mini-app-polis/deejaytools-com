@@ -213,10 +213,35 @@ export default function HelpSubmittingMusicPage() {
             .
           </p>
           <p>
+            Right after an upload, the <strong className="text-foreground">Song uploaded</strong> dialog
+            lists every event open for submissions, the ones you&apos;re registered at first. Press{" "}
+            <strong className="text-foreground">Submit to</strong> an event to add the song there with its
+            own division; the dialog asks first only for what it can&apos;t fill in (a division the event
+            runs, a division typed in for Other, or the rounds for Classic at The Open), and says in place
+            whether it went in. Submit it to each event you&apos;re competing at, then close the dialog.
+          </p>
+          <p>
             If you skip this, check-in fails with: &ldquo;This song hasn&apos;t been submitted to this
             event. Add it to the event on My Content before checking in.&rdquo; That message is the
             single most common support question — if you see it, go submit the song to the event first,
             then return to the session page.
+          </p>
+          <p>
+            Signed in, the event&apos;s page and each of its session pages tell you in red when you
+            have nothing submitted to that event yet, with a{" "}
+            <strong className="text-foreground">Submit a song</strong> link to its submission page. A
+            song your partner submitted for the two of you counts. Once you have one in, the event&apos;s
+            page lists <strong className="text-foreground">Your songs</strong> there by division, your
+            partner&apos;s marked as theirs, with a link to add another; remove a song on its submission
+            page.
+          </p>
+          <p>
+            A partnership has one song per division at an event. Submit another song to a division where
+            you already have one and you&apos;re asked whether to{" "}
+            <strong className="text-foreground">Replace</strong> it, with both songs named: replacing takes
+            the old one out and puts the new one in; <strong className="text-foreground">Cancel</strong>{" "}
+            changes nothing. If your partner submitted the song that&apos;s there, only they can remove or
+            replace it, and you&apos;re told so.
           </p>
         </HelpSection>
       </div>

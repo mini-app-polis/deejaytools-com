@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation } from "@/api/queries";
@@ -15,6 +16,7 @@ import {
 import { Form, FormControl, FormDescription, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { useDivisions } from "@/hooks/useDivisions";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { eventPortalPath } from "@/lib/eventRoles";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
 import { toastFirstError } from "@/lib/formErrors";
 import {
@@ -26,9 +28,10 @@ import {
   sessionFormSchema,
   type SessionForm,
 } from "@/lib/sessionForm";
+import { DIVISION_STATE_LABELS } from "@/lib/sessionDivisions";
 import { formatTimezoneAbbr } from "@/lib/sessionFormat";
 import { toEpochInTz } from "@/lib/zonedTime";
-import type { ApiEvent, ApiZonedSession } from "@/schemas";
+import { SESSION_DIVISION_STATES, type ApiEvent, type ApiZonedSession, type SessionDivisionState } from "@/schemas";
 
 const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -85,11 +88,14 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
   } = form;
   const eventId = watch("eventId");
   // The divisions the session's event runs (ADR-0018 in api-deejaytools):
-  // the session picks its priority divisions from them.
-  const { divisions: divisionList } = useEventDivisions(eventId || null);
+  // every one is in the session, priority, standard or not eligible.
+  const eventDivisions = useEventDivisions(eventId || null);
+  const divisionList = eventDivisions.divisions;
+  // An event that has not chosen its divisions runs the whole shared list.
+  const notChosen = !!eventId && !eventDivisions.loading && !eventDivisions.error && !eventDivisions.chosen;
   const date = watch("date");
   const startTime = watch("startTime");
-  const divisionPriority = watch("divisionPriority");
+  const divisionStates = watch("divisionStates");
   const savedOffset = initial.checkinOffsetMins;
   const savedDuration = initial.durationMins;
   const eventTz = events?.find((ev) => ev.id === eventId)?.timezone;
@@ -292,7 +298,7 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
                     <input id="sess-priority-run-limit" type="number" min={0} step={1} className={FIELD_INPUT_CLASS} {...field} />
                   </FormControl>
                   <FormDescription className="text-xs mt-1">
-                    Number of runs that count as priority for each priority division.
+                    Number of runs that count as priority for each division set to Priority below.
                   </FormDescription>
                   <FormMessage className="mt-1" />
                 </FormItem>
@@ -300,26 +306,51 @@ export default function SessionFormDialog(props: SessionFormDialogProps) {
             />
             <FormField
               control={form.control}
-              name="divisionPriority"
+              name="divisionStates"
               render={() => (
                 <FormItem className="space-y-0">
                   <fieldset>
                     <legend className={FIELD_LABEL_CLASS}>Divisions</legend>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-1">
-                      {divisionList.map((d) => (
-                        <label key={d} className="flex items-center gap-2 text-sm cursor-pointer py-0.5">
-                          <input
-                            type="checkbox"
-                            checked={divisionPriority[d] ?? false}
-                            onChange={() => setValue("divisionPriority", { ...divisionPriority, [d]: !divisionPriority[d] })}
-                          />
-                          <span>{d}</span>
-                          {divisionPriority[d] && <span className="text-xs text-primary font-medium">priority</span>}
-                        </label>
+                    {notChosen && (
+                      <p role="note" className="mt-1 mb-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                        This event hasn&apos;t chosen its divisions, so every division is included.{" "}
+                        <Link
+                          to={`${eventPortalPath(eventId, "event-manager")}/event`}
+                          className="text-primary underline underline-offset-2"
+                        >
+                          Choose the event&apos;s divisions
+                        </Link>
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 mt-1">
+                      {divisionList.map((d, i) => (
+                        <div key={d} className="flex items-center justify-between gap-2 text-sm py-0.5">
+                          <label htmlFor={`sess-division-${i}`} translate="no" className="min-w-0 truncate">
+                            {d}
+                          </label>
+                          <select
+                            id={`sess-division-${i}`}
+                            className="rounded-md border border-white/10 bg-background px-2 py-1 text-xs"
+                            value={divisionStates[d] ?? "standard"}
+                            onChange={(e) =>
+                              setValue("divisionStates", {
+                                ...divisionStates,
+                                [d]: e.target.value as SessionDivisionState,
+                              })
+                            }
+                          >
+                            {SESSION_DIVISION_STATES.map((state) => (
+                              <option key={state} value={state}>
+                                {DIVISION_STATE_LABELS[state]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground mt-2">
-                      All divisions are always included. Check the ones that grant priority status.
+                      Every division the event runs is in the session. Priority divisions go first; a
+                      not-eligible division&apos;s dancers can&apos;t check in to this session.
                     </p>
                   </fieldset>
                   <FormMessage className="mt-1" />

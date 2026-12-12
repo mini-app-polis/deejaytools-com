@@ -31,8 +31,8 @@ vi.mock("@clerk/clerk-react", () => ({
 // Drive useAuthMe via mutable flags. `viewing` is an admin's view-as: then
 // isAdmin is false and eventRoles are the viewed role's, as useAuthMe makes them.
 let isAdmin = false;
-let viewing: { role: "coordinator" | "dj" | "event-manager" | "dancer" } | null = null;
-let eventRoles: { event_id: string; role: "coordinator" | "dj" | "event-manager" }[] = [];
+let viewing: { role: "coordinator" | "dj" | "routines" | "event-manager" | "dancer" } | null = null;
+let eventRoles: { event_id: string; role: "coordinator" | "dj" | "routines" | "event-manager" }[] = [];
 vi.mock("@/hooks/useAuthMe", () => ({
   useAuthMe: () => ({
     me: signedIn
@@ -212,7 +212,7 @@ describe("NavBar — admin view as", () => {
     expect(within(row()).queryByRole("combobox")).toBeNull();
     expect(within(row()).getByRole("button", { name: "Admin" })).toHaveAttribute("aria-pressed", "true");
     expect(within(row()).queryByText(/normal/i)).toBeNull();
-    for (const name of ["Coordinator", "DJ", "Event manager", "User"]) {
+    for (const name of ["Coordinator", "DJ", "Routines", "Event manager", "User"]) {
       expect(within(row()).getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
     }
   });
@@ -230,20 +230,20 @@ describe("NavBar — admin view as", () => {
   it("while viewing, stays in the same row with the role's menus instead of the Admin bar, switches role, and goes back", async () => {
     signedIn = true;
     isAdmin = true;
-    viewing = { role: "dj" };
+    viewing = { role: "routines" };
     eventRoles = [
-      { event_id: "open", role: "dj" },
-      { event_id: "dcsx", role: "dj" },
+      { event_id: "open", role: "routines" },
+      { event_id: "dcsx", role: "routines" },
     ];
     const user = userEvent.setup();
     renderNav("/staff/queue");
 
     expect(within(row()).getByText("Viewing as")).toBeInTheDocument();
-    expect(within(row()).getByRole("button", { name: "DJ" })).toHaveAttribute("aria-pressed", "true");
-    // The menus are the DJ's: their staff bar, and no Admin bar.
+    expect(within(row()).getByRole("button", { name: "Routines" })).toHaveAttribute("aria-pressed", "true");
+    // The menus are Routines': their staff bar, and no Admin bar.
     expect(screen.queryByRole("navigation", { name: "Admin" })).toBeNull();
     const bar = screen.getByRole("navigation", { name: "Event staff" });
-    expect(within(bar).getByText("DJ")).toBeInTheDocument();
+    expect(within(bar).getByText("Routines")).toBeInTheDocument();
     // Viewing as a role, My events is the role's: a link, not greyed out.
     expect(within(bar).getByRole("link", { name: "My events" })).toHaveAttribute("href", "/my-events");
     // The queue's topic is open on arrival there.
@@ -536,17 +536,71 @@ describe("NavBar — event staff", () => {
     expect(hrefs.some((h) => h.startsWith("/admin") || h.startsWith("/manager"))).toBe(false);
   });
 
-  it("shows a DJ the DJ's pages", async () => {
+  it("shows a DJ the FX and Music Reporting menus, and no Floor Trials", async () => {
     localStorage.setItem("deejaytools.staffBarRole", "dj");
     signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
     const user = userEvent.setup();
     renderNav();
     const bar = screen.getByRole("navigation", { name: "Event staff" });
     expect(within(bar).getByRole("button", { name: "DJ" })).toHaveAttribute("aria-pressed", "true");
-    await openTopic(user, "Floor Trials");
-    expect(within(bar).getByRole("link", { name: "Live queue" })).toHaveAttribute("href", "/staff/queue");
+    expect(within(bar).queryByRole("button", { name: "Floor Trials" })).toBeNull();
+    expect(within(bar).queryByText("Floor Trials")).toBeNull();
+    await openTopic(user, "FX");
+    expect(within(bar).getByRole("link", { name: "FX pool" })).toHaveAttribute("href", "/fx");
+    expect(within(bar).getByRole("link", { name: "Music" })).toHaveAttribute("href", "/staff/music");
+    await openTopic(user, "Music Reporting");
+    expect(within(bar).getByRole("link", { name: "My DJ songs" })).toHaveAttribute("href", "/staff/dj-songs");
     expect(within(bar).getByRole("link", { name: "Guide" })).toHaveAttribute("href", "/guide");
+    for (const name of ["Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Staff"]) {
+      expect(within(bar).queryByRole("link", { name })).toBeNull();
+    }
+  });
+
+  it("shows Routines the Floor Trials and FX menus, and no Music Reporting", async () => {
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
+    const user = userEvent.setup();
+    renderNav();
+    const bar = screen.getByRole("navigation", { name: "Event staff" });
+    expect(within(bar).getByRole("button", { name: "Routines" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(bar).queryByRole("button", { name: "Music Reporting" })).toBeNull();
+    expect(within(bar).queryByText("Music Reporting")).toBeNull();
+    await openTopic(user, "Floor Trials");
+    for (const [name, href] of [
+      ["Live queue", "/staff/queue"],
+      ["Sessions", "/staff/sessions"],
+      ["Run history", "/staff/runs"],
+      ["Check in for", "/staff/checkin-for"],
+      ["Upload for", "/staff/upload-for"],
+      ["Registrations", "/staff/registrations"],
+      ["Submissions", "/staff/submissions"],
+    ]) {
+      expect(within(bar).getByRole("link", { name })).toHaveAttribute("href", href);
+    }
     expect(within(bar).queryByRole("link", { name: "Staff" })).toBeNull();
+    await openTopic(user, "FX");
+    expect(within(bar).getByRole("link", { name: "FX pool" })).toHaveAttribute("href", "/fx");
+    expect(within(bar).getByRole("link", { name: "Music" })).toHaveAttribute("href", "/staff/music");
+    expect(within(bar).queryByRole("link", { name: "My DJ songs" })).toBeNull();
+  });
+
+  it("gives someone who is both DJ and Routines on one event each role's menus", async () => {
+    signInAsStaff([
+      { event_id: "ev-2", role: "dj" },
+      { event_id: "ev-2", role: "routines" },
+    ]);
+    const user = userEvent.setup();
+    renderNav();
+    const bar = screen.getByRole("navigation", { name: "Event staff" });
+    const picker = within(bar).getByRole("group", { name: "Staff role" });
+    await user.click(within(picker).getByRole("button", { name: "DJ" }));
+    expect(within(bar).queryByRole("button", { name: "Floor Trials" })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Music Reporting" })).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "FX" })).toBeInTheDocument();
+    await user.click(within(picker).getByRole("button", { name: "Routines" }));
+    expect(within(bar).getByRole("button", { name: "Floor Trials" })).toBeInTheDocument();
+    expect(within(bar).queryByRole("button", { name: "Music Reporting" })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "FX" })).toBeInTheDocument();
   });
 
   it("shows an event manager the manager's pages", async () => {
@@ -558,13 +612,20 @@ describe("NavBar — event staff", () => {
     expect(within(bar).getByRole("button", { name: "Event manager" })).toHaveAttribute("aria-pressed", "true");
     await openTopic(user, "Floor Trials");
     expect(within(bar).getByRole("link", { name: "Staff" })).toHaveAttribute("href", "/staff/staff");
+    expect(within(bar).getByRole("link", { name: "Live queue" })).toHaveAttribute("href", "/staff/queue");
     expect(within(bar).getByRole("link", { name: "Guide" })).toHaveAttribute("href", "/guide");
+    // Every menu: the floor trials, the FX, and every DJ's songs.
+    await openTopic(user, "FX");
+    expect(within(bar).getByRole("link", { name: "Music" })).toHaveAttribute("href", "/staff/music");
+    await openTopic(user, "Music Reporting");
+    expect(within(bar).getByRole("link", { name: "My DJ songs" })).toHaveAttribute("href", "/staff/dj-songs");
+    expect(within(bar).getByRole("link", { name: "All DJ songs" })).toHaveAttribute("href", "/staff/all-dj-songs");
   });
 
   it("offers User and each role held, opens on User, and shows only the selected role's pages", async () => {
     signInAsStaff([
       { event_id: "ev-1", role: "coordinator" },
-      { event_id: "ev-2", role: "dj" },
+      { event_id: "ev-2", role: "routines" },
     ]);
     const user = userEvent.setup();
     renderNav();
@@ -573,8 +634,8 @@ describe("NavBar — event staff", () => {
     expect(within(picker).getByRole("button", { name: "User" })).toHaveAttribute("aria-pressed", "true");
     expect(within(bar).queryByRole("link")).toBeNull();
 
-    await user.click(within(picker).getByRole("button", { name: "DJ" }));
-    expect(within(picker).getByRole("button", { name: "DJ" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(picker).getByRole("button", { name: "Routines" }));
+    expect(within(picker).getByRole("button", { name: "Routines" })).toHaveAttribute("aria-pressed", "true");
     expect(within(picker).getByRole("button", { name: "Coordinator" })).toHaveAttribute("aria-pressed", "false");
     await openTopic(user, "Floor Trials");
     expect(within(bar).getAllByRole("link", { name: "Registrations" })).toHaveLength(1);
@@ -632,8 +693,8 @@ describe("NavBar — event staff", () => {
     expect(within(bar).getByText("My events")).toHaveAttribute("aria-disabled", "true");
   });
   it("groups the pages by topic: Floor Trials, FX, and Music Reporting", async () => {
-    localStorage.setItem("deejaytools.staffBarRole", "dj");
-    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
     const user = userEvent.setup();
     renderNav();
     const bar = screen.getByRole("navigation", { name: "Event staff" });
@@ -652,8 +713,14 @@ describe("NavBar — event staff", () => {
     expect(within(bar).queryByRole("link", { name: "Music" })).toBeNull();
     // Opening one closes the other.
     expect(within(bar).queryByRole("link", { name: "FX pool" })).toBeNull();
+  });
 
-    // Music Reporting: a DJ's own planned songs, never every DJ's.
+  it("puts a DJ's own planned songs under Music Reporting, never every DJ's", async () => {
+    localStorage.setItem("deejaytools.staffBarRole", "dj");
+    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    const user = userEvent.setup();
+    renderNav();
+    const bar = screen.getByRole("navigation", { name: "Event staff" });
     expect(within(bar).queryByRole("link", { name: "My DJ songs" })).toBeNull();
     await openTopic(user, "Music Reporting");
     expect(within(bar).getByRole("link", { name: "My DJ songs" })).toHaveAttribute("href", "/staff/dj-songs");
@@ -661,8 +728,8 @@ describe("NavBar — event staff", () => {
   });
 
   it("opens a topic's pages in a second bar, and closes it when pressed again", async () => {
-    localStorage.setItem("deejaytools.staffBarRole", "dj");
-    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
     const user = userEvent.setup();
     renderNav();
     const bar = screen.getByRole("navigation", { name: "Event staff" });
@@ -681,8 +748,8 @@ describe("NavBar — event staff", () => {
     expect(row).toHaveAttribute("hidden");
   });
   it("opens the current page's topic on arrival, and keeps it open when a page is followed", async () => {
-    localStorage.setItem("deejaytools.staffBarRole", "dj");
-    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
     const user = userEvent.setup();
     renderNav("/staff/queue");
     const bar = screen.getByRole("navigation", { name: "Event staff" });
@@ -696,8 +763,8 @@ describe("NavBar — event staff", () => {
     expect(topic).toHaveAttribute("aria-expanded", "true");
   });
   it("closes the open topic on a page in no topic, as My events and Guide are", async () => {
-    localStorage.setItem("deejaytools.staffBarRole", "dj");
-    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
     const user = userEvent.setup();
     renderNav("/staff/queue");
     const bar = screen.getByRole("navigation", { name: "Event staff" });
@@ -728,8 +795,8 @@ describe("NavBar — event staff", () => {
   });
 
   it("lists My events and the same topics in the mobile menu, and closes when a page is followed", async () => {
-    localStorage.setItem("deejaytools.staffBarRole", "dj");
-    signInAsStaff([{ event_id: "ev-2", role: "dj" }]);
+    localStorage.setItem("deejaytools.staffBarRole", "routines");
+    signInAsStaff([{ event_id: "ev-2", role: "routines" }]);
     const user = userEvent.setup();
     renderNav();
     await user.click(screen.getByRole("button", { name: /toggle menu/i }));
@@ -738,7 +805,8 @@ describe("NavBar — event staff", () => {
     for (const name of ["Floor Trials", "FX"]) {
       expect(within(menu).getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
     }
-    expect(within(menu).getByText("Music Reporting")).toBeInTheDocument();
+    // Routines has no Music Reporting pages: the topic is left out, not greyed out.
+    expect(within(menu).queryByText("Music Reporting")).toBeNull();
 
     await openTopic(user, "Floor Trials", menu);
     const queue = within(menu).getByRole("link", { name: "Live queue" });

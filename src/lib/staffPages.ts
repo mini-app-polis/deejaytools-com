@@ -1,4 +1,4 @@
-import { EVENT_STAFF_ROLES, richestEventRole } from "@/lib/eventRoles";
+import { EVENT_STAFF_ROLES } from "@/lib/eventRoles";
 import { PORTAL_SECTION_LINKS, type PortalSectionLink } from "@/lib/portalSectionLinks";
 import type { ApiEventRole, EventStaffRole } from "@/schemas";
 
@@ -22,15 +22,15 @@ export function roleHasSection(role: EventStaffRole, slug: string): boolean {
   return PORTAL_SECTION_LINKS[role].some((s) => s.slug === slug);
 }
 
-/** Every staff page, in the richest portal's order. */
+/** Every staff page, in the event manager portal's order: it has them all. */
 export const ALL_STAFF_PAGES: readonly PortalSectionLink[] = PORTAL_SECTION_LINKS["event-manager"];
 
-/** The staff roles `roles` holds on any event, least to richest. */
+/** The staff roles `roles` holds on any event, in the site's order (EVENT_STAFF_ROLES). */
 export function rolesHeld(roles: readonly ApiEventRole[]): EventStaffRole[] {
   return EVENT_STAFF_ROLES.filter((role) => roles.some((r) => r.role === role));
 }
 
-/** The staff pages any role in `roles` opens, in the richest portal's order. */
+/** The staff pages any role in `roles` opens, in the event manager portal's order. */
 export function staffPagesFor(roles: readonly ApiEventRole[]): PortalSectionLink[] {
   const held = rolesHeld(roles);
   return ALL_STAFF_PAGES.filter((page) => held.some((role) => roleHasSection(role, page.slug)));
@@ -64,11 +64,8 @@ export function staffBarRole(
   return fallback && held.includes(fallback) ? fallback : null;
 }
 
-/** The events on which `roles` opens the staff page `slug`: each event's richest role has it. */
+/** The events on which `roles` opens the staff page `slug`: some role held there has it. */
 export function eventsForStaffPage(roles: readonly ApiEventRole[], slug: string): string[] {
   const ids = [...new Set(roles.map((r) => r.event_id))];
-  return ids.filter((id) => {
-    const role = richestEventRole(roles, id);
-    return role !== null && roleHasSection(role, slug);
-  });
+  return ids.filter((id) => roles.some((r) => r.event_id === id && roleHasSection(r.role, slug)));
 }

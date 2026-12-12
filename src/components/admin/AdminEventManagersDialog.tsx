@@ -25,7 +25,7 @@ function personLabel(s: ApiEventStaff): string {
 /**
  * An event's managers, for an admin: grant and revoke the event-manager role
  * through the event's staff routes. Any user can be picked, connected to the
- * event or not. Coordinators and DJs are left to the event manager's portal.
+ * event or not. Coordinators, DJs and Routines are left to the event manager's portal.
  */
 export default function AdminEventManagersDialog({
   event,

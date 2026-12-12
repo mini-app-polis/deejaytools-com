@@ -9,7 +9,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useQueueActions, WithdrawEntryDialog } from "@/components/staff/queueActions";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { useLiveQueues } from "@/hooks/useLiveQueues";
-import { richestEventRole } from "@/lib/eventRoles";
+import { portalRolesOn } from "@/lib/eventRoles";
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { formatSessionTitle, formatSessionTitleWithEvent } from "@/lib/sessionFormat";
 import { queueDivisionText, songLabel } from "@/lib/songLabel";
@@ -67,11 +67,14 @@ export default function LiveQueueSection({
   onSessionIdChange,
   selectorClassName,
 }: LiveQueueSectionProps) {
-  // A DJ finds the song's file in the event's Drive folder by its processed
-  // filename, so DJs see it under the song; other staff see the label only.
-  // Only admins reach the cross-event view, and they see it too.
+  // Whoever plays the floor trials' music finds the song's file in the
+  // event's Drive folder by its processed filename, so Routines (and a DJ)
+  // see it under the song; an event manager sees the label only. Only admins
+  // reach the cross-event view, and they see it too.
   const { eventRoles } = useAuthMe();
-  const showFilename = event ? richestEventRole(eventRoles, event.id) === "dj" : true;
+  const showFilename = event
+    ? portalRolesOn(eventRoles, event.id).some((r) => r === "routines" || r === "dj")
+    : true;
   const sessionsQuery = useEndpointQuery(endpoints.sessions.list, {
     params: event ? { eventId: event.id } : undefined,
     withToken: true,

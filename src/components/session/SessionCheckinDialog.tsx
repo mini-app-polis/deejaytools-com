@@ -42,6 +42,8 @@ export default function SessionCheckinDialog({
   selectedEntityCheckedInByPartner,
   sessionDivisions,
   divisionInSession,
+  notEligibleDivisions = [],
+  notEligible = null,
 }: {
   form: UseFormReturn<CheckinForm>;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
@@ -62,6 +64,10 @@ export default function SessionCheckinDialog({
   selectedEntityCheckedInByPartner: boolean;
   sessionDivisions: readonly string[];
   divisionInSession: boolean;
+  /** The session's divisions whose dancers cannot check in to it. */
+  notEligibleDivisions?: readonly string[];
+  /** Why the picked division cannot check in to this session, or null when it can. */
+  notEligible?: string | null;
 }) {
   return (
     <div
@@ -190,11 +196,22 @@ export default function SessionCheckinDialog({
                     <ChoiceGroup
                       ariaLabel="Division"
                       translate="no"
-                      options={sessionDivisions.map((d) => ({ value: d, label: d }))}
+                      options={sessionDivisions.map((d) => ({
+                        value: d,
+                        label: notEligibleDivisions.includes(d) ? `${d} (not eligible)` : d,
+                      }))}
                       value={field.value}
                       onChange={field.onChange}
                     />
                   </FormControl>
+                  {notEligible && (
+                    <p role="alert" className="text-xs text-destructive mt-1">
+                      {notEligible}.{" "}
+                      <Link to="/how-it-works/checking-in" className="underline font-normal text-destructive/90">
+                        Why? →
+                      </Link>
+                    </p>
+                  )}
                   {selectedSong?.division && !divisionInSession && (
                     <p className="text-xs text-amber-600 mt-1">
                       Your song's division (<span translate="no">{selectedSong.division}</span>) isn't offered in this session.
@@ -221,7 +238,7 @@ export default function SessionCheckinDialog({
 
             <Button
               type="submit"
-              disabled={submitting || selectedEntityInQueue || noEventSongs}
+              disabled={submitting || selectedEntityInQueue || noEventSongs || !!notEligible}
               size="lg"
               className="w-full"
             >

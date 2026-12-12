@@ -42,7 +42,7 @@ export default function SongCard({ song: s, onDelete, showFile = false, submissi
         title={songLabel(s)}
         songId={s.drive_file_id && !s.shared_with_me ? s.id : undefined}
       />
-      <SongWaveform peaks={s.audio_check?.waveform_peaks} title={songLabel(s)} />
+      <SongWaveform peaks={s.audio_check?.waveform_peaks} rms={s.audio_check?.waveform_rms} title={songLabel(s)} />
       {submissions &&
         (submissions.length === 0 ? (
           <p className="text-xs text-muted-foreground">Not submitted to any event</p>

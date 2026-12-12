@@ -1,16 +1,18 @@
 import { Link } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { FIRST_STEPS_PATH } from "@/lib/guideLinks";
 import { cn } from "@/lib/utils";
 import type { ApiEvent } from "@/schemas";
 
 /**
- * What a new event still needs, for its manager: its sessions, the people who
- * help run it, and, if it has one, its registration list. Shown on every tab of
- * the manage portal until there is a session and someone besides its managers,
- * and not once the event is over. The registration list never keeps it there:
- * an event can do without one.
+ * What a new event still needs, for its manager: the divisions it runs, its
+ * sessions, the people who help run it, and, if it has one, its registration
+ * list. Shown on every tab of the manage portal until it has chosen its
+ * divisions, has a session and someone besides its managers, and not once the
+ * event is over. The registration list never keeps it there: an event can do
+ * without one.
  */
 export default function EventNextSteps({ event }: { event: ApiEvent }) {
   const params = { id: event.id };
@@ -24,11 +26,19 @@ export default function EventNextSteps({ event }: { event: ApiEvent }) {
   }).data;
   const staff = useEndpointQuery(endpoints.events.staff, { params, enabled }).data;
   const registrations = useEndpointQuery(endpoints.events.registrations, { params, enabled }).data;
-  // Until all three are known, nothing is said to be missing.
-  if (over || !sessions || !staff || !registrations) return null;
+  // Until the event chooses, it runs every division (ADR-0018 in api-deejaytools).
+  const divisions = useEventDivisions(over ? null : event.id);
+  const divisionsKnown = !divisions.loading && !divisions.error;
+  // Until all four are known, nothing is said to be missing.
+  if (over || !sessions || !staff || !registrations || !divisionsKnown) return null;
 
   const base = `/events/${encodeURIComponent(event.id)}/manage`;
   const steps = [
+    {
+      done: divisions.chosen,
+      to: `${base}/event`,
+      label: "Choose the divisions your event runs",
+    },
     { done: sessions.length > 0, to: `${base}/sessions`, label: "Add your floor trial sessions" },
     {
       done: staff.some((s) => s.role !== "event-manager"),
@@ -41,7 +51,7 @@ export default function EventNextSteps({ event }: { event: ApiEvent }) {
       label: "Import your registration list, if you have one",
     },
   ];
-  if (steps[0].done && steps[1].done) return null;
+  if (steps.slice(0, 3).every((s) => s.done)) return null;
 
   return (
     <section aria-labelledby="next-steps" className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">

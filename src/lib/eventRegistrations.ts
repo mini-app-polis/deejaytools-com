@@ -138,7 +138,7 @@ const DIVISION_RULES: readonly [RegExp, string][] = [
   [/\bpro ?am\b.*\bfollow/, "ProAm FollowerAm"],
   [/\b(rising star|rst)\b.*\bshowcase\b/, "Rising Star Showcase"],
   [/\b(rising star|rst)\b/, "Rising Star Classic"],
-  [/\b(novint|novice|intermediate)\b/, "NovInt Routines"],
+  [/\b(novint|novice|intermediate|next ?gen)\b/, "NextGen"],
   [/\bsophisticated\b/, "Sophisticated"],
   [/\bmasters?\b/, "Masters"],
   [/\byoung adults?\b/, "Young Adult"],
@@ -147,7 +147,6 @@ const DIVISION_RULES: readonly [RegExp, string][] = [
   [/\bteams?\b/, "Teams"],
   [/\bcabaret\b/, "Cabaret"],
   [/\bexhibition\b/, "Exhibition"],
-  [/\bsuperstar\b/, "Superstar"],
   [/\bshowcase\b/, "Showcase"],
   [/\bclassic\b/, "Classic"],
 ];

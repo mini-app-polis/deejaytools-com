@@ -6,15 +6,15 @@ import { staffEventsOf } from "@/lib/eventRoles";
 
 export type StaffEvent = {
   eventId: string;
-  /** The richest role the caller holds on the event: the portal it opens. */
+  /** A role whose portal the caller opens on the event (portalRolesOn): one item per portal. */
   role: EventStaffRole;
   /** The event itself, or null until the events list loads (or when it is gone). */
   event: ApiEvent | null;
 };
 
 /**
- * The events the caller is on the staff of, each with the role whose portal
- * it opens, joined to the public events list for names and dates.
+ * The events the caller is on the staff of, once for each portal they open
+ * there (a DJ who is also Routines opens two), joined to the public events list for names and dates.
  *
  * Fetches nothing for a caller with no event roles. If the events list fails
  * to load, every staff event is still listed, without its event, and `error`

@@ -21,11 +21,13 @@ export default function FirstStepsGuide() {
           </li>
           <li>
             <strong>Sessions</strong>: add each floor trial, with its date, start time and how long before it check-in
-            opens. Every division can take part in every session; the ones you tick go first.
+            opens. Every division your event runs is in every session: set each to Priority (goes first), Standard, or
+            Not eligible (its dancers can&apos;t check in to that session). Choose your divisions first, below.
           </li>
           <li>
-            <strong>Staff</strong>: add your DJs, who run the queue and get the music, and your coordinators, who look
-            after registrations. They need to have signed in here once; then find them by their whole email address.
+            <strong>Staff</strong>: add your Routines staff, who run the floor trials (the queue, and checking in and
+            uploading for dancers), your DJs, who play the music and plan their songs, and your coordinators, who look
+            after registrations. One person can be both DJ and Routines; both get the event&apos;s music in Drive. They need to have signed in here once; then find them by their whole email address.
             You can also add event managers, up to 3 in all. Only an admin can remove an event manager.
           </li>
           <li>

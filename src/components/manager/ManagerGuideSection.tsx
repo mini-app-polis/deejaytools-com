@@ -17,7 +17,7 @@ export default function ManagerGuideSection() {
       <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
         <p className="text-foreground font-medium">Floor trial operations guide</p>
         <p className="text-muted-foreground mt-1">
-          For event staff — coordinators, DJs and event managers — and whoever runs the booth.
+          For event staff — coordinators, DJs, Routines and event managers — and whoever runs the booth.
           Staff open their tools from the Event staff bar, picking the event on each page; the
           links below into Admin screens open for admins only.
         </p>
@@ -96,7 +96,9 @@ export default function ManagerGuideSection() {
               division still qualify for Priority queue admission this session.
             </li>
             <li>
-              <strong>Divisions</strong> — checkbox grid for every division name.
+              <strong>Divisions</strong> — every division the event runs, each set to Priority,
+              Standard or Not eligible. Until the event chooses its divisions (under Event), every
+              division is listed, and the form says so.
             </li>
           </ul>
         </div>
@@ -104,12 +106,11 @@ export default function ManagerGuideSection() {
         <div>
           <p className="font-medium text-foreground">Two settings people get wrong</p>
           <p className="mt-2">
-            <strong>Divisions.</strong> All divisions are always included in every session.
-            Checking a box does <em>not</em> add that division — it marks it as a{" "}
-            <strong>priority division</strong>. Unchecked divisions are Standard-only.
-          </p>
-          <p className="mt-2 text-xs italic">
-            All divisions are always included. Check the ones that grant priority status.
+            <strong>Divisions.</strong> Every division the event runs is always in every session.
+            Setting one does <em>not</em> add or remove it: <strong>Priority</strong> divisions go
+            first (up to the priority run limit), <strong>Standard</strong> ones join the Standard
+            queue, and a <strong>Not eligible</strong> division&apos;s dancers can&apos;t check in to
+            that session — they are told why when they try.
           </p>
           <p className="mt-3">
             <strong>Active caps.</strong> Non-priority cap must be ≤ priority cap. Caps limit how
@@ -260,7 +261,7 @@ export default function ManagerGuideSection() {
             <Link to="/admin/events">Events</Link> — <strong>Managers</strong> on an event&apos;s
             row grants or revokes its event managers. Pick anyone by name or email; they get the
             event&apos;s manager portal under My events. An event can have 3. Its event managers add
-            each other, coordinators and DJs themselves; only an admin removes an event manager.
+            each other, coordinators, DJs and Routines themselves; only an admin removes an event manager.
           </li>
           <li>
             <Link to="/admin/sessions">Sessions</Link> — set any session&apos;s status: pick it in

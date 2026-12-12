@@ -12,6 +12,7 @@ import SessionStatusBadge from "@/components/SessionStatusBadge";
 import SongCard from "@/components/SongCard";
 import MyCheckinsSection from "@/components/dancer/MyCheckinsSection";
 import MusicNeededSection from "@/components/dancer/MusicNeededSection";
+import WithdrawCheckinDialog from "@/components/dancer/WithdrawCheckinDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,12 +75,8 @@ export default function MyContentPage() {
   // ── Check-ins ────────────────────────────────────────────────────────────────
   const checkinsQuery = useEndpointQuery(endpoints.checkins.mine);
   const checkins = checkinsQuery.data ?? null;
-  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  // The check-in waiting on the withdraw confirm (WithdrawCheckinDialog).
   const [pendingWithdrawId, setPendingWithdrawId] = useState<string | null>(null);
-  // Entries behind a withdrawn one move up, so positions and queues refetch.
-  const withdrawCheckin = useEndpointMutation(endpoints.checkins.withdraw, {
-    invalidates: [endpoints.checkins.mine, endpoints.queue.active, endpoints.queue.waiting],
-  });
 
   // ── Events / submissions ─────────────────────────────────────────────────────
   const eventsQuery = useEndpointQuery(endpoints.events.list);
@@ -99,20 +96,6 @@ export default function MyContentPage() {
       null,
     [sessionsQuery.data]
   );
-
-  const handleWithdraw = async (checkinId: string) => {
-    setWithdrawingId(checkinId);
-    try {
-      await withdrawCheckin.mutateAsync({ params: { id: checkinId } });
-      setPendingWithdrawId(null);
-      toast.success("Withdrawn from queue.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to withdraw.");
-      setPendingWithdrawId(null);
-    } finally {
-      setWithdrawingId(null);
-    }
-  };
 
   const submissionsByEventId = useMemo(() => {
     const map = new Map<string, ApiEventSongSubmission[]>();
@@ -391,43 +374,11 @@ export default function MyContentPage() {
       </div>
 
       {/* ── Withdraw confirm dialog ── */}
-      {(() => {
-        const pendingCheckin = checkins?.find((c) => c.id === pendingWithdrawId);
-        return (
-          <Dialog
-            open={!!pendingWithdrawId}
-            onOpenChange={(open: boolean) => { if (!open) setPendingWithdrawId(null); }}
-          >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Withdraw from queue?</DialogTitle>
-                <DialogDescription>
-                  {pendingCheckin
-                    ? <>You will be removed from the <span className="font-medium" translate="no">{pendingCheckin.divisionName}</span> queue. This cannot be undone.</>
-                    : "You will be removed from the queue. This cannot be undone."
-                  }
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  disabled={!!withdrawingId}
-                  onClick={() => setPendingWithdrawId(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  disabled={!!withdrawingId}
-                  onClick={() => { if (pendingWithdrawId) void handleWithdraw(pendingWithdrawId); }}
-                >
-                  {withdrawingId ? "Withdrawing…" : "Withdraw"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        );
-      })()}
+      <WithdrawCheckinDialog
+        checkinId={pendingWithdrawId}
+        checkin={checkins?.find((c) => c.id === pendingWithdrawId)}
+        onClose={() => setPendingWithdrawId(null)}
+      />
 
       {/* ── Song delete confirm dialog ── */}
       {(() => {

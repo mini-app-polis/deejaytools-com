@@ -10,13 +10,14 @@ const LINK_CLASS = "inline-block font-medium text-primary hover:underline";
 
 /**
  * Where the event's music is. The API shares the event's Drive folder with
- * each of its DJs and event managers, and GET /v1/events/:id/drive-folder
- * says which folder it is, so the link opens it directly. Until a share has
+ * each of its DJs, Routines staff and event managers, and
+ * GET /v1/events/:id/drive-folder (deejaytools.drive-folder.read, which
+ * those roles hold) says which folder it is, so the link opens it directly. Until a share has
  * recorded the folder, or when the call is refused or fails, the link falls
  * back to Drive's "Shared with me", where the folder appears.
  *
  * Once the folder is known, each division's folder is listed with its own
- * link (GET /v1/events/:id/drive-folder/divisions), so a DJ can open one
+ * link (GET /v1/events/:id/drive-folder/divisions), so staff can open one
  * division and download it from Drive as a zip.
  */
 export default function DriveFolderSection({ event }: { event: ApiEvent }) {

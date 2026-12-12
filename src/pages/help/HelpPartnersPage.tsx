@@ -86,7 +86,8 @@ export default function HelpPartnersPage() {
             <strong className="text-foreground">Check-in:</strong> you can check in managed-partnership
             songs through the normal floor-trial form. The check-in is recorded against the managed
             partnership (leader &amp; follower names on the confirmation card and in the queue), not
-            as your personal couple entry. Withdraw from My Content if you need to leave the queue.
+            as your personal couple entry. Withdraw on the session page or My Content if you need to leave
+            the queue.
           </p>
         </HelpSection>
       </div>

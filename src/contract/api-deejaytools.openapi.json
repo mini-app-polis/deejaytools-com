@@ -485,7 +485,7 @@
           "events"
         ],
         "summary": "Update an event",
-        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs and event managers. An event manager may move the first and last day at most 30 days from the event's initial ones (403 past that); an admin may move them anywhere, and the dates an admin sets become the initial ones.",
+        "description": "Requires deejaytools.events.write on the event. season_year changes only when sent; moving start_date does not recompute it. A change that moves the event's Drive folder (its name or season) queues sharing the new folder with the event's DJs, Routines staff and event managers. An event manager may move the first and last day at most 30 days from the event's initial ones (403 past that); an admin may move them anywhere, and the dates an admin sets become the initial ones.",
         "operationId": "patch_event_v1_events__id__patch",
         "parameters": [
           {
@@ -584,7 +584,7 @@
           "events"
         ],
         "summary": "Delete an event",
-        "description": "Requires deejaytools.events.write on the event. Deletes its sessions with their check-ins, queues and runs, its song submissions, FX songs, run limits and staff roles (queueing the unshare of its Drive folder with its DJs and event managers), then queues the submissions' and FX songs' Drive copies for trashing.",
+        "description": "Requires deejaytools.events.write on the event. Deletes its sessions with their check-ins, queues and runs, its song submissions, FX songs, run limits and staff roles (queueing the unshare of its Drive folder with its DJs, Routines staff and event managers), then queues the submissions' and FX songs' Drive copies for trashing.",
         "operationId": "delete_event_v1_events__id__delete",
         "parameters": [
           {
@@ -837,7 +837,7 @@
           "event-staff"
         ],
         "summary": "An event's shared Drive folder",
-        "description": "The Drive folder the event's DJs and event managers are shared on, as recorded by the newest completed share. Both fields are null until a share has recorded one. Requires deejaytools.queue.read on the event: its DJs, event managers and admins.",
+        "description": "The Drive folder the event's DJs, Routines staff and event managers are shared on, as recorded by the newest completed share. Both fields are null until a share has recorded one. Requires deejaytools.drive-folder.read on the event: its DJs, Routines staff, event managers and admins.",
         "operationId": "get_drive_folder_v1_events__id__drive_folder_get",
         "parameters": [
           {
@@ -928,7 +928,7 @@
           "event-staff"
         ],
         "summary": "The division folders in an event's Drive folder",
-        "description": "The folders directly inside the event's shared Drive folder, one per division, by name, each with its Drive URL; empty until a share has recorded the folder. The event's FX folder is left out (GET /v1/events/{id}/fx lists it). Read from Drive on each call. Requires deejaytools.queue.read on the event: its DJs, event managers and admins.",
+        "description": "The folders directly inside the event's shared Drive folder, one per division, by name, each with its Drive URL; empty until a share has recorded the folder. The event's FX folder is left out (GET /v1/events/{id}/fx lists it). Read from Drive on each call. Requires deejaytools.drive-folder.read on the event: its DJs, Routines staff, event managers and admins.",
         "operationId": "list_drive_divisions_v1_events__id__drive_folder_divisions_get",
         "parameters": [
           {
@@ -1029,7 +1029,7 @@
           "event-staff"
         ],
         "summary": "The FX folder in an event's Drive folder",
-        "description": "The event's FX folder (ADR-0015), <event>/FX/, inside its shared Drive folder, so its DJs open every FX song at once. Both fields are null until the folder is shared and an FX song has been copied into it. Read from Drive on each call. Requires deejaytools.queue.read on the event: the people the folder is shared with (its DJs and event managers) and admins.",
+        "description": "The event's FX folder (ADR-0015), <event>/FX/, inside its shared Drive folder, so its DJs open every FX song at once. Both fields are null until the folder is shared and an FX song has been copied into it. Read from Drive on each call. Requires deejaytools.drive-folder.read on the event: the people the folder is shared with (its DJs, Routines staff and event managers) and admins.",
         "operationId": "get_fx_drive_folder_v1_events__id__drive_folder_fx_get",
         "parameters": [
           {
@@ -1163,13 +1163,14 @@
               "enum": [
                 "coordinator",
                 "dj",
+                "routines",
                 "event-manager"
               ],
               "type": "string",
-              "description": "coordinator, dj or event-manager.",
+              "description": "coordinator, dj, routines or event-manager.",
               "title": "Role"
             },
-            "description": "coordinator, dj or event-manager."
+            "description": "coordinator, dj, routines or event-manager."
           },
           {
             "name": "Authorization",
@@ -1289,13 +1290,14 @@
               "enum": [
                 "coordinator",
                 "dj",
+                "routines",
                 "event-manager"
               ],
               "type": "string",
-              "description": "coordinator, dj or event-manager.",
+              "description": "coordinator, dj, routines or event-manager.",
               "title": "Role"
             },
-            "description": "coordinator, dj or event-manager."
+            "description": "coordinator, dj, routines or event-manager."
           },
           {
             "name": "Authorization",
@@ -5044,7 +5046,7 @@
           "event-song-submissions"
         ],
         "summary": "Submit a song to an event",
-        "description": "Enters one of the caller's songs, or a live song shared with the caller as its linked partner, in an event, then queues its Drive copy (a failure to queue is reported, never answered). An entity may have one song per division per event; at The Open, Classic may split into prelims_only and finals_only; both partners of a shared song fill the same slot. The caller who submits it is the one who sees and withdraws the submission. Requires deejaytools.submissions.write.",
+        "description": "Enters one of the caller's songs, or a live song shared with the caller as its linked partner, in an event, then queues its Drive copy (a failure to queue is reported, never answered). An entity may have one song per division per event; at The Open, Classic may split into prelims_only and finals_only; both partners of a shared song fill the same slot. The caller who submits it is the one who sees and withdraws the submission. A taken slot is 409 ENTITY_SLOT_TAKEN, whose error.details.submission names the submission holding it (id, song_id, song_label) and can_replace: whether the caller submitted it. With replace true and can_replace, that submission is withdrawn and this one entered in one transaction (its Drive copy queued for trashing). Requires deejaytools.submissions.write.",
         "operationId": "create_submission_v1_event_song_submissions_post",
         "parameters": [
           {
@@ -5116,7 +5118,7 @@
             }
           },
           "409": {
-            "description": "Already submitted, or the entity's slot is taken.",
+            "description": "Already submitted, or the entity's slot is taken (ENTITY_SLOT_TAKEN, with details.submission).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5248,7 +5250,7 @@
           "fx"
         ],
         "summary": "The shared FX categories",
-        "description": "Every shared category, by name, each top-level one followed by its sub-categories (parent_id), with how many pool songs are directly in it. Requires deejaytools.fx.read through a role (an admin's) or on any event: every event's coordinators, DJs and event managers.",
+        "description": "Every shared category, by name, each top-level one followed by its sub-categories (parent_id), with how many pool songs are directly in it. Requires deejaytools.fx.read through a role (an admin's) or on any event: every event's coordinators, DJs, Routines staff and event managers.",
         "operationId": "list_categories_v1_fx_categories_get",
         "parameters": [
           {
@@ -6336,7 +6338,7 @@
           "fx"
         ],
         "summary": "An event's FX songs",
-        "description": "The pool songs added to the event and the songs uploaded for it only, by category then title, each with whether its copy is in the event's Drive folder yet and the folder it is in. Requires deejaytools.fx.read on the event: its coordinators, DJs, event managers and admins.",
+        "description": "The pool songs added to the event and the songs uploaded for it only, by category then title, each with whether its copy is in the event's Drive folder yet and the folder it is in. Requires deejaytools.fx.read on the event: its coordinators, DJs, Routines staff, event managers and admins.",
         "operationId": "list_event_fx_v1_events__id__fx_get",
         "parameters": [
           {
@@ -8154,7 +8156,7 @@
           "songs"
         ],
         "summary": "Upload one chunk of a song",
-        "description": "Chunked upload, multipart/form-data. Each chunk is staged; the final one is assembled, checked by its magic bytes and becomes a song, returned at once. An optional total_bytes, the size of the file picked, is checked against the assembled file on the final chunk: a mismatch is 400 and nothing is saved. Tagging, the Drive upload and the Drive fields follow in the background; the song is removed again if that fails and nothing references it yet. Requires deejaytools.songs.write; on_behalf_of_user_id also needs deejaytools.delegation.act: through a role (an admin's), or on the event event_id names (that event's DJ or event manager). submit_to_event=true (with on_behalf_of_user_id and event_id) also submits the song to that event in the same request, the dancer as submitter, refused with 409 ENTITY_SLOT_TAKEN before anything is saved when the slot is taken; its optional round (default prelims_and_finals) splits only for Classic at The Open, as POST /v1/event-song-submissions does.",
+        "description": "Chunked upload, multipart/form-data. Each chunk is staged; the final one is assembled, checked by its magic bytes and becomes a song, returned at once. An optional total_bytes, the size of the file picked, is checked against the assembled file on the final chunk: a mismatch is 400 and nothing is saved. Tagging, the Drive upload and the Drive fields follow in the background; the song is removed again if that fails and nothing references it yet. Requires deejaytools.songs.write; on_behalf_of_user_id also needs deejaytools.delegation.act: through a role (an admin's), or on the event event_id names (that event's Routines staff or event manager). submit_to_event=true (with on_behalf_of_user_id and event_id) also submits the song to that event in the same request, the dancer as submitter, refused with 409 ENTITY_SLOT_TAKEN (details.submission naming the slot's submission and can_replace) before anything is saved when the slot is taken, unless replace=true and the dancer submitted it: then it is withdrawn and the new song entered in the same transaction; its optional round (default prelims_and_finals) splits only for Classic at The Open, as POST /v1/event-song-submissions does.",
         "operationId": "upload_chunk_v1_songs_upload_chunk_post",
         "parameters": [
           {
@@ -8829,7 +8831,7 @@
           "events"
         ],
         "summary": "Set an event's divisions",
-        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, sessions, check-ins or runs; the message says which.",
+        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). The event's sessions follow: a division taken away goes from each of them, and one added comes to each as standard; a division kept keeps its state and limits. 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, check-ins or runs; the message says which.",
         "operationId": "put_event_divisions_v1_events__id__divisions_put",
         "parameters": [
           {
@@ -13497,6 +13499,21 @@
             "title": "Waveform Peaks",
             "description": "For an uploaded song: its waveform, to draw, computed when it was measured: DEEJAYTOOLS_WAVEFORM_PEAKS numbers (fewer for a very short file) from 0 to 1 in play order, each the loudest sample of one equal stretch of the song as a fraction of full scale, not normalised. Null when it has none yet (not checked, measured before waveforms were kept and not yet filled in, or unreadable), and on a Check a song answer."
           },
+          "waveform_rms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waveform Rms",
+            "description": "For an uploaded song: the body of its waveform, as many numbers as waveform_peaks, each the RMS level of the same stretch of the song from 0 to 1, linear as a fraction of full scale, not normalised and not in dB. Null when it has none yet (measured before RMS was kept and not yet redone, or unreadable), and on a Check a song answer."
+          },
           "recheck_after": {
             "anyOf": [
               {
@@ -13827,10 +13844,15 @@
             "title": "Division Name",
             "description": "Division name."
           },
-          "is_priority": {
-            "type": "boolean",
-            "title": "Is Priority",
-            "description": "Priority division."
+          "state": {
+            "type": "string",
+            "enum": [
+              "priority",
+              "standard",
+              "not_eligible"
+            ],
+            "title": "State",
+            "description": "The division's state in this session: priority, standard or not_eligible (its dancers cannot check in)."
           },
           "sort_order": {
             "type": "integer",
@@ -13847,7 +13869,7 @@
         "required": [
           "id",
           "division_name",
-          "is_priority",
+          "state",
           "sort_order",
           "priority_run_limit"
         ],
@@ -14820,10 +14842,11 @@
             "enum": [
               "coordinator",
               "dj",
+              "routines",
               "event-manager"
             ],
             "title": "Role",
-            "description": "coordinator, dj or event-manager."
+            "description": "coordinator, dj, routines or event-manager."
           }
         },
         "type": "object",
@@ -18978,10 +19001,11 @@
             "enum": [
               "coordinator",
               "dj",
+              "routines",
               "event-manager"
             ],
             "title": "Role",
-            "description": "coordinator, dj or event-manager."
+            "description": "coordinator, dj, routines or event-manager."
           },
           "email": {
             "type": "string",
@@ -19099,10 +19123,11 @@
             "enum": [
               "coordinator",
               "dj",
+              "routines",
               "event-manager"
             ],
             "title": "Role",
-            "description": "coordinator, dj or event-manager."
+            "description": "coordinator, dj, routines or event-manager."
           }
         },
         "type": "object",
@@ -21179,18 +21204,23 @@
             "title": "Division Name",
             "type": "string"
           },
-          "is_priority": {
+          "state": {
             "anyOf": [
               {
-                "type": "boolean"
+                "enum": [
+                  "priority",
+                  "standard",
+                  "not_eligible"
+                ],
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "description": "Priority division; default false.",
-            "title": "Is Priority"
+            "description": "The division's state in this session: priority, standard or not_eligible (its dancers cannot check in); default standard.",
+            "title": "State"
           },
           "sort_order": {
             "anyOf": [
@@ -21696,6 +21726,19 @@
             "default": null,
             "description": "Classic at The Open only. Default prelims_and_finals.",
             "title": "Round"
+          },
+          "replace": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Default false. True: when the entity's slot is taken by submissions the caller made, withdraw them and enter this song in the same transaction. A slot held by anyone else's submission (a partner's) stays 409 ENTITY_SLOT_TAKEN.",
+            "title": "Replace"
           }
         },
         "required": [

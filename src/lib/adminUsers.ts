@@ -11,7 +11,7 @@ export type EventRoles = { eventId: string; eventName: string; roles: EventStaff
 
 /**
  * A user's staff roles grouped by event, in the order the API gives them
- * (newest event first), each event's roles least to richest.
+ * (newest event first), each event's roles in the site's order.
  */
 export function rolesByEvent(user: Pick<ApiAdminUser, "staff_roles">): EventRoles[] {
   const byEvent = new Map<string, EventRoles>();
@@ -43,9 +43,9 @@ export type UserSort = { key: UserSortKey; direction: SortDirection };
 /** The table's order before any column is picked: as the API lists them, oldest account first. */
 export const DEFAULT_USER_SORT: UserSort = { key: "joined", direction: "asc" };
 
-/** The direction a column sorts in when first picked: counts and roles most first, text A to Z. */
+/** The direction a column sorts in when first picked: counts most first; text and roles A to Z. */
 export function firstDirection(key: UserSortKey): SortDirection {
-  return key === "name" || key === "email" || key === "joined" ? "asc" : "desc";
+  return key === "name" || key === "email" || key === "joined" || key === "roles" ? "asc" : "desc";
 }
 
 /** Picking a column: the same column flips its direction; another starts at its first direction. */
@@ -60,14 +60,19 @@ export function fullName(user: Pick<ApiAdminUser, "first_name" | "last_name">): 
 }
 
 /**
- * How much a user can do, for sorting by Roles: an admin above everyone,
- * then by their richest staff role on any event, then by how many events
- * they are on the staff of.
+ * Where a user goes when sorting by Roles, in display order, not rank:
+ * admins, then each staff role in the site's order (EVENT_STAFF_ROLES), by
+ * the first one the user holds, then users with no role.
  */
-function rolesWeight(user: ApiAdminUser): number {
-  const richest = Math.max(0, ...user.staff_roles.map((r) => EVENT_STAFF_ROLES.indexOf(r.role) + 1));
-  const events = new Set(user.staff_roles.map((r) => r.event_id)).size;
-  return (user.role === "admin" ? 10_000 : 0) + richest * 1_000 + events;
+function rolesGroup(user: ApiAdminUser): number {
+  if (user.role === "admin") return 0;
+  const held = user.staff_roles.map((r) => EVENT_STAFF_ROLES.indexOf(r.role));
+  return held.length > 0 ? 1 + Math.min(...held) : 1 + EVENT_STAFF_ROLES.length;
+}
+
+/** How many events a user is on the staff of. */
+function staffEventCount(user: ApiAdminUser): number {
+  return new Set(user.staff_roles.map((r) => r.event_id)).size;
 }
 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
@@ -86,7 +91,8 @@ function compareBy(key: UserSortKey, a: ApiAdminUser, b: ApiAdminUser): number {
     case "email":
       return text(a.email, b.email);
     case "roles":
-      return rolesWeight(a) - rolesWeight(b);
+      // Within a group, staff of more events first.
+      return rolesGroup(a) - rolesGroup(b) || staffEventCount(b) - staffEventCount(a);
     default:
       return a[key] - b[key];
   }
