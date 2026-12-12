@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { ApiError } from "@/api/client";
+import {
+  choiceDivisionLabel,
+  isCompleteChoice,
+  isOpenForSubmissions,
+  isRefusedAsAsked,
+  needsNoQuestions,
+  offersRoundChoice,
+  songSubmissionDefaults,
+  submissionBody,
+  submissionQuestions,
+  submissionRefusalMessage,
+} from "./eventSubmission";
+
+const RUNS = ["Classic", "Showcase", "Pro Showcase", "Other"];
+const BOTH = "prelims_and_finals" as const;
+
+describe("isOpenForSubmissions", () => {
+  it("takes songs until the event has finished", () => {
+    expect(isOpenForSubmissions({ status: "upcoming" })).toBe(true);
+    expect(isOpenForSubmissions({ status: "active" })).toBe(true);
+    expect(isOpenForSubmissions({ status: "completed" })).toBe(false);
+  });
+});
+
+describe("songSubmissionDefaults", () => {
+  it("takes the song's own division when the event runs it", () => {
+    expect(songSubmissionDefaults({ division: " Classic ", other_division: null }, RUNS)).toEqual({
+      division: "Classic",
+      otherDivision: "",
+      round: BOTH,
+    });
+  });
+
+  it("leaves the division to pick when the event doesn't run the song's, or the song has none", () => {
+    expect(songSubmissionDefaults({ division: "Masters", other_division: null }, RUNS).division).toBe("");
+    expect(songSubmissionDefaults({ division: null, other_division: null }, RUNS).division).toBe("");
+    expect(songSubmissionDefaults(undefined, RUNS).division).toBe("");
+  });
+
+  it("carries an Other song's typed division", () => {
+    expect(songSubmissionDefaults({ division: "Other", other_division: "Couples" }, RUNS)).toEqual({
+      division: "Other",
+      otherDivision: "Couples",
+      round: BOTH,
+    });
+  });
+});
+
+describe("offersRoundChoice", () => {
+  it("is Classic at The Open only", () => {
+    expect(offersRoundChoice("The Open 2026", "Classic")).toBe(true);
+    expect(offersRoundChoice("The Open 2026", "Showcase")).toBe(false);
+    expect(offersRoundChoice("Spring Classic", "Classic")).toBe(false);
+    expect(offersRoundChoice(null, "Classic")).toBe(false);
+  });
+});
+
+describe("submissionQuestions", () => {
+  it("asks nothing for a division the song fills in, outside The Open's Classic", () => {
+    const q = submissionQuestions({ division: "Classic", otherDivision: "", round: BOTH }, "Spring Classic");
+    expect(q).toEqual({ division: false, otherDivision: false, round: false });
+    expect(needsNoQuestions(q)).toBe(true);
+  });
+
+  it("asks for a missing division", () => {
+    const q = submissionQuestions({ division: "", otherDivision: "", round: BOTH }, "Spring Classic");
+    expect(q.division).toBe(true);
+    expect(needsNoQuestions(q)).toBe(false);
+  });
+
+  it("asks for Other's division when it isn't typed in", () => {
+    expect(submissionQuestions({ division: "Other", otherDivision: " ", round: BOTH }, "Spring").otherDivision).toBe(true);
+    expect(submissionQuestions({ division: "Other", otherDivision: "Couples", round: BOTH }, "Spring").otherDivision).toBe(
+      false
+    );
+  });
+
+  it("asks for the rounds of Classic at The Open", () => {
+    const q = submissionQuestions({ division: "Classic", otherDivision: "", round: BOTH }, "The Open 2026");
+    expect(q).toEqual({ division: false, otherDivision: false, round: true });
+    expect(needsNoQuestions(q)).toBe(false);
+  });
+});
+
+describe("isCompleteChoice", () => {
+  it("needs a division, typed in for Other", () => {
+    expect(isCompleteChoice({ division: "Classic", otherDivision: "", round: BOTH })).toBe(true);
+    expect(isCompleteChoice({ division: "", otherDivision: "", round: BOTH })).toBe(false);
+    expect(isCompleteChoice({ division: "Other", otherDivision: "", round: BOTH })).toBe(false);
+    expect(isCompleteChoice({ division: "Other", otherDivision: "Couples", round: BOTH })).toBe(true);
+  });
+});
+
+describe("submissionBody", () => {
+  const spring = { id: "ev-1", name: "Spring Classic" };
+  const open = { id: "ev-open", name: "The Open 2026" };
+
+  it("sends the division, and no round, for a regular event", () => {
+    expect(submissionBody(spring, "s1", { division: "Classic", otherDivision: "x", round: "finals_only" })).toEqual({
+      event_id: "ev-1",
+      song_id: "s1",
+      division: "Classic",
+    });
+  });
+
+  it("sends Other's division trimmed", () => {
+    expect(submissionBody(spring, "s1", { division: "Other", otherDivision: " Couples ", round: BOTH })).toEqual({
+      event_id: "ev-1",
+      song_id: "s1",
+      division: "Other",
+      other_division: "Couples",
+    });
+  });
+
+  it("sends the round for Classic at The Open only", () => {
+    expect(submissionBody(open, "s1", { division: "Classic", otherDivision: "", round: "prelims_only" })).toEqual({
+      event_id: "ev-open",
+      song_id: "s1",
+      division: "Classic",
+      round: "prelims_only",
+    });
+    expect(submissionBody(open, "s1", { division: "Showcase", otherDivision: "", round: "prelims_only" })).toEqual({
+      event_id: "ev-open",
+      song_id: "s1",
+      division: "Showcase",
+    });
+  });
+});
+
+describe("choiceDivisionLabel", () => {
+  it("names Other by its typed division", () => {
+    expect(choiceDivisionLabel({ division: "Other", otherDivision: " Couples ", round: BOTH })).toBe("Couples");
+    expect(choiceDivisionLabel({ division: "Classic", otherDivision: "", round: BOTH })).toBe("Classic");
+  });
+});
+
+describe("submission refusals", () => {
+  it("says a taken slot in the dancer's terms", () => {
+    const err = new ApiError("This entity already has a song submitted for Classic.", 409, "ENTITY_SLOT_TAKEN");
+    expect(submissionRefusalMessage(err, "Spring Classic", "Classic")).toBe(
+      "There's already a song in Classic at Spring Classic for this partnership. Remove it from the event before adding this one."
+    );
+    expect(isRefusedAsAsked(err)).toBe(false);
+  });
+
+  it("says a song already in the event", () => {
+    const err = new ApiError("That song is already submitted to this event.", 409, "conflict");
+    expect(submissionRefusalMessage(err, "Spring Classic", "Classic")).toBe(
+      "This song is already submitted to Spring Classic."
+    );
+  });
+
+  it("passes on the API's own words otherwise, and marks a refused division as asked wrongly", () => {
+    const err = new ApiError("This event doesn't run Masters. Choose one of its divisions.", 400, "BAD_REQUEST");
+    expect(submissionRefusalMessage(err, "Spring Classic", "Masters")).toBe(
+      "This event doesn't run Masters. Choose one of its divisions."
+    );
+    expect(isRefusedAsAsked(err)).toBe(true);
+  });
+
+  it("has words of its own for a failure with none", () => {
+    expect(submissionRefusalMessage(new Error(""), "Spring Classic", "Classic")).toBe(
+      "Couldn't submit the song to Spring Classic."
+    );
+    expect(submissionRefusalMessage("boom", "Spring Classic", "Classic")).toBe(
+      "Couldn't submit the song to Spring Classic."
+    );
+  });
+});

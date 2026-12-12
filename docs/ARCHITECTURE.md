@@ -111,6 +111,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `TimezoneOptions.tsx` | An event's timezones as a `<select>`'s options, for the admin Events page and `AddEventForm`; a zone not in the list is kept |
 | `import/` | `ReconcilePlanView`: what re-importing a whole list will do (unchanged, renamed, added, removed), with renames that can be turned into a remove and an add; shared by every import that reconciles against the stored list |
 | `SongUploadForm.tsx` | Chunked upload form (self + managed variants) |
+| `SongUploadedDialog.tsx`, `SubmitToEvents.tsx` | After an own upload: the audio check, then a Submit for each event open for submissions (§ After an own upload) |
 | `SpecialUploadForm.tsx` | Portal-specific upload (Teams/Cabaret/etc.) |
 | `SessionInfoHeader.tsx` | Session title + metadata block |
 | `SessionFormDialog.tsx` | The one create / edit session dialog (shared Radix dialog), for the admin Sessions page (`AdminSessionDialog`, with the event picker) and the staff portal's Sessions section (event fixed); saving refreshes `sessions.list`, `sessions.get` and `events.get` |
@@ -159,6 +160,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `sessionFormat.ts` | Session title and time formatting with optional IANA timezone |
 | `songLabel.ts` | A song's display label and version |
 | `songLength.ts` | A song's length as `m:ss` (`h:mm:ss` from an hour on), or null when the API has not read it |
+| `eventSubmission.ts` | Submitting a song to an event: which events take songs, the entry filled in from the song, what must be asked, the request body, refusals in a dancer's words |
 | `submittableSongs.ts` | Which of a user's songs may be submitted to an event |
 | `utils.ts` | `cn()` — `twMerge(clsx(...))` for class merging |
 | `zonedTime.ts` | Wall-clock ↔ epoch conversions in an IANA timezone (session editor) |
@@ -459,6 +461,8 @@ Built for slow mobile uplinks. DevTools' Slow 4G is about 400 kbps up (~50 KB/s)
 ### After an own upload: the audio check
 
 After a dancer's own upload (self, managed partnership, or a special division; never an upload on someone's behalf), the form shows a second stage, **Checking the audio…** (`AudioCheckProgress` in `UploadProgress.tsx`), while `useUploadAudioCheck` reads `GET /v1/songs/{id}` every 3 s until the song's `audio_check` is no longer `pending` (the API checks the song once its build finishes, whether anyone waits or not). Then `SongUploadedDialog` opens with the waveform and `AudioCheckResults` above the add-to-event choices. After two minutes, or on **Skip**, it opens anyway and says the results will appear on My Content. Leaving the page only stops the reads.
+
+The add-to-event choices are `SubmitToEvents`: every event open for submissions (`GET /v1/events`), the ones an exact registration reminder names first, each with a **Submit to** button that posts `POST /v1/event-song-submissions` from the dialog, with no page change, and confirms or shows the refusal in place. The entry is filled in from the song (`GET /v1/songs/{id}`) by the same helpers as the event submission page (`lib/eventSubmission.ts`); only a division the event does not run, Other's typed division, or the rounds of Classic at The Open are asked first, in place. The upload itself never submits anywhere. Registration reminders are read again when the dialog closes, so the list holds still while it is open.
 
 ### User-facing error strings (exact)
 

@@ -5,9 +5,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiGet = vi.fn();
+const apiPost = vi.fn();
 const apiClient = {
   get: apiGet,
-  post: vi.fn(),
+  post: apiPost,
   patch: vi.fn(),
   del: vi.fn(),
   postForm: vi.fn(),
@@ -528,13 +529,19 @@ describe("SongUploadForm — events", () => {
     expect(screen.queryByRole("dialog", { name: "Song uploaded" })).toBeNull();
   });
 
-  it("after uploading, opens a dialog offering the event the dancer is registered at, with the song picked", async () => {
+  it("after uploading, opens a dialog listing the event the dancer is registered at first, and submits the song there in one click", async () => {
     apiGet.mockImplementation((path: string) => {
       if (path === "/v1/partners") {
         return Promise.resolve([fx.partner({ id: "p1", first_name: "Alex", last_name: "Lee", partner_role: "leader" })]);
       }
       if (path === "/v1/auth/me") return Promise.resolve(fx.authMe({ id: "u1", first_name: "Alex", last_name: "Lee" }));
       if (path.startsWith("/v1/songs/")) return Promise.resolve(uploadedSong(path));
+      if (path === "/v1/events") {
+        return Promise.resolve([
+          fx.event({ id: "ev-8", name: "Maybe Me", start_date: "2026-03-01" }),
+          fx.event({ id: "ev-7", name: "Spring Classic", start_date: "2026-04-01" }),
+        ]);
+      }
       if (path === "/v1/registration-reminders") {
         return Promise.resolve([
           fx.registrationReminder({ event_id: "ev-7", event_name: "Spring Classic" }),
@@ -543,7 +550,9 @@ describe("SongUploadForm — events", () => {
       }
       return Promise.resolve([]);
     });
+    apiPost.mockResolvedValue(fx.eventSongSubmission({ event_id: "ev-7", song_id: "song-9", division: "Classic" }));
     uploadSongInChunks.mockResolvedValue(savedSong("song-9"));
+    const user = userEvent.setup();
     renderForm();
     await screen.findByLabelText(/audio file/i);
     chooseFile(audioFile());
@@ -554,15 +563,22 @@ describe("SongUploadForm — events", () => {
     expect(dialog).toHaveAccessibleDescription(
       "It isn't submitted to any event yet. Add it to each event you're competing at."
     );
-    expect(await within(dialog).findByRole("link", { name: "Add to Spring Classic" })).toHaveAttribute(
-      "href",
-      "/event-submissions/ev-7?song=song-9"
-    );
-    expect(within(dialog).queryByText(/Maybe Me/)).toBeNull();
-    expect(within(dialog).getByRole("link", { name: "Add to another event" })).toHaveAttribute(
-      "href",
-      "/event-submissions?song=song-9"
-    );
+    // The upload itself entered the song nowhere.
+    expect(apiPost).not.toHaveBeenCalled();
+    const registered = await within(dialog).findByRole("region", { name: "Registered events" });
+    const spring = within(registered).getByRole("group", { name: "Spring Classic" });
+    // A possible match is not listed as registered.
+    expect(within(registered).queryByText(/Maybe Me/)).toBeNull();
+    expect(within(dialog).getByRole("region", { name: "Other events" })).toHaveTextContent("Maybe Me");
+
+    await user.click(within(spring).getByRole("button", { name: "Submit to Spring Classic" }));
+    expect(await within(spring).findByRole("status")).toHaveTextContent("Submitted to Spring Classic in Classic.");
+    expect(apiPost).toHaveBeenCalledWith("/v1/event-song-submissions", {
+      event_id: "ev-7",
+      song_id: "song-9",
+      division: "Classic",
+    });
+    expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBe(dialog);
   });
 
   it("Upload another song closes the dialog and leaves the form reset", async () => {

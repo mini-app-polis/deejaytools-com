@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
+import { queryKey } from "@/api/queryKeys";
 import AudioCheckResults from "@/components/AudioCheckResults";
 import SongWaveform from "@/components/SongWaveform";
+import SubmitToEvents from "@/components/SubmitToEvents";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,21 +17,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AudioCheckProgress } from "@/components/UploadProgress";
+import { isOpenForSubmissions } from "@/lib/eventSubmission";
 import { songLabel } from "@/lib/songLabel";
 import type { ApiRegistrationReminder, ApiSong } from "@/schemas";
 
 const NO_REMINDERS: readonly ApiRegistrationReminder[] = [];
 
-/** An event's submission page, or the event picker, with the song to preselect. */
-function submissionHref(eventId: string | null, songId: string | null): string {
-  const path = eventId ? `/event-submissions/${eventId}` : "/event-submissions";
-  return songId ? `${path}?song=${encodeURIComponent(songId)}` : path;
+/** The event picker, with the song to preselect. */
+function pickerHref(songId: string | null): string {
+  return songId ? `/event-submissions?song=${encodeURIComponent(songId)}` : "/event-submissions";
 }
 
 export type SongUploadedDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The uploaded song, preselected on the submission page it links to. */
+  /** The uploaded song, the one its Submit buttons send. */
   songId: string | null;
   /** "managed" = the song is a managed partnership's, so the wording says "they". */
   variant: "self" | "managed";
@@ -72,10 +74,11 @@ function UploadedAudioCheck({ song }: { song: ApiSong | null }) {
 /**
  * After a dancer uploads a song: its audio check (or that it is still
  * running) and waveform, then that it is in My Content, not in any event yet.
- * Offers adding it to an event, with the song already picked there, or going
- * back to upload another. Upcoming events whose registration list names the
- * dancer (exact matches only) with no music in yet each get their own button;
- * a possible match is left to My Content to confirm.
+ * Every event open for submissions follows, those the dancer is registered at
+ * (exact matches only) first, each with its own Submit that enters the song
+ * there from the dialog (SubmitToEvents). Uploading itself enters it nowhere.
+ * Without a song to send, or an event to send it to, it links to the event
+ * picker instead.
  */
 export default function SongUploadedDialog({
   open,
@@ -86,18 +89,26 @@ export default function SongUploadedDialog({
   checking = false,
   onSkip,
 }: SongUploadedDialogProps) {
-  const query = useEndpointQuery(endpoints.registrationReminders.list, { enabled: open && !checking });
-  const reminders = query.data ?? NO_REMINDERS;
-  const events = useMemo(() => {
-    const byId = new Map<string, ApiRegistrationReminder>();
-    for (const r of reminders) {
-      if (r.match === "exact" && r.event_status === "upcoming" && !byId.has(r.event_id)) byId.set(r.event_id, r);
-    }
-    return [...byId.values()].sort((a, b) => a.event_start_date.localeCompare(b.event_start_date));
-  }, [reminders]);
+  const queryClient = useQueryClient();
+  const ready = open && !checking;
+  const remindersQuery = useEndpointQuery(endpoints.registrationReminders.list, { enabled: ready });
+  const eventsQuery = useEndpointQuery(endpoints.events.list, { enabled: ready && songId !== null });
+  // Null while loading, so the events are not reordered under the dancer;
+  // a failed read just leaves them unordered by registration.
+  const reminders = remindersQuery.data ?? (remindersQuery.error ? NO_REMINDERS : null);
+  const offersEvents = songId !== null && !!eventsQuery.data?.some(isOpenForSubmissions);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next || !checking) && onOpenChange(next)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && checking) return;
+        // A submit here can answer a registration with no music in yet; the
+        // list is read again once the dialog is done, so it holds still while open.
+        if (!next) void queryClient.invalidateQueries({ queryKey: queryKey(endpoints.registrationReminders.list) });
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-h-[85vh] overflow-y-auto" hideClose={checking}>
         <DialogHeader>
           <DialogTitle>Song uploaded</DialogTitle>
@@ -111,29 +122,16 @@ export default function SongUploadedDialog({
         ) : (
           <>
             <UploadedAudioCheck song={song} />
-            {events.length > 0 && (
-              <div className="space-y-2 text-sm">
-                <p>You&apos;re registered at {events.length === 1 ? "this event" : "these events"} with no song in yet:</p>
-                <ul className="flex flex-col gap-2">
-                  {events.map((r) => (
-                    <li key={r.event_id}>
-                      <Button asChild className="w-full">
-                        <Link to={submissionHref(r.event_id, songId)}>Add to {r.event_name}</Link>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {songId !== null && <SubmitToEvents key={songId} songId={songId} variant={variant} reminders={reminders} />}
             <DialogFooter>
               <DialogClose asChild>
                 <Button variant="ghost">Upload another song</Button>
               </DialogClose>
-              <Button asChild variant={events.length > 0 ? "outline" : "default"} className="w-full sm:w-auto">
-                <Link to={submissionHref(null, songId)}>
-                  {events.length > 0 ? "Add to another event" : "Choose an event"}
-                </Link>
-              </Button>
+              {!offersEvents && (
+                <Button asChild className="w-full sm:w-auto">
+                  <Link to={pickerHref(songId)}>Choose an event</Link>
+                </Button>
+              )}
             </DialogFooter>
           </>
         )}
