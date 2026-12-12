@@ -647,7 +647,7 @@ export const ApiAdminUserSchema = z.object({
       event_name: z.string(),
       event_start_date: z.string(),
       // Spelled out: EventStaffRoleSchema is declared further down this file.
-      role: z.enum(["coordinator", "dj", "event-manager"]),
+      role: z.enum(["coordinator", "dj", "routines", "event-manager"]),
     })
   ),
 });
@@ -668,10 +668,11 @@ export const ApiTestInjectionSchema = z.object({
 export type ApiTestInjection = z.infer<typeof ApiTestInjectionSchema>;
 
 /**
- * Per-event staff roles. Each is held on one event, never globally; a person
- * with several on one event gets the richest one's portal.
+ * Per-event staff roles. Each is held on one event, never globally. The DJ
+ * plays the music; Routines runs the floor trials; one person may hold both
+ * on one event (see lib/eventRoles for which portals that opens).
  */
-export const EVENT_STAFF_ROLES = ["coordinator", "dj", "event-manager"] as const;
+export const EVENT_STAFF_ROLES = ["coordinator", "dj", "routines", "event-manager"] as const;
 export const EventStaffRoleSchema = z.enum(EVENT_STAFF_ROLES);
 export type EventStaffRole = z.infer<typeof EventStaffRoleSchema>;
 

@@ -1450,6 +1450,60 @@ describe("contract", () => {
     expect(await ledger.hit(endpoints.events.myDjSongs, ev)).toEqual([]);
   });
 
+  // The DJ plays the music and Routines runs the floor trials: each role
+  // reaches its own routes on the event and not the other's, and one person
+  // may hold both. The site gates its menus on the same split.
+  it("the DJ and Routines roles split the music from the floor trials", async () => {
+    const eventId = state.eventId!;
+    const sessionId = state.sessionId!;
+    const as = staff!.client;
+    const grant = (r: "dj" | "routines") => ({ params: { id: eventId, userId: staffId, role: r } });
+    const ev = { params: { id: eventId } };
+    const runsOfEvent = { params: { query: `event_id=${encodeURIComponent(eventId)}` } };
+
+    await ledger.hit(endpoints.events.grantStaff, grant("dj"));
+    try {
+      // The DJ: the music, its FX, the lists to read and their own songs.
+      await call(as, endpoints.events.driveFolder, ev);
+      await call(as, endpoints.events.fx, ev);
+      await call(as, endpoints.events.songSubmissions, ev);
+      await call(as, endpoints.events.myDjSongs, ev);
+      // No floor trials.
+      await expectForbidden(call(as, endpoints.queue.priority, { params: { sessionId } }));
+      await expectForbidden(call(as, endpoints.runs.list, runsOfEvent));
+
+      const granted = await ledger.hit(endpoints.events.grantStaff, grant("routines"));
+      expect(granted).toMatchObject({ event_id: eventId, user_id: staffId, role: "routines" });
+      try {
+        const roles = (await call(as, endpoints.auth.me)).event_roles.filter((r) => r.event_id === eventId);
+        expect(roles.map((r) => r.role).sort()).toEqual(["dj", "routines"]);
+        const list = await ledger.hit(endpoints.events.staff, ev);
+        expect(list.filter((x) => x.user_id === staffId).map((x) => x.role).sort()).toEqual(["dj", "routines"]);
+        // Both roles' routes, while both are held.
+        await call(as, endpoints.queue.priority, { params: { sessionId } });
+        await call(as, endpoints.runs.list, runsOfEvent);
+        await call(as, endpoints.events.myDjSongs, ev);
+      } finally {
+        await ledger.hit(endpoints.events.revokeStaff, grant("routines"));
+      }
+    } finally {
+      await ledger.hit(endpoints.events.revokeStaff, grant("dj"));
+    }
+
+    // Routines alone: the floor trials and the music to read, not the DJ's songs.
+    await ledger.hit(endpoints.events.grantStaff, grant("routines"));
+    try {
+      await call(as, endpoints.queue.priority, { params: { sessionId } });
+      await call(as, endpoints.runs.list, runsOfEvent);
+      await call(as, endpoints.events.driveFolder, ev);
+      await call(as, endpoints.events.fx, ev);
+      await expectForbidden(call(as, endpoints.events.myDjSongs, ev));
+    } finally {
+      await ledger.hit(endpoints.events.revokeStaff, grant("routines"));
+    }
+    expect((await call(as, endpoints.auth.me)).event_roles.some((r) => r.event_id === eventId)).toBe(false);
+  });
+
   it("queue", async () => {
     const sessionId = state.sessionId!;
     for (const n of [1, 2, 3]) {

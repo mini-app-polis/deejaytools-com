@@ -6,7 +6,7 @@ import ManagerGuideSection from "@/components/manager/ManagerGuideSection";
 /**
  * The guide for event staff, at /guide: setting up a new event, then running
  * its floor trials. Linked from the Event staff bar for every staff role
- * (coordinator, DJ, event manager), not from the Admin bar, and from a new
+ * (coordinator, DJ, Routines, event manager), not from the Admin bar, and from a new
  * event's next steps. Signed-in only; the guide itself is reading, so it is
  * not gated on a role.
  */

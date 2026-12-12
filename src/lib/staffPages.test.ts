@@ -9,12 +9,43 @@ describe("staffPages", () => {
     { event_id: "fling", role: "coordinator" as const },
   ];
 
-  it("names the roles held, least to richest", () => {
+  it("names the roles held, in the site's order", () => {
     expect(rolesHeld(roles)).toEqual(["coordinator", "dj"]);
+    expect(rolesHeld([...roles, { event_id: "open", role: "routines" }])).toEqual(["coordinator", "dj", "routines"]);
   });
 
   it("lists the pages any held role opens, in the richest portal's order", () => {
-    expect(staffPagesFor(roles).map((p) => p.slug)).toEqual([
+    expect(staffPagesFor(roles).map((p) => p.slug)).toEqual(["registrations", "submissions", "music", "dj-songs"]);
+    expect(staffPagesFor([{ event_id: "open", role: "routines" }]).map((p) => p.slug)).toEqual([
+      "queue",
+      "sessions",
+      "runs",
+      "checkin-for",
+      "upload-for",
+      "registrations",
+      "submissions",
+      "music",
+    ]);
+    expect(staffPagesFor([])).toEqual([]);
+  });
+
+  it("lists one role's pages in its portal's order", () => {
+    expect(staffPagesForRole("coordinator").map((p) => p.slug)).toEqual(["registrations", "submissions"]);
+    // The DJ plays the music: no floor-trial pages.
+    expect(staffPagesForRole("dj").map((p) => p.slug)).toEqual(["music", "dj-songs", "registrations", "submissions"]);
+    // Routines runs the floor trials: no Music Reporting.
+    expect(staffPagesForRole("routines").map((p) => p.slug)).toEqual([
+      "queue",
+      "sessions",
+      "runs",
+      "checkin-for",
+      "upload-for",
+      "registrations",
+      "submissions",
+      "music",
+    ]);
+    // The event manager keeps every page.
+    expect(staffPagesForRole("event-manager").map((p) => p.slug)).toEqual([
       "queue",
       "sessions",
       "runs",
@@ -24,12 +55,10 @@ describe("staffPages", () => {
       "submissions",
       "music",
       "dj-songs",
+      "all-dj-songs",
+      "event",
+      "staff",
     ]);
-    expect(staffPagesFor([])).toEqual([]);
-  });
-
-  it("lists one role's pages in its portal's order", () => {
-    expect(staffPagesForRole("coordinator").map((p) => p.slug)).toEqual(["registrations", "submissions"]);
   });
 
   it("picks the bar's role: the chosen one when held, else the fallback when held, else the User view", () => {
@@ -43,9 +72,14 @@ describe("staffPages", () => {
     expect(staffBarRole([], "dj")).toBeNull();
   });
 
-  it("offers a page on each event whose richest role has it", () => {
+  it("offers a page on each event where a role held has it", () => {
     expect(eventsForStaffPage(roles, "registrations")).toEqual(["open", "dcsx", "fling"]);
-    expect(eventsForStaffPage(roles, "queue")).toEqual(["open", "dcsx"]);
+    expect(eventsForStaffPage(roles, "dj-songs")).toEqual(["open", "dcsx"]);
+    // The queue is Routines': a DJ does not get it.
+    expect(eventsForStaffPage(roles, "queue")).toEqual([]);
+    const both = [...roles, { event_id: "dcsx", role: "routines" as const }];
+    expect(eventsForStaffPage(both, "queue")).toEqual(["dcsx"]);
+    expect(eventsForStaffPage(both, "dj-songs")).toEqual(["open", "dcsx"]);
     expect(eventsForStaffPage(roles, "staff")).toEqual([]);
   });
 

@@ -215,7 +215,7 @@ test("the main pages pass an automated accessibility scan", async ({ page }) => 
 test("the staff portals pass an automated accessibility scan", async ({ page }) => {
   test.setTimeout(300_000);
   const base = `/events/${encodeURIComponent(eventId!)}`;
-  // Event manager admits the coordinator and DJ portals too. The grant
+  // Event manager admits the coordinator, DJ and Routines portals too. The grant
   // queues a share of the event's Drive folder: revoked below, the share
   // finds the role gone and does nothing.
   const grant = `/v1/events/${eventId}/staff/${staffUserId}/event-manager`;
@@ -226,8 +226,9 @@ test("the staff portals pass an automated accessibility scan", async ({ page }) 
     await scan("/my-events", h1);
     await scan(`${base}/coordinator`, h1);
     await scan(`${base}/dj`, h1);
+    await scan(`${base}/routines`, h1);
     // Every section of the manage portal, as its own section menu lists
-    // them: the DJ and coordinator sections are among them.
+    // them: the DJ, Routines and coordinator sections are among them.
     await page.goto(`${base}/manage`);
     const menu = page.getByRole("navigation", { name: "Event manager sections" });
     await expect(menu.getByRole("link").first()).toBeVisible();

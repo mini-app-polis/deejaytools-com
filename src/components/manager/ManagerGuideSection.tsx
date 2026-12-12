@@ -17,7 +17,7 @@ export default function ManagerGuideSection() {
       <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
         <p className="text-foreground font-medium">Floor trial operations guide</p>
         <p className="text-muted-foreground mt-1">
-          For event staff — coordinators, DJs and event managers — and whoever runs the booth.
+          For event staff — coordinators, DJs, Routines and event managers — and whoever runs the booth.
           Staff open their tools from the Event staff bar, picking the event on each page; the
           links below into Admin screens open for admins only.
         </p>
@@ -260,7 +260,7 @@ export default function ManagerGuideSection() {
             <Link to="/admin/events">Events</Link> — <strong>Managers</strong> on an event&apos;s
             row grants or revokes its event managers. Pick anyone by name or email; they get the
             event&apos;s manager portal under My events. An event can have 3. Its event managers add
-            each other, coordinators and DJs themselves; only an admin removes an event manager.
+            each other, coordinators, DJs and Routines themselves; only an admin removes an event manager.
           </li>
           <li>
             <Link to="/admin/sessions">Sessions</Link> — set any session&apos;s status: pick it in

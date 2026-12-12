@@ -30,6 +30,8 @@ const event = fx.event({ id: "ev-1", name: "Winter Ball", season_year: "2026" })
 const staff = [
   fx.eventStaff({ user_id: "user_m", role: "event-manager", email: "m@example.com", first_name: "Mia", last_name: "Lane" }),
   fx.eventStaff({ user_id: "user_d", role: "dj", email: "d@example.com", first_name: "Dee", last_name: "Jay" }),
+  // One person may hold both the DJ and the Routines role on one event.
+  fx.eventStaff({ user_id: "user_d", role: "routines", email: "d@example.com", first_name: "Dee", last_name: "Jay" }),
   fx.eventStaff({ user_id: "user_c", role: "coordinator", email: "c@example.com" }),
 ];
 
@@ -101,11 +103,13 @@ describe("EventManagerPortalPage", () => {
     expect(await screen.findByText("my events page")).toBeInTheDocument();
   });
 
-  it("lists the staff and offers revoke for coordinator and DJ only", async () => {
+  it("lists the staff and offers revoke for coordinator, DJ and Routines only", async () => {
     renderAt("staff");
     expect(await screen.findByText("Mia Lane")).toBeInTheDocument();
-    expect(screen.getByText("Dee Jay")).toBeInTheDocument();
+    expect(screen.getAllByText("Dee Jay")).toHaveLength(2);
+    expect(screen.getByText(/^Routines · d@example.com/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Dee Jay as DJ" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Dee Jay as Routines" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove c@example.com as Coordinator" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove Mia Lane/ })).toBeNull();
   });
@@ -114,7 +118,17 @@ describe("EventManagerPortalPage", () => {
     renderAt("staff");
     const roles = await screen.findByRole("radiogroup", { name: "Role" });
     const options = within(roles).getAllByRole("radio").map((r) => r.textContent);
-    expect(options).toEqual(["Coordinator", "DJ", "Event manager"]);
+    expect(options).toEqual(["Coordinator", "DJ", "Routines", "Event manager"]);
+  });
+
+  it("grants Routines through PUT /v1/events/:id/staff/:userId/routines", async () => {
+    apiPut.mockResolvedValue(fx.eventStaff({ user_id: "user_new", role: "routines", email: "n@example.com" }));
+    renderAt("staff");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Person" }), { target: { value: "nia" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Nia New" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Routines" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to staff" }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith("/v1/events/ev-1/staff/user_new/routines", undefined));
   });
 
   it("grants a role through PUT /v1/events/:id/staff/:userId/:role", async () => {
@@ -164,6 +178,15 @@ describe("EventManagerPortalPage", () => {
     await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/events/ev-1/staff/user_d/dj"));
     await waitFor(() => expect(screen.queryByText("Dee Jay")).toBeNull());
     expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
+  });
+
+  it("lists someone who is both DJ and Routines once per role, each removable on its own", async () => {
+    apiDel.mockResolvedValue({ deleted: true });
+    renderAt("staff");
+    expect(await screen.findByRole("button", { name: "Remove Dee Jay as DJ" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Dee Jay as Routines" }));
+    await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/events/ev-1/staff/user_d/routines"));
+    expect(apiDel).not.toHaveBeenCalledWith("/v1/events/ev-1/staff/user_d/dj");
   });
 
   it("links the Drive folder section straight to the event's folder", async () => {

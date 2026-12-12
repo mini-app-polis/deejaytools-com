@@ -10,7 +10,8 @@ import { EVENT_ROLE_LABELS, eventPortalPath } from "@/lib/eventRoles";
 
 /**
  * The events the caller is on the staff of, each linking to the portal of
- * the richest role they hold there.
+ * each role they open there: the event manager's alone, which has
+ * everything, or the DJ's and Routines' side by side.
  */
 export default function MyEventsPage() {
   const { me, eventRoles, loading: meLoading, error, reload } = useAuthMe();
@@ -42,7 +43,7 @@ export default function MyEventsPage() {
           {items.map((s) => (
             // The shared card (LinkCard), as on the events and Floor Trials pages.
             <LinkCard
-              key={s.eventId}
+              key={`${s.eventId}:${s.role}`}
               to={eventPortalPath(s.eventId, s.role)}
               badges={
                 <Badge variant="outline" className="border-primary/40 text-primary">

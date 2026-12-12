@@ -20,7 +20,7 @@ import type { ApiEvent } from "@/schemas";
 /** What each portal section renders, by slug. */
 const RENDER: Record<string, PortalSection["render"]> = {
   // The registration list: its coordinator and event manager keep it, its
-  // DJ reads it; the admin's notes on it stay with the admin.
+  // DJ and Routines read it; the admin's notes on it stay with the admin.
   registrations: (event) => <RegistrationsPanel event={event} showNotes={false} />,
   submissions: (event) => <EventSubmissionsSection event={event} />,
   queue: (event) => <LiveQueueSection event={event} />,
@@ -29,7 +29,7 @@ const RENDER: Record<string, PortalSection["render"]> = {
   "checkin-for": (event) => <CheckinForSection event={event} />,
   "upload-for": (event) => <UploadForSection event={event} />,
   // Where the event's music is in Drive, then its FX from the shared pool:
-  // its DJs read the FX, its event managers change them.
+  // its DJs and Routines read the FX, its event managers change them.
   music: (event) => (
     <div className="space-y-4">
       <DriveFolderSection event={event} />
@@ -57,11 +57,15 @@ function sections(role: keyof typeof PORTAL_SECTION_LINKS): PortalSection[] {
 /** The coordinator portal: the event's registration list, and its entries, read-only. */
 export const COORDINATOR_SECTIONS: PortalSection[] = sections("coordinator");
 
-/** The DJ portal: running the event's floor trials and its music, plus the coordinator's sections. */
+/** The DJ portal: the event's music and the DJ's own planned songs, plus the coordinator's sections. */
 export const DJ_SECTIONS: PortalSection[] = sections("dj");
 
+/** The Routines portal: running the event's floor trials, its music to read, plus the coordinator's sections. */
+export const ROUTINES_SECTIONS: PortalSection[] = sections("routines");
+
 /**
- * The event-manager portal: everything the DJ has, plus the event itself and
- * its staff. Every section there is, so the staff pages render from it too.
+ * The event-manager portal: everything the DJ and Routines have, plus every
+ * DJ's songs, the event itself and its staff. Every section there is, so the
+ * staff pages render from it too.
  */
 export const EVENT_MANAGER_SECTIONS: PortalSection[] = sections("event-manager");

@@ -40,6 +40,7 @@ const AdminPage = lazyPage(() => import("./AdminPage"));
 const ManagerPage = lazyPage(() => import("./ManagerPage"));
 const CoordinatorPortalPage = lazyPage(() => import("./CoordinatorPortalPage"));
 const DjPortalPage = lazyPage(() => import("./DjPortalPage"));
+const RoutinesPortalPage = lazyPage(() => import("./RoutinesPortalPage"));
 const EventManagerPortalPage = lazyPage(() => import("./EventManagerPortalPage"));
 const StaffSectionPage = lazyPage(() => import("./StaffSectionPage"));
 const GuidePage = lazyPage(() => import("./GuidePage"));
@@ -201,9 +202,10 @@ export default function App() {
           <Route path="events/:id" element={<EventDetailPage />} />
 
           {/* Per-event staff portals. Each guard admits the role it names,
-              or a richer one, held on the event in the URL; the API checks
-              every call again against the same event. "My events" lists
-              the caller's events, each linking to its richest portal. */}
+              or one that covers it (lib/eventRoles), held on the event in
+              the URL; the API checks every call again against the same
+              event. "My events" lists the caller's events, each linking to
+              the portal of each role held there. */}
           <Route
             path="my-events"
             element={
@@ -288,6 +290,26 @@ export default function App() {
               <EventRoleGuard role="dj">
                 <Lazy>
                   <DjPortalPage />
+                </Lazy>
+              </EventRoleGuard>
+            }
+          />
+          <Route
+            path="events/:eventId/routines"
+            element={
+              <EventRoleGuard role="routines">
+                <Lazy>
+                  <RoutinesPortalPage />
+                </Lazy>
+              </EventRoleGuard>
+            }
+          />
+          <Route
+            path="events/:eventId/routines/:section"
+            element={
+              <EventRoleGuard role="routines">
+                <Lazy>
+                  <RoutinesPortalPage />
                 </Lazy>
               </EventRoleGuard>
             }

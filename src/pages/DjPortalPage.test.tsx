@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
@@ -79,7 +79,10 @@ beforeEach(() => {
 });
 
 describe("DjPortalPage", () => {
-  it("lands on the live queue from the bare portal URL and shows the DJ sections", async () => {
+  it("lands on Music from the bare portal URL and shows the DJ sections, none of the floor trials", async () => {
+    apiGet.mockImplementation((path: string) =>
+      path === "/v1/events/ev-1/fx" ? Promise.resolve([]) : routeGet(path)
+    );
     renderWithQueryClient(
       <MemoryRouter initialEntries={["/events/ev-1/dj"]}>
         <Routes>
@@ -88,42 +91,28 @@ describe("DjPortalPage", () => {
         </Routes>
       </MemoryRouter>
     );
-    expect(await screen.findByText("Fall Fling")).toBeInTheDocument();
-    const nav = screen.getByRole("navigation", { name: "DJ sections" });
-    for (const label of ["Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Submissions", "Music"]) {
+    const nav = await screen.findByRole("navigation", { name: "DJ sections" });
+    for (const label of ["Music", "My DJ songs", "Registrations", "Submissions"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
-    // The DJ portal has no event editing or staff list.
-    expect(within(nav).queryByRole("link", { name: "Staff" })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: "Event" })).toBeNull();
-    expect(await screen.findByText("Ada & Bob")).toBeInTheDocument();
-  });
-
-  it("runs the live queue's actions through the queue routes", async () => {
-    apiPost.mockResolvedValue({ completed: true });
-    renderAt("queue");
-    expect(await screen.findByText("Ada & Bob")).toBeInTheDocument();
-    expect(apiGet).toHaveBeenCalledWith("/v1/queue/s-1/priority");
-    fireEvent.click(screen.getByRole("button", { name: "Run complete" }));
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/v1/queue/complete", { queueEntryId: "qe-1" }));
-    apiPost.mockResolvedValue({ withdrawn: true });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Withdraw" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Withdraw" }));
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/v1/queue/withdraw", { queueEntryId: "qe-1" }));
-    expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
-  });
-
-  it("shows the event's sessions without letting the DJ change them", async () => {
-    renderAt("sessions");
-    expect(await screen.findByText(/event manager sets up and changes/i)).toBeInTheDocument();
-    for (const name of ["New session", "Edit", "Delete"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Music" })).toHaveAttribute("aria-current", "page");
+    // The floor trials are Routines': no queue, sessions, runs or acting for a dancer.
+    for (const label of ["Live queue", "Sessions", "Run history", "Check in for", "Upload for", "Staff", "Event", "All DJ songs"]) {
+      expect(within(nav).queryByRole("link", { name: label })).toBeNull();
     }
-    expect(screen.queryByRole("combobox", { name: /^Status of/ })).toBeNull();
-    expect(apiPost).not.toHaveBeenCalled();
-    expect(apiPatch).not.toHaveBeenCalled();
-    expect(apiDel).not.toHaveBeenCalled();
+    expect(await screen.findByText("Event music in Google Drive")).toBeInTheDocument();
+    // A DJ holds no queue or runs scope: the portal never asks for either.
+    expect(allPaths().some((p) => p.startsWith("/v1/queue") || p.startsWith("/v1/runs"))).toBe(false);
+  });
+
+  it("sends a floor-trial section's old URL to the DJ's first section, without calling the queue", async () => {
+    apiGet.mockImplementation((path: string) =>
+      path === "/v1/events/ev-1/fx" ? Promise.resolve([]) : routeGet(path)
+    );
+    renderAt("queue");
+    const nav = await screen.findByRole("navigation", { name: "DJ sections" });
+    await waitFor(() => expect(within(nav).getByRole("link", { name: "Music" })).toHaveAttribute("aria-current", "page"));
+    expect(allPaths().some((p) => p.startsWith("/v1/queue") || p.startsWith("/v1/runs"))).toBe(false);
   });
 
   it("shows the registration list without letting the DJ change it", async () => {
@@ -131,48 +120,6 @@ describe("DjPortalPage", () => {
     expect(await screen.findByText(/coordinator or event manager imports it/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-
-  it("reads run history filtered to this event, never unfiltered", async () => {
-    renderAt("runs");
-    expect(await screen.findByText("Cy & Di")).toBeInTheDocument();
-    const runCalls = apiGet.mock.calls.map(([p]) => String(p)).filter((p) => p.startsWith("/v1/runs"));
-    expect(runCalls.length).toBeGreaterThan(0);
-    for (const p of runCalls) expect(p).toMatch(/[?&](event_id=ev-1|session_id=)/);
-  });
-
-  it("checks a dancer in on their behalf", async () => {
-    apiPost.mockResolvedValue(fx.checkinCreated({ sessionId: "s-1" }));
-    renderAt("checkin-for");
-    // The dancer is the picked song's owner: there is nobody to pick or type.
-    expect(screen.queryByRole("combobox", { name: "Dancer" })).toBeNull();
-    fireEvent.click(await screen.findByRole("radio", { name: /^Ada & Bob/ }));
-    // Pick the one open session (its title is a date and time).
-    const session = within(screen.getByRole("radiogroup", { name: "Session" })).getAllByRole("radio")[0]!;
-    fireEvent.click(session);
-    fireEvent.click(screen.getByRole("radio", { name: "Classic" }));
-    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
-    await waitFor(() =>
-      expect(apiPost).toHaveBeenCalledWith("/v1/checkins", {
-        sessionId: "s-1",
-        songId: "song-9",
-        divisionName: "Classic",
-        on_behalf_of_user_id: "user_42",
-      })
-    );
-    expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
-  });
-
-  it("picks the dancer before showing the upload form", async () => {
-    renderAt("upload-for");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Dancer" }), { target: { value: "ada" } });
-    fireEvent.click(await screen.findByRole("option", { name: /^Ada Lovelace/ }));
-    expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/people?q=ada");
-    expect(await screen.findByText("Upload for: Ada Lovelace")).toBeInTheDocument();
-    expect(await screen.findByRole("radio", { name: "Bob Byron" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "No partner" })).toBeInTheDocument();
-    expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/people/user_42/partners");
-    expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
   });
 
   it.each(["drive", "fx"])("sends the old %s section to Music, with the Drive folder and the FX", async (old) => {

@@ -391,6 +391,7 @@ describe("LiveQueueSection", () => {
 
   it.each([
     ["dj", true],
+    ["routines", true],
     ["event-manager", false],
     ["coordinator", false],
   ])("shows the processed filename under the song label to a %s: %s", async (role, shown) => {

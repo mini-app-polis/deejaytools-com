@@ -23,7 +23,7 @@ const LINK_CLASS = "font-medium text-primary hover:underline";
  * The event's FX music: the songs its event managers picked from the shared
  * FX pool, and those they uploaded for this event only. Each is written,
  * tagged, into the event's Drive folder under FX/<category>/, which is
- * shared with the event's DJs and event managers, so they download it as
+ * shared with the event's DJs, Routines staff and event managers, so they download it as
  * they do the routines. Its event managers (and admins) add songs from the
  * pool, upload the event's own, and remove them here.
  */

@@ -28,7 +28,7 @@ import type { ApiEvent, ApiZonedSession } from "@/schemas";
  * delete. The same form as the admin Sessions page, with the event fixed, so
  * every call names a session of this event (or, on create, this event's id)
  * and the API decides it against the event. Only the event manager (and an
- * admin) changes sessions; anyone else, its DJ among them, sees them only.
+ * admin) changes sessions; anyone else, its Routines staff among them, sees them only.
  */
 export default function EventSessionsSection({ event }: { event: ApiEvent }) {
   const tz = event.timezone;

@@ -17,7 +17,7 @@ import type { EventStaffRole } from "@/schemas";
 export type ViewAsRole = EventStaffRole | "dancer";
 export type ViewAs = { role: ViewAsRole };
 
-export const VIEW_AS_ROLES: readonly ViewAsRole[] = ["coordinator", "dj", "event-manager", "dancer"];
+export const VIEW_AS_ROLES: readonly ViewAsRole[] = ["coordinator", "dj", "routines", "event-manager", "dancer"];
 
 const STORAGE_KEY = "deejaytools.viewAs";
 

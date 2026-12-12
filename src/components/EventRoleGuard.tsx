@@ -7,7 +7,7 @@ import type { EventStaffRole } from "@/schemas";
 
 /**
  * Gate around a per-event staff portal. Renders the route only when the
- * caller holds `role`, or a richer one, on the event in the `:eventId`
+ * caller holds `role`, or a role that covers it (lib/eventRoles), on the event in the `:eventId`
  * path segment, or is an admin, who may open any event's portals to see
  * them as that role would; anyone else is sent to the landing page, as
  * AdminGuard does.

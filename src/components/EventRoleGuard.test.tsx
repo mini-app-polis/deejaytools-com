@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-type Role = "coordinator" | "dj" | "event-manager";
+type Role = "coordinator" | "dj" | "routines" | "event-manager";
 
 // Drive useAuthMe via mutable values per test.
 let mockState = {
@@ -42,6 +42,14 @@ function renderAt(path: string) {
           element={
             <EventRoleGuard role="dj">
               <p>dj portal</p>
+            </EventRoleGuard>
+          }
+        />
+        <Route
+          path="/events/:eventId/routines/:section"
+          element={
+            <EventRoleGuard role="routines">
+              <p>routines portal</p>
             </EventRoleGuard>
           }
         />
@@ -149,6 +157,45 @@ describe("EventRoleGuard", () => {
       signedIn([{ event_id: "ev-2", role: "dj" }]);
       renderAt("/events/ev-1/dj/queue");
       expect(screen.getByText("landing page")).toBeInTheDocument();
+    });
+  });
+
+  describe("DJ and Routines portals, each for its own role", () => {
+    it("lets Routines into the Routines portal and the coordinator's, never the DJ's", () => {
+      signedIn([{ event_id: "ev-1", role: "routines" }]);
+      const { unmount } = renderAt("/events/ev-1/routines/queue");
+      expect(screen.getByText("routines portal")).toBeInTheDocument();
+      unmount();
+      const second = renderAt("/events/ev-1/coordinator");
+      expect(screen.getByText("coordinator portal")).toBeInTheDocument();
+      second.unmount();
+      renderAt("/events/ev-1/dj/music");
+      expect(screen.getByText("landing page")).toBeInTheDocument();
+    });
+
+    it("keeps a DJ out of the Routines portal", () => {
+      signedIn([{ event_id: "ev-1", role: "dj" }]);
+      renderAt("/events/ev-1/routines/queue");
+      expect(screen.queryByText("routines portal")).toBeNull();
+      expect(screen.getByText("landing page")).toBeInTheDocument();
+    });
+
+    it("lets someone who is both into both", () => {
+      signedIn([
+        { event_id: "ev-1", role: "dj" },
+        { event_id: "ev-1", role: "routines" },
+      ]);
+      const { unmount } = renderAt("/events/ev-1/routines/queue");
+      expect(screen.getByText("routines portal")).toBeInTheDocument();
+      unmount();
+      renderAt("/events/ev-1/dj/music");
+      expect(screen.getByText("dj portal")).toBeInTheDocument();
+    });
+
+    it("lets the event manager into the Routines portal", () => {
+      signedIn([{ event_id: "ev-1", role: "event-manager" }]);
+      renderAt("/events/ev-1/routines/queue");
+      expect(screen.getByText("routines portal")).toBeInTheDocument();
     });
   });
 

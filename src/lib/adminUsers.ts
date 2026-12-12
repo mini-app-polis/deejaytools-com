@@ -11,7 +11,7 @@ export type EventRoles = { eventId: string; eventName: string; roles: EventStaff
 
 /**
  * A user's staff roles grouped by event, in the order the API gives them
- * (newest event first), each event's roles least to richest.
+ * (newest event first), each event's roles in the site's order.
  */
 export function rolesByEvent(user: Pick<ApiAdminUser, "staff_roles">): EventRoles[] {
   const byEvent = new Map<string, EventRoles>();
@@ -61,7 +61,7 @@ export function fullName(user: Pick<ApiAdminUser, "first_name" | "last_name">): 
 
 /**
  * How much a user can do, for sorting by Roles: an admin above everyone,
- * then by their richest staff role on any event, then by how many events
+ * then by their last staff role in the site's order on any event, then by how many events
  * they are on the staff of.
  */
 function rolesWeight(user: ApiAdminUser): number {

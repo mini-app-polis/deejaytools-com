@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
-type Role = "coordinator" | "dj" | "event-manager";
+type Role = "coordinator" | "dj" | "routines" | "event-manager";
 
 const { apiGet, apiClient } = vi.hoisted(() => {
   const get = vi.fn();
@@ -57,6 +57,20 @@ describe("MyEventsPage", () => {
     expect(screen.getByText("Event manager portal")).toBeInTheDocument();
     expect(screen.queryByText("Not Mine")).toBeNull();
     expect(apiGet).toHaveBeenCalledWith("/v1/events", { anonymous: true });
+  });
+
+  it("links both portals of someone who is DJ and Routines on one event", async () => {
+    eventRoles = [
+      { event_id: "ev-1", role: "dj" },
+      { event_id: "ev-1", role: "routines" },
+      { event_id: "ev-2", role: "routines" },
+    ];
+    renderPage();
+    const cards = (await screen.findAllByText("Spring Swing")).map((t) => t.closest("a")?.getAttribute("href"));
+    expect(cards).toEqual(["/events/ev-1/dj", "/events/ev-1/routines"]);
+    expect(screen.getByText("Fall Fling").closest("a")).toHaveAttribute("href", "/events/ev-2/routines");
+    expect(screen.getAllByText("Routines portal")).toHaveLength(2);
+    expect(screen.getByText("DJ portal")).toBeInTheDocument();
   });
 
   it("drops an event the events list no longer has", async () => {

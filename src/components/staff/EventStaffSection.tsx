@@ -16,9 +16,9 @@ import { EVENT_ROLE_LABELS } from "@/lib/eventRoles";
 import { toastFirstError } from "@/lib/formErrors";
 import type { ApiEvent, ApiEventPerson, ApiEventStaff, EventStaffRole } from "@/schemas";
 
-const GRANTABLE: readonly EventStaffRole[] = ["coordinator", "dj", "event-manager"];
+const GRANTABLE: readonly EventStaffRole[] = ["coordinator", "dj", "routines", "event-manager"];
 /** An event manager can add another, and only an admin can remove one. */
-const REVOCABLE: readonly EventStaffRole[] = ["coordinator", "dj"];
+const REVOCABLE: readonly EventStaffRole[] = ["coordinator", "dj", "routines"];
 /** The API refuses a fourth. */
 const MAX_EVENT_MANAGERS = 3;
 
@@ -40,8 +40,8 @@ function personLabel(s: ApiEventStaff): string {
 }
 
 /**
- * The event's staff: granting every role, and revoking coordinator and DJ,
- * through the event's own staff routes.
+ * The event's staff: granting every role, and revoking coordinator, DJ and
+ * Routines, through the event's own staff routes.
  */
 export default function EventStaffSection({ event }: { event: ApiEvent }) {
   const staffQuery = useEndpointQuery(endpoints.events.staff, { params: { id: event.id } });
@@ -187,6 +187,9 @@ export default function EventStaffSection({ event }: { event: ApiEvent }) {
                         onChange={field.onChange}
                       />
                     </FormControl>
+                    <FormDescription className="text-xs">
+                      A DJ plays the music; Routines runs the floor trials. One person can be both.
+                    </FormDescription>
                     <FormDescription className="text-xs">
                       {managersFull
                         ? `This event has its ${MAX_EVENT_MANAGERS} event managers, the most it can have. An admin can remove one.`

@@ -11,7 +11,7 @@ import { isProdHost } from "@/lib/env";
 import { useApiVersion } from "@/hooks/useApiVersion";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { EVENT_ROLE_LABELS } from "@/lib/eventRoles";
-import { MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
+import { FLOOR_TRIALS_TOPIC_ROLES, MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
 import { viewAsDestination } from "@/lib/adminViewAs";
 import { setViewAs, VIEW_AS_ROLES, type ViewAs, type ViewAsRole } from "@/lib/viewAs";
 import {
@@ -92,18 +92,22 @@ const GUIDE_ITEM: NavItem = { to: "/guide", label: "Guide" };
  * The Event staff bar's topics for `role`, each opening a bar of its pages,
  * so the bar keeps one entry per topic however many pages a topic gains.
  * Floor Trials holds the role's portal sections but Music, which is under
- * FX with the FX pool, and the Music Reporting pages, under their own topic
- * (none for a coordinator, where it shows as not available).
+ * FX with the FX pool, and the Music Reporting pages, under their own topic.
+ * A role's bar has only the topics it has pages in, and Floor Trials only
+ * for the roles that work them (FLOOR_TRIALS_TOPIC_ROLES): the DJ has FX
+ * and Music Reporting, Routines Floor Trials and FX.
  */
 function staffTopics(role: EventStaffRole): NavTopic[] {
   const pages = staffPagesForRole(role);
-  return [
+  const topics: NavTopic[] = [
     {
       key: "floor-trials",
       label: "Floor Trials",
-      items: pages
-        .filter((p) => p.slug !== MUSIC_SLUG && !MUSIC_REPORTING_SLUGS.includes(p.slug))
-        .map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
+      items: FLOOR_TRIALS_TOPIC_ROLES.includes(role)
+        ? pages
+            .filter((p) => p.slug !== MUSIC_SLUG && !MUSIC_REPORTING_SLUGS.includes(p.slug))
+            .map((p) => ({ to: staffPagePath(p.slug), label: p.label }))
+        : [],
     },
     {
       key: "fx",
@@ -118,6 +122,7 @@ function staffTopics(role: EventStaffRole): NavTopic[] {
         .map((p) => ({ to: staffPagePath(p.slug), label: p.label })),
     },
   ];
+  return topics.filter((t) => t.items.length > 0);
 }
 
 // Stamped at build time by vite.config.ts. Empty when the sha could not be
@@ -130,8 +135,8 @@ export default function NavBar() {
   // User choice and the roles held, one of them selected, and the topics
   // of the staff pages the selected role opens (none for User). Each page
   // picks one of the caller's events, as admin pages do. Staff start on
-  // User; an admin starts on their richest role, and an admin viewing as a
-  // role is on it.
+  // User; an admin starts on the last role they hold in the site's order
+  // (the event manager's, when held), and an admin viewing as a role is on it.
   const heldRoles = rolesHeld(eventRoles);
   const [chosenRole, chooseRole] = useStaffBarChoice();
   const staffRole = viewAs

@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { useEventSlugs } from "@/hooks/useEventSlugs";
-import { EVENT_ROLE_LABELS, eventPortalPath, richestEventRole } from "@/lib/eventRoles";
+import { EVENT_ROLE_LABELS, eventPortalPath, isStaffOn, portalRolesOn } from "@/lib/eventRoles";
 import {
   likelyOnFile,
   missingByDivision,
@@ -217,13 +217,16 @@ function entriesLabel(entryCount: number): string {
  */
 function PortalLinks({ eventId }: { eventId: string }) {
   const { eventRoles } = useAuthMe();
-  const own = richestEventRole(eventRoles, eventId);
-  if (!own) return null;
+  // Someone who is both DJ and Routines here has both portals.
+  const own = portalRolesOn(eventRoles, eventId);
+  if (own.length === 0) return null;
   return (
-    <p className="-mt-3 text-sm">
-      <Link to={eventPortalPath(eventId, own)} className="text-primary hover:underline">
-        Open your {EVENT_ROLE_LABELS[own]} portal →
-      </Link>
+    <p className="-mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {own.map((role) => (
+        <Link key={role} to={eventPortalPath(eventId, role)} className="text-primary hover:underline">
+          Open your {EVENT_ROLE_LABELS[role]} portal →
+        </Link>
+      ))}
     </p>
   );
 }
@@ -247,7 +250,7 @@ function SubmissionTimeline({
   // Entries with music in but not on the list count toward 100%, as in the
   // Entered totals below (the same queries, shared).
   const { unregisteredEntries } = useMissingCounts(eventId, eventName, isSignedIn);
-  const ready = isSignedIn && (isAdmin || richestEventRole(eventRoles, eventId) !== null);
+  const ready = isSignedIn && (isAdmin || isStaffOn(eventRoles, eventId));
   const timelineQuery = useEndpointQuery(endpoints.events.submissionTimeline, {
     params: { id: eventId },
     enabled: ready,
@@ -346,7 +349,7 @@ function outstandingByDivision(
  */
 function useMissingCounts(eventId: string, eventName: string, enabled: boolean) {
   const { isAdmin, eventRoles } = useAuthMe();
-  const ready = enabled && (isAdmin || richestEventRole(eventRoles, eventId) !== null);
+  const ready = enabled && (isAdmin || isStaffOn(eventRoles, eventId));
   const registrationsQuery = useEndpointQuery(endpoints.events.registrations, {
     params: { id: eventId },
     enabled: ready,

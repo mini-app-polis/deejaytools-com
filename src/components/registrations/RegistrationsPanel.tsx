@@ -103,7 +103,7 @@ function submissionLine(s: ApiAdminEventSongSubmission, roundsSplit: boolean): s
  *
  * Reads and writes the event-scoped /v1/events/:id/registrations routes,
  * which an admin may call on any event and the event's coordinator and
- * event manager on theirs; its DJ reads the list but does not change it. An
+ * event manager on theirs; its DJ and Routines read the list but do not change it. An
  * entry's note is the admin's: `showNotes` shows and edits it.
  *
  * `showSongsOnFile` (the admin page only, never a staff portal or an admin

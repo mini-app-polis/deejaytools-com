@@ -943,6 +943,24 @@ describe("EventDetailPage — staff portal links", () => {
     );
   });
 
+  it("links both portals of someone who is DJ and Routines on the event", async () => {
+    authMe = {
+      isAdmin: false,
+      eventRoles: [
+        { event_id: "ev-1", role: "dj" },
+        { event_id: "ev-1", role: "routines" },
+      ],
+    };
+    mockEvent();
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /open your DJ portal/i })).toHaveAttribute("href", "/events/ev-1/dj");
+    expect(screen.getByRole("link", { name: /open your Routines portal/i })).toHaveAttribute(
+      "href",
+      "/events/ev-1/routines"
+    );
+  });
+
   it("shows no portal links to anyone else", async () => {
     mockEvent();
     renderPage();
