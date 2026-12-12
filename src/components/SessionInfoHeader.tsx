@@ -2,6 +2,30 @@ import { useEffect, useState } from "react";
 import type { ApiSession, ApiZonedSession } from "@/schemas";
 import { Badge } from "@/components/ui/badge";
 import { formatSessionTitle, formatTimeOnly, formatTimezoneAbbr } from "@/lib/sessionFormat";
+import { DIVISION_STATE_LABELS, divisionsInState } from "@/lib/sessionDivisions";
+import type { SessionDivisionState } from "@/schemas";
+
+/** The session's divisions, a row per state, each in its own colour. */
+const DIVISION_ROWS: readonly { state: SessionDivisionState; label: string; labelClass: string; badgeClass: string }[] = [
+  {
+    state: "priority",
+    label: DIVISION_STATE_LABELS.priority,
+    labelClass: "text-amber-500 dark:text-amber-400",
+    badgeClass: "border-amber-500/30 text-amber-600 dark:text-amber-300",
+  },
+  {
+    state: "standard",
+    label: DIVISION_STATE_LABELS.standard,
+    labelClass: "text-sky-500 dark:text-sky-400",
+    badgeClass: "border-sky-500/30 text-sky-600 dark:text-sky-300",
+  },
+  {
+    state: "not_eligible",
+    label: DIVISION_STATE_LABELS.not_eligible,
+    labelClass: "text-muted-foreground",
+    badgeClass: "border-white/15 text-muted-foreground line-through",
+  },
+];
 
 function derivedStatus(s: ApiSession, now: number): string {
   if (s.status === "cancelled") return "cancelled";
@@ -89,55 +113,23 @@ export function SessionInfoHeader({
         </Badge>
       </div>
 
-      {/* Priority / Standard divisions */}
+      {/* Priority / Standard / Not eligible divisions */}
       {session.divisions && session.divisions.length > 0 && (
         <div className="space-y-1.5 pt-1">
-          {(() => {
-            const priorityDivs = session.divisions
-              .filter((d) => d.is_priority)
-              .map((d) => d.division_name);
-            const standardDivs = session.divisions
-              .filter((d) => !d.is_priority)
-              .map((d) => d.division_name);
+          {DIVISION_ROWS.map(({ state, label, labelClass, badgeClass }) => {
+            const divs = divisionsInState(session.divisions, state);
+            if (divs.length === 0) return null;
             return (
-              <>
-                {priorityDivs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="text-amber-500 dark:text-amber-400 font-medium uppercase tracking-wide mr-1">
-                      Priority:
-                    </span>
-                    {priorityDivs.map((d) => (
-                      <Badge
-                        key={d}
-                        variant="outline"
-                        translate="no"
-                        className="border-amber-500/30 text-amber-600 dark:text-amber-300 font-normal"
-                      >
-                        {d}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                {standardDivs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="text-sky-500 dark:text-sky-400 font-medium uppercase tracking-wide mr-1">
-                      Standard:
-                    </span>
-                    {standardDivs.map((d) => (
-                      <Badge
-                        key={d}
-                        variant="outline"
-                        translate="no"
-                        className="border-sky-500/30 text-sky-600 dark:text-sky-300 font-normal"
-                      >
-                        {d}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </>
+              <div key={state} className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className={`${labelClass} font-medium uppercase tracking-wide mr-1`}>{label}:</span>
+                {divs.map((d) => (
+                  <Badge key={d} variant="outline" translate="no" className={`${badgeClass} font-normal`}>
+                    {d}
+                  </Badge>
+                ))}
+              </div>
             );
-          })()}
+          })}
         </div>
       )}
 

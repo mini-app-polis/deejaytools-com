@@ -30,7 +30,7 @@ const NOW = Date.now();
 const liveSession = fx.session({
   id: "s-1", event_id: "ev-1", status: "in_progress", event_timezone: "America/Chicago",
   checkin_opens_at: NOW - 3_600_000, floor_trial_starts_at: NOW - 60_000, floor_trial_ends_at: NOW + 3_600_000,
-  divisions: [{ id: "d-1", division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 2 }],
+  divisions: [{ id: "d-1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 2 }],
 });
 
 function routeGet(path: string): Promise<unknown> {

@@ -64,8 +64,8 @@ test.beforeAll(async () => {
     active_priority_max: 0,
     active_non_priority_max: 0,
     divisions: [
-      { division_name: "Classic", is_priority: false },
-      { division_name: "Masters", is_priority: true },
+      { division_name: "Classic", state: "standard" },
+      { division_name: "Masters", state: "priority" },
     ],
   });
   sessionId = session.id;

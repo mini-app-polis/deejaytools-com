@@ -145,7 +145,7 @@ test("a linked partner sees the shared song, its submission and its check-in, wi
       floor_trial_ends_at: now + 7_200_000,
       active_priority_max: 0,
       active_non_priority_max: 0,
-      divisions: [{ division_name: DIVISION, is_priority: false }],
+      divisions: [{ division_name: DIVISION, state: "standard" }],
     });
     await admin.uploadSong(
       { name: "e2e-roles.wav", mimeType: "audio/wav", buffer: silentWav() },

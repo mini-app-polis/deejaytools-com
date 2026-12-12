@@ -533,7 +533,7 @@ describe("contract", () => {
         floor_trial_ends_at: now + 7_200_000,
         active_priority_max: 0,
         active_non_priority_max: 0,
-        divisions: [{ division_name: DIVISION, is_priority: false }],
+        divisions: [{ division_name: DIVISION, state: "standard" }],
       },
     });
     state.sessionId = created.id;
@@ -543,7 +543,27 @@ describe("contract", () => {
     });
     await ledger.hit(endpoints.sessions.setDivisions, {
       params: { id: created.id },
-      body: { divisions: [{ division_name: DIVISION, is_priority: false, sort_order: 0 }] },
+      body: { divisions: [{ division_name: DIVISION, state: "standard", sort_order: 0 }] },
+    });
+    // Each division's state: priority (with its run limit), standard or not eligible.
+    const states = await ledger.hit(endpoints.sessions.setDivisions, {
+      params: { id: created.id },
+      body: {
+        divisions: [
+          { division_name: DIVISION, state: "standard", sort_order: 0 },
+          { division_name: MOVED_DIVISION, state: "not_eligible", sort_order: 1 },
+          { division_name: "Contract Own", state: "priority", sort_order: 2, priority_run_limit: 2 },
+        ],
+      },
+    });
+    expect((states.divisions ?? []).map((d) => [d.division_name, d.state, d.priority_run_limit])).toEqual([
+      [DIVISION, "standard", 0],
+      [MOVED_DIVISION, "not_eligible", 0],
+      ["Contract Own", "priority", 2],
+    ]);
+    await ledger.hit(endpoints.sessions.setDivisions, {
+      params: { id: created.id },
+      body: { divisions: [{ division_name: DIVISION, state: "standard", sort_order: 0 }] },
     });
     const got = await ledger.hit(endpoints.sessions.get, { params: { id: created.id } });
     expect((got.divisions ?? []).map((d) => d.division_name)).toEqual([DIVISION]);

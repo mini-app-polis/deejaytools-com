@@ -30,7 +30,7 @@ const NOW = Date.now();
 const liveSession = fx.session({
   id: "s-1", event_id: "ev-1", status: "in_progress", event_timezone: "America/Chicago",
   checkin_opens_at: NOW - 3_600_000, floor_trial_starts_at: NOW - 60_000, floor_trial_ends_at: NOW + 3_600_000,
-  divisions: [{ id: "d-1", division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 2 }],
+  divisions: [{ id: "d-1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 2 }],
 });
 
 function routeGet(path: string): Promise<unknown> {
@@ -162,6 +162,23 @@ describe("RoutinesPortalPage", () => {
       })
     );
     expect(allPaths().some((p) => p.startsWith("/v1/admin"))).toBe(false);
+  });
+
+  it("says why a not-eligible division's dancer cannot be checked in to the session", async () => {
+    const closed = fx.session({
+      ...liveSession,
+      divisions: [{ id: "d-1", division_name: "Classic", state: "not_eligible", sort_order: 0, priority_run_limit: 0 }],
+    });
+    apiGet.mockImplementation((path: string) =>
+      path === "/v1/sessions?event_id=ev-1" ? Promise.resolve([closed]) : routeGet(path)
+    );
+    renderAt("checkin-for");
+    fireEvent.click(await screen.findByRole("radio", { name: /^Ada & Bob/ }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Session" })).getAllByRole("radio")[0]!);
+    fireEvent.click(screen.getByRole("radio", { name: "Classic" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Classic is not eligible for .*: its dancers cannot check in to this session\.$/);
+    expect(screen.getByRole("button", { name: "Check in" })).toBeDisabled();
+    expect(apiPost).not.toHaveBeenCalled();
   });
 
   it("picks the dancer before showing the upload form", async () => {

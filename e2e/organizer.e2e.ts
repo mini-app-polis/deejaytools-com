@@ -3,7 +3,8 @@ import { Api, dateIn, expect, RUN_ID, signIn, test } from "./fixtures";
 
 /**
  * An organizer sets up a floor trial day on the Admin screens: creates the
- * event and its session, sees them as dancers will, renames the event, and
+ * event, is asked to choose its divisions, chooses them, adds its session
+ * with a division in each state, sees them as dancers will, renames the event, and
  * then removes the session and the event. Everything is done in the UI; the
  * API is only read to check what was saved, and to sweep up after a run
  * that died part-way.
@@ -33,7 +34,7 @@ interface Session {
   floor_trial_starts_at: number;
   floor_trial_ends_at: number;
   event_timezone?: string | null;
-  divisions?: { division_name: string; is_priority: boolean }[];
+  divisions?: { division_name: string; state: "priority" | "standard" | "not_eligible" }[];
 }
 
 let api: Api;
@@ -86,6 +87,54 @@ test("an organizer creates an event and its session, renames the event, then rem
     expect(event).toMatchObject({ name: EVENT_NAME, start_date: start, end_date: end, timezone: TIMEZONE });
   });
 
+  await test.step("the new event's page prompts to choose its divisions", async () => {
+    await page.goto(`/events/${event.id}/manage`);
+    const steps = page.getByRole("region", { name: "Set up your event" });
+    await steps.getByRole("link", { name: "Choose the divisions your event runs", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/events/${event.id}/manage/event$`));
+  });
+
+  await test.step("a pasted registration list reads NovInt, novice, intermediate and NextGen as NextGen, and not Superstar", async () => {
+    // The event runs the whole shared list until it chooses: NextGen is on it, Superstar is not.
+    await page.goto(`/events/${event.id}/manage/registrations`);
+    await page.getByRole("button", { name: "Import list", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: /^Import registrations/ });
+    await dialog.getByLabel("Registration rows", { exact: true }).fill(
+      [
+        "Division\tLeader\tFollower",
+        "NovInt Routines\tAl Avery\tBea Bell",
+        "Novice Routines\tCal Cole\tDee Dunn",
+        "Intermediate Routines\tEd Eames\tFay Ford",
+        "NextGen\tGus Gray\tHal Hart",
+        "Superstar\tIan Ives\tJo Jones",
+      ].join("\n")
+    );
+    await dialog.getByRole("button", { name: "Import 5", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const group = (division: string) =>
+      page.locator("section").filter({ has: page.getByRole("heading", { name: new RegExp(`^${division}`) }) });
+    for (const division of ["NovInt Routines", "Novice Routines", "Intermediate Routines", "NextGen"]) {
+      await expect(group(division)).toBeVisible();
+      await expect(group(division).getByText("Division not recognised", { exact: false })).toHaveCount(0);
+    }
+    await expect(group("Superstar").getByText(/Division not recognised/)).toBeVisible();
+  });
+
+  await test.step("until it chooses, a new session says every division is included, and links to its Divisions", async () => {
+    await page.goto("/admin/sessions");
+    await page.getByRole("button", { name: "New Session", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "New session" });
+    await dialog.getByLabel("Event", { exact: true }).selectOption({ label: EVENT_NAME });
+    const note = dialog.getByRole("note");
+    await expect(note).toContainText("This event hasn't chosen its divisions, so every division is included.");
+    await expect(note.getByRole("link", { name: "Choose the event's divisions", exact: true })).toHaveAttribute(
+      "href",
+      `/events/${event.id}/manage/event`
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
   await test.step("choose the event's divisions and add one of its own", async () => {
     await page.goto(`/events/${event.id}/manage/event`);
     const card = page.getByRole("region", { name: "Divisions" });
@@ -114,7 +163,11 @@ test("an organizer creates an event and its session, renames the event, then rem
     await dialog.getByLabel(/^Start time/).fill("19:00");
     await dialog.getByLabel("Check-in opens", { exact: true }).selectOption("60");
     await dialog.getByLabel("Floor trial duration", { exact: true }).selectOption("120");
-    await dialog.getByRole("checkbox", { name: DIVISION, exact: true }).check();
+    // The event has chosen: no notice, and each of its divisions offers three states.
+    await expect(dialog.getByRole("note")).toHaveCount(0);
+    await expect(dialog.getByRole("combobox", { name: OWN_DIVISION, exact: true })).toHaveValue("standard");
+    await dialog.getByRole("combobox", { name: DIVISION, exact: true }).selectOption("priority");
+    await dialog.getByRole("combobox", { name: "Showcase", exact: true }).selectOption("not_eligible");
     await dialog.getByRole("button", { name: "Create session", exact: true }).click();
     await expect(page.getByText("Session created")).toBeVisible();
 
@@ -122,11 +175,16 @@ test("an organizer creates an event and its session, renames the event, then rem
     expect(sessions).toHaveLength(1);
     session = sessions[0]!;
     // Opens an hour before a two-hour floor trial, every division included,
-    // and only the one that was ticked counts as priority.
+    // each in the state it was set to (standard when left alone).
     expect(session.floor_trial_starts_at - session.checkin_opens_at).toBe(3_600_000);
     expect(session.floor_trial_ends_at - session.floor_trial_starts_at).toBe(7_200_000);
     const divisions = session.divisions ?? [];
-    expect(divisions.filter((d) => d.is_priority).map((d) => d.division_name)).toEqual([DIVISION]);
+    expect(divisions.map((d) => [d.division_name, d.state])).toEqual([
+      [DIVISION, "priority"],
+      ["Showcase", "not_eligible"],
+      [OWN_DIVISION, "standard"],
+      ["Other", "standard"],
+    ]);
     // The event's divisions, and only those.
     expect(divisions.map((d) => d.division_name)).toEqual([DIVISION, "Showcase", OWN_DIVISION, "Other"]);
     expect(formatSessionTitle(session, TIMEZONE)).toContain("7:00 PM");

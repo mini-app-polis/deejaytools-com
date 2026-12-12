@@ -21,6 +21,7 @@ import SessionQueues from "@/components/session/SessionQueues";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastFirstError } from "@/lib/formErrors";
+import { divisionState, notEligibleMessage } from "@/lib/sessionDivisions";
 
 /** How often the queues and the session refresh on their own. */
 const QUEUE_POLL_MS = 60_000;
@@ -182,6 +183,14 @@ export default function ApiSessionPage() {
   const isSolo = !selectedSong?.partner_id && !isManaged;
 
   const divisionInSession = fDivision ? sessionDivisions.includes(fDivision) : false;
+  // A division the session lists as not eligible admits no check-in: the
+  // dancer is told why before the API would refuse it.
+  const notEligibleDivisions = useMemo(
+    () => sessionDivisions.filter((d) => divisionState(session?.divisions, d) === "not_eligible"),
+    [sessionDivisions, session]
+  );
+  const notEligible =
+    fDivision && session && notEligibleDivisions.includes(fDivision) ? notEligibleMessage(fDivision, session.name) : null;
 
   // When a song is selected, auto-fill division from song if it matches session
   useEffect(() => {
@@ -498,6 +507,8 @@ export default function ApiSessionPage() {
           selectedEntityCheckedInByPartner={selectedEntityCheckedInByPartner}
           sessionDivisions={sessionDivisions}
           divisionInSession={divisionInSession}
+          notEligibleDivisions={notEligibleDivisions}
+          notEligible={notEligible}
         />
       )}
     </div>

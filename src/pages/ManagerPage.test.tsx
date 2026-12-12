@@ -865,8 +865,8 @@ describe("ManagerPage — CheckIn For", () => {
     event_timezone: "America/Chicago",
     floor_trial_starts_at: START,
     divisions: [
-      { id: "d1", division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 1 },
-      { id: "d2", division_name: "Showcase", is_priority: false, sort_order: 1, priority_run_limit: null },
+      { id: "d1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 1 },
+      { id: "d2", division_name: "Showcase", state: "standard", sort_order: 1, priority_run_limit: null },
     ],
   });
   const OPEN_TITLE = "Saturday - 12:00 PM - May 23, 2026";

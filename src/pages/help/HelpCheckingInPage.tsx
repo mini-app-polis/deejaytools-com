@@ -79,6 +79,12 @@ export default function HelpCheckingInPage() {
             division (…) isn&apos;t offered in this session. Please pick the closest match above.&rdquo;
           </li>
           <li>
+            A session can set a division as <strong className="text-foreground">not eligible</strong>:
+            it is still listed, marked &ldquo;(not eligible)&rdquo;, but its dancers can&apos;t check in
+            to that session. Pick it and you will see why: &ldquo;… is not eligible for … : its dancers
+            cannot check in to this session.&rdquo; Check in to another session that runs it.
+          </li>
+          <li>
             <strong className="text-foreground">Notes (optional)</strong> — anything non-default for
             the deejay (start at a cue, run with no music, etc.). Placeholder: &ldquo;Any special
             instructions for the deejay&rdquo;.

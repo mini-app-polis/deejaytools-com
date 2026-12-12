@@ -135,7 +135,7 @@ function Ready({ purchase }: { purchase: ApiEventPurchase }) {
       <div role="status">
         <h2 className="text-lg font-medium">{name} is ready</h2>
         <p className="text-sm text-muted-foreground">
-          You are its event manager. Start with its floor trial sessions, then add your DJs and coordinators.
+          You are its event manager. Start by choosing its divisions, then add its floor trial sessions and your staff.
         </p>
       </div>
       {known ? (

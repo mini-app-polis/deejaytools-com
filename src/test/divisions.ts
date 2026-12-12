@@ -4,9 +4,9 @@ import type { EventDivisionList } from "@/hooks/useEventDivisions";
 /** The division list as GET /v1/divisions serves it, for unit tests. */
 export const TEST_DIVISION_GROUPS: readonly (readonly string[])[] = [
   ["Classic", "Showcase", "Rising Star Classic", "Rising Star Showcase"],
-  ["ProAm LeaderAm", "ProAm FollowerAm", "NovInt Routines"],
+  ["ProAm LeaderAm", "ProAm FollowerAm", "NextGen"],
   ["Sophisticated", "Masters", "Juniors", "Young Adult"],
-  ["Exhibition", "Superstar"],
+  ["Exhibition"],
   ["Carolina Shag Divisions"],
   ["Teams", "Cabaret"],
   ["Other"],

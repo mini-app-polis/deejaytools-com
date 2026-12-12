@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ApiEvent, ApiSession } from "@/schemas";
+import { SessionDivisionStateSchema, type ApiEvent, type ApiSession, type SessionDivisionState } from "@/schemas";
 import { epochToTimeInTz, toEpochInTz } from "@/lib/zonedTime";
 
 /**
@@ -17,7 +17,8 @@ export const sessionFieldsShape = {
   priorityMax: z.string(),
   nonPriorityMax: z.string(),
   priorityRunLimit: z.string(),
-  divisionPriority: z.record(z.string(), z.boolean()),
+  /** Each division's state in the session; a division left out is standard. */
+  divisionStates: z.record(z.string(), SessionDivisionStateSchema),
 };
 
 type SessionFields = z.infer<z.ZodObject<typeof sessionFieldsShape>>;
@@ -75,7 +76,7 @@ function checkSessionFields(v: SessionFields, ctx: z.RefinementCtx, divisionsLoa
   if (!isWholeNumber(v.priorityRunLimit)) {
     return fail("priorityRunLimit", "Priority run limit must be a whole number, 0 or more");
   }
-  if (!divisionsLoaded) return fail("divisionPriority", "The division list has not loaded yet");
+  if (!divisionsLoaded) return fail("divisionStates", "The division list has not loaded yet");
 }
 
 /** The session form's schema, for the admin Sessions page and the staff portal alike. */
@@ -98,8 +99,8 @@ export function newSessionForm(event: Pick<ApiEvent, "id" | "start_date"> | unde
     priorityMax: "6",
     nonPriorityMax: "4",
     priorityRunLimit: "1",
-    // Every division is always in a session; the form only flags the priority ones.
-    divisionPriority: {},
+    // Every division is always in a session, standard until set otherwise.
+    divisionStates: {},
   };
 }
 
@@ -109,13 +110,13 @@ export function newSessionForm(event: Pick<ApiEvent, "id" | "start_date"> | unde
  * event's timezone.
  */
 export function sessionFormFromSession(s: ApiSession, tz: string): SessionForm {
-  const flags: Record<string, boolean> = {};
+  const states: Record<string, SessionDivisionState> = {};
   let runLimit = 1;
   for (const d of s.divisions ?? []) {
-    flags[d.division_name] = d.is_priority;
+    states[d.division_name] = d.state;
     // Only priority divisions store a real limit, and they all share one.
     const limit = d.priority_run_limit ?? 0;
-    if (d.is_priority && limit > 0) runLimit = limit;
+    if (d.state === "priority" && limit > 0) runLimit = limit;
   }
   return {
     eventId: s.event_id ?? "",
@@ -126,14 +127,15 @@ export function sessionFormFromSession(s: ApiSession, tz: string): SessionForm {
     priorityMax: String(s.active_priority_max),
     nonPriorityMax: String(s.active_non_priority_max),
     priorityRunLimit: String(runLimit),
-    divisionPriority: flags,
+    divisionStates: states,
   };
 }
 
 /**
  * What the API takes for a checked form: the session's own fields (create
  * sends them with the divisions; edit PATCHes them, then PUTs the divisions)
- * and every division in `divisionList`'s order with its priority flag.
+ * and every division in `divisionList`'s order with its state (standard when
+ * none was set), the run limit on the priority ones.
  * The date and start time are read in `tz`, the event's timezone.
  */
 export function buildSessionPayload(v: SessionForm, tz: string, divisionList: readonly string[]) {
@@ -157,8 +159,8 @@ export function buildSessionPayload(v: SessionForm, tz: string, divisionList: re
     active_non_priority_max: Number(v.nonPriorityMax),
   };
   const divisions = divisionList.map((d, i) => {
-    const isPriority = v.divisionPriority[d] ?? false;
-    return { division_name: d, is_priority: isPriority, sort_order: i, priority_run_limit: isPriority ? runLimit : 0 };
+    const state: SessionDivisionState = v.divisionStates[d] ?? "standard";
+    return { division_name: d, state, sort_order: i, priority_run_limit: state === "priority" ? runLimit : 0 };
   });
   return { fields, divisions };
 }

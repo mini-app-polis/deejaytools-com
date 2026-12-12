@@ -8831,7 +8831,7 @@
           "events"
         ],
         "summary": "Set an event's divisions",
-        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, sessions, check-ins or runs; the message says which.",
+        "description": "Requires deejaytools.events.write on the event: its event managers, and admins. Replaces the shared divisions the event runs and its own (both empty: the whole shared list). The event's sessions follow: a division taken away goes from each of them, and one added comes to each as standard; a division kept keeps its state and limits. 409 DIVISION_IN_USE when a division taken away is still used by the event's song submissions, check-ins or runs; the message says which.",
         "operationId": "put_event_divisions_v1_events__id__divisions_put",
         "parameters": [
           {
@@ -13829,10 +13829,15 @@
             "title": "Division Name",
             "description": "Division name."
           },
-          "is_priority": {
-            "type": "boolean",
-            "title": "Is Priority",
-            "description": "Priority division."
+          "state": {
+            "type": "string",
+            "enum": [
+              "priority",
+              "standard",
+              "not_eligible"
+            ],
+            "title": "State",
+            "description": "The division's state in this session: priority, standard or not_eligible (its dancers cannot check in)."
           },
           "sort_order": {
             "type": "integer",
@@ -13849,7 +13854,7 @@
         "required": [
           "id",
           "division_name",
-          "is_priority",
+          "state",
           "sort_order",
           "priority_run_limit"
         ],
@@ -21184,18 +21189,23 @@
             "title": "Division Name",
             "type": "string"
           },
-          "is_priority": {
+          "state": {
             "anyOf": [
               {
-                "type": "boolean"
+                "enum": [
+                  "priority",
+                  "standard",
+                  "not_eligible"
+                ],
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "description": "Priority division; default false.",
-            "title": "Is Priority"
+            "description": "The division's state in this session: priority, standard or not_eligible (its dancers cannot check in); default standard.",
+            "title": "State"
           },
           "sort_order": {
             "anyOf": [

@@ -282,10 +282,19 @@ export const startEventPurchaseBodySchema = z.object({
   timezone: z.string(),
 });
 
+/**
+ * A division's state in a session: priority, standard, or not eligible (its
+ * dancers cannot check in to that session). Every division the event runs is
+ * in each of its sessions, in one of these states.
+ */
+export const SESSION_DIVISION_STATES = ["priority", "standard", "not_eligible"] as const;
+export const SessionDivisionStateSchema = z.enum(SESSION_DIVISION_STATES);
+export type SessionDivisionState = z.infer<typeof SessionDivisionStateSchema>;
+
 export const ApiSessionDivisionSchema = z.object({
   id: z.string(),
   division_name: z.string(),
-  is_priority: z.boolean(),
+  state: SessionDivisionStateSchema,
   sort_order: z.number(),
   priority_run_limit: z.number().nullable(),
 });

@@ -6,7 +6,8 @@ import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild,
  * A dancer's floor trial day, through the screens they use: upload a song on
  * Add Song (the event's page asking for one until then), enter it in the
  * event from the dialog the upload ends in and see it on the event's page
- * under its division, check in on the session page and withdraw there, check
+ * under its division, be told why a session where the division is not
+ * eligible will not check them in, check in on the session page and withdraw there, check
  * in again, see their place in line there and on the public queue, then
  * withdraw from My Content and see the entry gone. Then, with the same song:
  * reach the event's page from My Content and take the song back out, and
@@ -40,6 +41,9 @@ let api: Api;
 let eventId: string | undefined;
 let openEventId: string | undefined;
 let sessionId: string;
+/** A second session of the event, where the dancer's division is not eligible. */
+let notEligibleSessionId: string;
+const NOT_ELIGIBLE_SESSION = `${EVENT_NAME} not eligible`;
 let partnerId: string | undefined;
 let songId: string | undefined;
 let earlierSongId: string | undefined;
@@ -97,9 +101,22 @@ test.beforeAll(async () => {
     floor_trial_ends_at: now + 7_200_000,
     active_priority_max: 0,
     active_non_priority_max: 0,
-    divisions: [{ division_name: DIVISION, is_priority: false }],
+    divisions: [{ division_name: DIVISION, state: "standard" }],
   });
   sessionId = session.id;
+  // The same window, with the division set not eligible: its dancers cannot
+  // check in there, and the page says why.
+  const notEligible = await api.call<{ id: string }>("POST", "/v1/sessions", {
+    event_id: eventId,
+    name: NOT_ELIGIBLE_SESSION,
+    checkin_opens_at: now - 3_600_000,
+    floor_trial_starts_at: now - 60_000,
+    floor_trial_ends_at: now + 7_200_000,
+    active_priority_max: 0,
+    active_non_priority_max: 0,
+    divisions: [{ division_name: DIVISION, state: "not_eligible" }],
+  });
+  notEligibleSessionId = notEligible.id;
   // A month out, so it is upcoming and accepting songs; it needs no session.
   const openEvent = await api.call<{ id: string }>("POST", "/v1/events", {
     name: OPEN_EVENT_NAME,
@@ -284,6 +301,30 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in and w
     );
     // The same read decides both, so with the list shown the notice is gone.
     await expect(noSongNotice()).toHaveCount(0);
+  });
+
+  await test.step("a session where the division is not eligible says why, and does not check in", async () => {
+    await page.goto(`/sessions/${notEligibleSessionId}`);
+    const button = page.getByRole("button", { name: "Check in", exact: true }).first();
+    await expect(button).toBeEnabled();
+    await button.click();
+    const form = page.locator("form").filter({ has: page.getByRole("radiogroup", { name: "Song" }) });
+    await form.getByRole("radiogroup", { name: "Song" }).getByRole("radio", { name: label, exact: true }).click();
+    // Still listed, marked, and picked from the song: the dancer is told why.
+    await expect(
+      form.getByRole("radiogroup", { name: "Division" }).getByRole("radio", { name: `${DIVISION} (not eligible)`, exact: true })
+    ).toHaveAttribute("aria-checked", "true");
+    await expect(form.getByRole("alert")).toContainText(
+      `${DIVISION} is not eligible for ${NOT_ELIGIBLE_SESSION}: its dancers cannot check in to this session.`
+    );
+    await expect(form.getByRole("button", { name: "Check in", exact: true })).toBeDisabled();
+    // The API refuses it in the same words.
+    const pair = await api.call<{ id: string }>("POST", "/v1/pairs/find-or-create", { partner_id: partnerId });
+    await expect(
+      api.call("POST", "/v1/checkins", { sessionId: notEligibleSessionId, divisionName: DIVISION, entityPairId: pair.id, songId })
+    ).rejects.toThrow(`${DIVISION} is not eligible for ${NOT_ELIGIBLE_SESSION}: its dancers cannot check in to this session`);
+    const mine = await api.call<{ sessionId: string }[]>("GET", "/v1/checkins/mine");
+    expect(mine.filter((c) => c.sessionId === notEligibleSessionId)).toEqual([]);
   });
 
   // Checking in on the session page, as a dancer does at the floor trial.

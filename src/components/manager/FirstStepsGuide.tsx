@@ -21,7 +21,8 @@ export default function FirstStepsGuide() {
           </li>
           <li>
             <strong>Sessions</strong>: add each floor trial, with its date, start time and how long before it check-in
-            opens. Every division can take part in every session; the ones you tick go first.
+            opens. Every division your event runs is in every session: set each to Priority (goes first), Standard, or
+            Not eligible (its dancers can&apos;t check in to that session). Choose your divisions first, below.
           </li>
           <li>
             <strong>Staff</strong>: add your Routines staff, who run the floor trials (the queue, and checking in and

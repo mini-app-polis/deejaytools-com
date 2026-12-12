@@ -38,7 +38,7 @@ test.beforeAll(async () => {
     floor_trial_ends_at: now + 7_200_000,
     active_priority_max: 1,
     active_non_priority_max: 1,
-    divisions: [{ division_name: DIVISION, is_priority: false }],
+    divisions: [{ division_name: DIVISION, state: "standard" }],
   });
   for (const leader of [LEADER_A, LEADER_B]) {
     await api.call("POST", "/v1/admin/checkins", {

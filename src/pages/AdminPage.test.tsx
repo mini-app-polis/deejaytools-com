@@ -373,8 +373,8 @@ const SESS_OPEN = fx.session({
   active_priority_max: 5,
   active_non_priority_max: 3,
   divisions: [
-    { id: "d1", division_name: "Classic", is_priority: true, sort_order: 0, priority_run_limit: 2 },
-    { id: "d2", division_name: "Showcase", is_priority: false, sort_order: 1, priority_run_limit: null },
+    { id: "d1", division_name: "Classic", state: "priority", sort_order: 0, priority_run_limit: 2 },
+    { id: "d2", division_name: "Showcase", state: "standard", sort_order: 1, priority_run_limit: null },
   ],
 });
 const SESS_DONE = fx.session({
@@ -962,10 +962,12 @@ describe("AdminPage — Sessions section", () => {
     await user.selectOptions(field("Floor trial duration"), "180");
     await user.clear(field("Priority run limit"));
     await user.type(field("Priority run limit"), "2");
-    await user.click(screen.getByRole("checkbox", { name: /^Classic/ }));
-    expect(screen.getByRole("checkbox", { name: /^Classic/ }).closest("label")).toHaveTextContent(
-      "Classicpriority"
-    );
+    // Each division offers the three states, standard to start with.
+    const classic = screen.getByRole("combobox", { name: "Classic" });
+    expect(classic).toHaveValue("standard");
+    expect(within(classic).getAllByRole("option").map((o) => o.textContent)).toEqual(["Priority", "Standard", "Not eligible"]);
+    await user.selectOptions(classic, "priority");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Masters" }), "not_eligible");
 
     await user.click(screen.getByRole("button", { name: "Create session" }));
 
@@ -982,17 +984,21 @@ describe("AdminPage — Sessions section", () => {
       active_priority_max: 6,
       active_non_priority_max: 4,
     });
-    expect(body.divisions).toHaveLength(17);
+    expect(body.divisions).toHaveLength(TEST_DIVISIONS.length);
     expect(body.divisions[0]).toEqual({
       division_name: "Classic",
-      is_priority: true,
+      state: "priority",
       sort_order: 0,
       priority_run_limit: 2,
     });
     expect(body.divisions[1]).toEqual({
       division_name: "Showcase",
-      is_priority: false,
+      state: "standard",
       sort_order: 1,
+      priority_run_limit: 0,
+    });
+    expect(body.divisions.find((d: { division_name: string }) => d.division_name === "Masters")).toMatchObject({
+      state: "not_eligible",
       priority_run_limit: 0,
     });
     expect(toast.success).toHaveBeenCalledWith("Session created");
@@ -1066,8 +1072,8 @@ describe("AdminPage — Sessions section", () => {
     expect(field("Active cap (priority)")).toHaveValue(5);
     expect(field("Active cap (non-priority)")).toHaveValue(3);
     expect(field("Priority run limit")).toHaveValue(2);
-    expect(screen.getByRole("checkbox", { name: /^Classic/ })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: /^Showcase/ })).not.toBeChecked();
+    expect(screen.getByRole("combobox", { name: "Classic" })).toHaveValue("priority");
+    expect(screen.getByRole("combobox", { name: "Showcase" })).toHaveValue("standard");
 
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
@@ -1085,7 +1091,7 @@ describe("AdminPage — Sessions section", () => {
     );
     const [putPath, putBody] = apiPut.mock.calls[0];
     expect(putPath).toBe("/v1/sessions/s1/divisions");
-    expect(putBody.divisions[0]).toMatchObject({ division_name: "Classic", is_priority: true, priority_run_limit: 2 });
+    expect(putBody.divisions[0]).toMatchObject({ division_name: "Classic", state: "priority", priority_run_limit: 2 });
     expect(apiPost).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith("Session updated");
   });

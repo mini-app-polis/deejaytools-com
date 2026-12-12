@@ -96,7 +96,9 @@ export default function ManagerGuideSection() {
               division still qualify for Priority queue admission this session.
             </li>
             <li>
-              <strong>Divisions</strong> — checkbox grid for every division name.
+              <strong>Divisions</strong> — every division the event runs, each set to Priority,
+              Standard or Not eligible. Until the event chooses its divisions (under Event), every
+              division is listed, and the form says so.
             </li>
           </ul>
         </div>
@@ -104,12 +106,11 @@ export default function ManagerGuideSection() {
         <div>
           <p className="font-medium text-foreground">Two settings people get wrong</p>
           <p className="mt-2">
-            <strong>Divisions.</strong> All divisions are always included in every session.
-            Checking a box does <em>not</em> add that division — it marks it as a{" "}
-            <strong>priority division</strong>. Unchecked divisions are Standard-only.
-          </p>
-          <p className="mt-2 text-xs italic">
-            All divisions are always included. Check the ones that grant priority status.
+            <strong>Divisions.</strong> Every division the event runs is always in every session.
+            Setting one does <em>not</em> add or remove it: <strong>Priority</strong> divisions go
+            first (up to the priority run limit), <strong>Standard</strong> ones join the Standard
+            queue, and a <strong>Not eligible</strong> division&apos;s dancers can&apos;t check in to
+            that session — they are told why when they try.
           </p>
           <p className="mt-3">
             <strong>Active caps.</strong> Non-priority cap must be ≤ priority cap. Caps limit how

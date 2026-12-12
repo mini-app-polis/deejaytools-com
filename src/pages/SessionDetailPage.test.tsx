@@ -61,7 +61,7 @@ function makeSession(opts: {
   floorTrialEndsAt: string;
   hasActiveCheckin?: boolean;
   activeCheckinDivision?: string | null;
-  divisions?: { division_name: string; is_priority: boolean }[];
+  divisions?: { division_name: string; state: "priority" | "standard" | "not_eligible" }[];
   eventName?: string | null;
 }) {
   const session = fx.session({
@@ -169,7 +169,7 @@ function openCheckinWindowSession(eventName = "GNDC") {
     checkinOpensAt: new Date(nowMs - 60 * 60 * 1000).toISOString(),
     floorTrialStartsAt: new Date(nowMs).toISOString(),
     floorTrialEndsAt: new Date(nowMs + 4 * 60 * 60 * 1000).toISOString(),
-    divisions: [{ division_name: "Classic", is_priority: true }],
+    divisions: [{ division_name: "Classic", state: "priority" }],
   });
 }
 
@@ -274,10 +274,11 @@ describe("SessionDetailPage — header", () => {
         floorTrialStartsAt: "2026-05-23T08:00:00",
         floorTrialEndsAt: "2026-05-23T22:00:00",
         divisions: [
-          { division_name: "Classic", is_priority: true },
-          { division_name: "Showcase", is_priority: true },
-          { division_name: "Masters", is_priority: false },
-          { division_name: "Teams", is_priority: false },
+          { division_name: "Classic", state: "priority" },
+          { division_name: "Showcase", state: "priority" },
+          { division_name: "Masters", state: "standard" },
+          { division_name: "Teams", state: "standard" },
+          { division_name: "Juniors", state: "not_eligible" },
         ],
       }),
     });
@@ -287,6 +288,9 @@ describe("SessionDetailPage — header", () => {
       expect(screen.getByText(/Priority:/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/Standard:/i)).toBeInTheDocument();
+    // A not-eligible division is still listed, as one.
+    expect(screen.getByText(/Not eligible:/i)).toBeInTheDocument();
+    expect(screen.getByText("Juniors")).toBeInTheDocument();
     expect(screen.getByText("Classic")).toBeInTheDocument();
     expect(screen.getByText("Showcase")).toBeInTheDocument();
     expect(screen.getByText("Masters")).toBeInTheDocument();
@@ -1381,6 +1385,71 @@ describe("SessionDetailPage — submitting a check-in", () => {
   });
 });
 
+describe("SessionDetailPage — a division not eligible for the session", () => {
+  function sessionWithNotEligible() {
+    const nowMs = Date.now();
+    return makeSession({
+      eventName: "GNDC",
+      checkinOpensAt: new Date(nowMs - 60 * 60 * 1000).toISOString(),
+      floorTrialStartsAt: new Date(nowMs).toISOString(),
+      floorTrialEndsAt: new Date(nowMs + 4 * 60 * 60 * 1000).toISOString(),
+      divisions: [
+        { division_name: "Classic", state: "priority" },
+        { division_name: "Masters", state: "not_eligible" },
+      ],
+    });
+  }
+
+  it("tells the dancer why their division cannot check in, and does not send it", async () => {
+    signedIn = true;
+    apiPost.mockReset();
+    stubGets({
+      session: sessionWithNotEligible(),
+      songs: [{ ...partnerSong, division: "Masters" }],
+      pairs: [{ id: "pair_1", display_name: "User One & Partner A", partner_b_id: "partner_1" }],
+      eventSubmissions: [makeSubmission("song_pair")],
+    });
+    renderAt();
+
+    await openFormAndPick(/Partner Routine/i);
+    const division = screen.getByRole("radiogroup", { name: /^division$/i });
+    // Still listed, marked, and picked from the song.
+    expect(within(division).getByRole("radio", { name: "Masters (not eligible)" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Masters is not eligible for ignored: its dancers cannot check in to this session."
+    );
+    const submit = screen.getAllByRole("button", { name: /^check in$/i }).find((b) => b.getAttribute("type") === "submit");
+    expect(submit).toBeDisabled();
+
+    // An eligible division clears it.
+    fireEvent.click(within(division).getByRole("radio", { name: "Classic" }));
+    await waitFor(() => expect(screen.queryByText(/is not eligible for/)).toBeNull());
+    expect(submit).toBeEnabled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it("shows the dancer the API's refusal when the division turned not eligible meanwhile", async () => {
+    signedIn = true;
+    apiPost.mockReset();
+    vi.mocked(toast.error).mockClear();
+    const refusal = "Classic is not eligible for ignored: its dancers cannot check in to this session";
+    apiPost.mockRejectedValue(new Error(refusal));
+    stubGets({
+      session: sessionWithNotEligible(),
+      songs: [partnerSong],
+      pairs: [{ id: "pair_1", display_name: "User One & Partner A", partner_b_id: "partner_1" }],
+      eventSubmissions: [makeSubmission("song_pair")],
+    });
+    renderAt();
+
+    await openFormAndPick(/Partner Routine/i);
+    submitForm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal));
+    // The form stays open, so the dancer can pick another division.
+    expect(screen.getByRole("radiogroup", { name: /^division$/i })).toBeInTheDocument();
+  });
+});
+
 describe("SessionDetailPage — loading", () => {
   it("shows a failed load inline, with a retry", async () => {
     signedIn = true;
@@ -1499,7 +1568,7 @@ describe("SessionDetailPage — clock and polling", () => {
       checkinOpensAt: new Date(nowMs + opensInMs).toISOString(),
       floorTrialStartsAt: new Date(nowMs + opensInMs + 3_600_000).toISOString(),
       floorTrialEndsAt: new Date(nowMs + opensInMs + 4 * 3_600_000).toISOString(),
-      divisions: [{ division_name: "Classic", is_priority: true }],
+      divisions: [{ division_name: "Classic", state: "priority" }],
     });
   }
 
