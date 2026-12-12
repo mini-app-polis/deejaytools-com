@@ -6,11 +6,12 @@ import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild,
  * A dancer's floor trial day, through the screens they use: upload a song on
  * Add Song (the event's page asking for one until then), enter it in the
  * event from the dialog the upload ends in and see it on the event's page
- * under its division, check in on the session page, see their place in line
- * there and on the public queue, then withdraw from My Content and see the
- * entry gone. Then, with the same song: reach the event's page from My
- * Content and take the song back out, and enter it in The Open on its
- * submission page choosing a round, which only The Open allows.
+ * under its division, check in on the session page and withdraw there, check
+ * in again, see their place in line there and on the public queue, then
+ * withdraw from My Content and see the entry gone. Then, with the same song:
+ * reach the event's page from My Content and take the song back out, and
+ * enter it in The Open on its submission page choosing a round, which only
+ * The Open allows.
  *
  * Only what an organizer would have done beforehand is set up through the
  * API as the test user (an admin): the event, its session, and a partner to
@@ -130,7 +131,7 @@ test.afterAll(async () => {
   await api.end();
 });
 
-test("a dancer uploads a song, enters it from the upload dialog, checks in, sees their place, withdraws, and manages submissions", async ({ page, browser }) => {
+test("a dancer uploads a song, enters it from the upload dialog, checks in and withdraws on the session page, checks in again, sees their place, withdraws from My Content, and manages submissions", async ({ page, browser }) => {
   // Up to two minutes of it waiting for the upload's audio check, and the
   // earlier song's build before it.
   test.setTimeout(480_000);
@@ -285,13 +286,14 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in, sees
     await expect(noSongNotice()).toHaveCount(0);
   });
 
-  await test.step("check in on the session page", async () => {
+  // Checking in on the session page, as a dancer does at the floor trial.
+  const checkIn = async () => {
     await page.goto(`/sessions/${sessionId}`);
     // Rendered above and below the queues; enabled once the page knows the
     // check-in window is open and a song is entered in the event.
-    const checkIn = page.getByRole("button", { name: "Check in", exact: true }).first();
-    await expect(checkIn).toBeEnabled();
-    await checkIn.click();
+    const button = page.getByRole("button", { name: "Check in", exact: true }).first();
+    await expect(button).toBeEnabled();
+    await button.click();
 
     const form = page.locator("form").filter({ has: page.getByRole("radiogroup", { name: "Song" }) });
     await form.getByRole("radiogroup", { name: "Song" }).getByRole("radio", { name: label, exact: true }).click();
@@ -304,7 +306,25 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in, sees
     // First in line, in the standard queue (the division is not a priority one).
     await expect(page.getByText("#1 in queue").first()).toBeVisible();
     await expect(page.getByText(`(standard, ${DIVISION})`).first()).toBeVisible();
+  };
+
+  await test.step("check in on the session page", checkIn);
+
+  await test.step("withdraw on the session page", async () => {
+    // Beside the dancer's place at the top, and on their row in the queue.
+    await page.getByRole("button", { name: "Withdraw", exact: true }).first().click();
+    const confirm = page.getByRole("dialog", { name: "Withdraw from queue?" });
+    await expect(confirm).toContainText(`You will be removed from the ${DIVISION} queue.`);
+    await confirm.getByRole("button", { name: "Withdraw", exact: true }).click();
+    await expect(page.getByText("Withdrawn from queue.")).toBeVisible();
+    // The page updates in place: their place and Withdraw are gone.
+    await expect(page.getByText("#1 in queue")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
+    const mine = await api.call<{ sessionId: string }[]>("GET", "/v1/checkins/mine");
+    expect(mine.filter((c) => c.sessionId === sessionId)).toEqual([]);
   });
+
+  await test.step("check in again, to withdraw from My Content", checkIn);
 
   // Anyone can watch a session's queue, signed in or not.
   const visitor = await browser.newPage({ baseURL: e2eConfig().baseUrl });

@@ -112,14 +112,16 @@ export default function HelpCheckingInPage() {
 
         <HelpSubheading>Withdrawing</HelpSubheading>
         <p>
-          To leave the queue, go to{" "}
+          To leave the queue, tap <strong className="text-foreground">Withdraw</strong> on the session
+          page — beside your place in line at the top, or on your highlighted row in the queue — and
+          confirm. The same is on{" "}
           <Link to="/my-content#checkins" className="text-primary underline underline-offset-2">
             My Content → Check-ins
           </Link>{" "}
-          (that section appears once you&apos;re checked in somewhere) and use{" "}
-          <strong className="text-foreground">Withdraw from queue</strong>. There is{" "}
-          <strong className="text-foreground">no withdraw button on the session page</strong> — people
-          look there first, but withdrawal only lives on My Content.
+          (that section appears once you&apos;re checked in somewhere) as{" "}
+          <strong className="text-foreground">Withdraw from queue</strong>. If your partner checked
+          the two of you in, only they can withdraw it: the session page says your partner checked
+          you in, with no Withdraw.
         </p>
 
         <HelpSubheading>When something goes wrong</HelpSubheading>
