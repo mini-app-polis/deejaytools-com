@@ -11,6 +11,7 @@ import {
   submissionBody,
   submissionQuestions,
   submissionRefusalMessage,
+  submissionsByDivision,
 } from "./eventSubmission";
 
 const RUNS = ["Classic", "Showcase", "Pro Showcase", "Other"];
@@ -167,5 +168,41 @@ describe("submission refusals", () => {
     expect(submissionRefusalMessage("boom", "Spring Classic", "Classic")).toBe(
       "Couldn't submit the song to Spring Classic."
     );
+  });
+});
+
+describe("submissionsByDivision", () => {
+  const sub = (id: string, division: string | null) => ({ id, division });
+  const ids = (groups: ReturnType<typeof submissionsByDivision<{ id: string; division: string | null }>>) =>
+    groups.map((g) => [g.division, g.submissions.map((s) => s.id)]);
+
+  it("groups by division in the event's division order, keeping each group's own order", () => {
+    const groups = submissionsByDivision(
+      [sub("a", "Showcase"), sub("b", "Classic"), sub("c", "Showcase"), sub("d", "Other")],
+      RUNS
+    );
+    expect(ids(groups)).toEqual([
+      ["Classic", ["b"]],
+      ["Showcase", ["a", "c"]],
+      ["Other", ["d"]],
+    ]);
+  });
+
+  it("puts divisions the event does not run after its own, in the order first met, then none", () => {
+    const groups = submissionsByDivision(
+      [sub("a", null), sub("b", "Masters"), sub("c", "Other"), sub("d", "Juniors"), sub("e", " Classic ")],
+      RUNS
+    );
+    expect(ids(groups)).toEqual([
+      ["Classic", ["e"]],
+      ["Other", ["c"]],
+      ["Masters", ["b"]],
+      ["Juniors", ["d"]],
+      [null, ["a"]],
+    ]);
+  });
+
+  it("is empty for no submissions", () => {
+    expect(submissionsByDivision([], RUNS)).toEqual([]);
   });
 });

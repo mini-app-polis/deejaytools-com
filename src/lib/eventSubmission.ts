@@ -123,3 +123,38 @@ export function submissionRefusalMessage(err: unknown, eventName: string, divisi
   if (code === "conflict") return `This song is already submitted to ${eventName}.`;
   return err instanceof Error && err.message ? err.message : `Couldn't submit the song to ${eventName}.`;
 }
+
+/** One division's submissions, for listing a dancer's entries at an event. */
+export type DivisionSubmissions<T> = {
+  /** The submissions' effective division; null for those with none. */
+  division: string | null;
+  submissions: T[];
+};
+
+/**
+ * Submissions grouped by their effective division, in the event's division
+ * order (useEventDivisions). Divisions the event no longer runs follow, in
+ * the order first met, then those with no division. Each group keeps the
+ * submissions' own order.
+ */
+export function submissionsByDivision<T extends { division: string | null }>(
+  submissions: readonly T[],
+  divisionOrder: readonly string[]
+): DivisionSubmissions<T>[] {
+  const groups = new Map<string | null, T[]>();
+  for (const s of submissions) {
+    const division = s.division?.trim() || null;
+    const list = groups.get(division) ?? [];
+    list.push(s);
+    groups.set(division, list);
+  }
+  const rank = (division: string | null) => {
+    if (division === null) return Number.MAX_SAFE_INTEGER;
+    const i = divisionOrder.indexOf(division);
+    return i === -1 ? divisionOrder.length : i;
+  };
+  // Array.prototype.sort is stable, so unlisted divisions keep the order first met.
+  return [...groups.entries()]
+    .map(([division, list]) => ({ division, submissions: list }))
+    .sort((a, b) => rank(a.division) - rank(b.division));
+}

@@ -230,7 +230,10 @@ export default function HelpSubmittingMusicPage() {
             Signed in, the event&apos;s page and each of its session pages tell you in red when you
             have nothing submitted to that event yet, with a{" "}
             <strong className="text-foreground">Submit a song</strong> link to its submission page. A
-            song your partner submitted for the two of you counts.
+            song your partner submitted for the two of you counts. Once you have one in, the event&apos;s
+            page lists <strong className="text-foreground">Your songs</strong> there by division, your
+            partner&apos;s marked as theirs, with a link to add another; remove a song on its submission
+            page.
           </p>
         </HelpSection>
       </div>

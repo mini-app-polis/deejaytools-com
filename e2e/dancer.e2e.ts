@@ -5,12 +5,12 @@ import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild,
 /**
  * A dancer's floor trial day, through the screens they use: upload a song on
  * Add Song (the event's page asking for one until then), enter it in the
- * event from the dialog the upload ends in, check in on the session page,
- * see their place in line there and on the public queue, then withdraw from
- * My Content and see the entry gone. Then, with the same song: reach the
- * event's page from My Content and take the song back out, and enter it in
- * The Open on its submission page choosing a round, which only The Open
- * allows.
+ * event from the dialog the upload ends in and see it on the event's page
+ * under its division, check in on the session page, see their place in line
+ * there and on the public queue, then withdraw from My Content and see the
+ * entry gone. Then, with the same song: reach the event's page from My
+ * Content and take the song back out, and enter it in The Open on its
+ * submission page choosing a round, which only The Open allows.
  *
  * Only what an organizer would have done beforehand is set up through the
  * API as the test user (an admin): the event, its session, and a partner to
@@ -269,11 +269,19 @@ test("a dancer uploads a song, enters it from the upload dialog, checks in, sees
     expect(inOpen.map((s) => s.song_id)).toEqual([earlierSongId]);
   });
 
-  await test.step("with the song in, the event page no longer says so", async () => {
+  await test.step("with the song in, the event page lists it under its division instead", async () => {
     await page.goto(`/events/${eventId}`);
     await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
-    // The event's session is listed, so the page has loaded past its header.
-    await expect(page.locator(`a[href="/sessions/${sessionId}"]`)).toBeVisible();
+    const yourSongs = page.getByRole("region", { name: "Your songs" });
+    // Named by the API's submission label, so matched on the routine.
+    const entries = yourSongs.getByRole("list", { name: DIVISION, exact: true }).getByRole("listitem");
+    await expect(entries).toHaveCount(1);
+    await expect(entries).toContainText(ROUTINE);
+    await expect(yourSongs.getByRole("link", { name: "Add another song →", exact: true })).toHaveAttribute(
+      "href",
+      `/event-submissions/${eventId}`
+    );
+    // The same read decides both, so with the list shown the notice is gone.
     await expect(noSongNotice()).toHaveCount(0);
   });
 

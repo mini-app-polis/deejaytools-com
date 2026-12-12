@@ -115,6 +115,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `SpecialUploadForm.tsx` | Portal-specific upload (Teams/Cabaret/etc.) |
 | `SessionInfoHeader.tsx` | Session title + metadata block |
 | `dancer/NoEventSongNotice.tsx` | The red notice that a signed-in dancer has nothing submitted to an event (theirs or a linked partner's shared song, from `eventSongSubmissions.list` with the event's id), linking to `/event-submissions/:eventId`; on the event page and its session pages, nothing while the list loads or fails |
+| `dancer/YourEventSongs.tsx` | The event page's **Your songs**: the same list (one fetch, shared with the notice), grouped by each submission's effective division in the event's order (`submissionsByDivision` in `lib/eventSubmission.ts`, with `useEventDivisions`), Other's typed division and any round other than both shown, a partner's shared song marked as theirs, and **Add another song** to `/event-submissions/:eventId`. Read only; signed in with at least one submission only |
 | `SessionFormDialog.tsx` | The one create / edit session dialog (shared Radix dialog), for the admin Sessions page (`AdminSessionDialog`, with the event picker) and the staff portal's Sessions section (event fixed); saving refreshes `sessions.list`, `sessions.get` and `events.get` |
 | `SessionStatusControl.tsx` | A session's status select with an explicit Apply, and a confirm before cancelling; admin Sessions page and staff portal |
 | `PartnersSection.tsx`, `TeamsSection.tsx`, `ManagedPartnershipsSection.tsx` | Profile / partnership UI |
@@ -305,7 +306,7 @@ Defined in `pages/App.tsx`. Pattern: public landing **outside** `Layout`; everyt
 | `/sessions` | `RequireAuth` | `SessionsPage` | |
 | `/sessions/:id` | — | `SessionDetailPage` | Public read; check-in UI and the no-song notice hidden when signed out |
 | `/events` | — | `EventsPage` | Public; lists active + upcoming only |
-| `/events/:slug` | — | `EventDetailPage` | Public read; entity roster and the no-song notice hidden when signed out. `:slug` is the event's name and start year (`lib/eventSlug.ts`); an id still opens it and is replaced by the slug |
+| `/events/:slug` | — | `EventDetailPage` | Public read; entity roster, the no-song notice and Your songs hidden when signed out. `:slug` is the event's name and start year (`lib/eventSlug.ts`); an id still opens it and is replaced by the slug |
 | `/guide` | signed in | `GuidePage` | Floor-trial operations guide, linked from the Event staff bar; `/manager/guide` redirects here |
 | `/admin` | — | `<Navigate to="/admin/events">` | |
 | `/admin/:section` | `AdminGuard` | `AdminPage` | |
