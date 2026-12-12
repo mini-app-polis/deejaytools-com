@@ -24,11 +24,34 @@ import type { E2eTarget } from "./env";
  */
 const CLERK_API = "https://api.clerk.com/v1";
 
-const USERS = {
-  admin: { email: "e2e-suite-admin+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Admin" },
-  dancer: { email: "e2e-suite-dancer+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Dancer" },
-  staff: { email: "e2e-suite-staff+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Staff" },
+/**
+ * The sets of test users. CI runs the desktop and phone projects as separate
+ * jobs at the same time, each as its own set (E2E_USER_SET), so the two never
+ * write as the same users; every sweep is limited to what its own users made.
+ * Unset, the desktop set.
+ */
+const USER_SETS = {
+  desktop: {
+    admin: { email: "e2e-suite-admin+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Admin" },
+    dancer: { email: "e2e-suite-dancer+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Dancer" },
+    staff: { email: "e2e-suite-staff+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Staff" },
+  },
+  phone: {
+    admin: { email: "e2e-suite-phone-admin+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Admin" },
+    dancer: { email: "e2e-suite-phone-dancer+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Dancer" },
+    staff: { email: "e2e-suite-phone-staff+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Staff" },
+  },
 } as const;
+
+type UserSet = (typeof USER_SETS)[keyof typeof USER_SETS];
+
+/** The set E2E_USER_SET names; unset means desktop, anything else is refused. */
+export function userSet(name = process.env.E2E_USER_SET?.trim() || "desktop"): UserSet {
+  if (!(name in USER_SETS)) {
+    throw new Error(`E2E_USER_SET must be one of ${Object.keys(USER_SETS).join(", ")}; got ${name}.`);
+  }
+  return USER_SETS[name as keyof typeof USER_SETS];
+}
 
 /** The linked partner row in the admin's address book. */
 const LINKED_PARTNER = { first_name: "E2E", last_name: "Linked Dancer", partner_role: "follower" } as const;
@@ -50,7 +73,7 @@ async function clerk<T>(secretKey: string, method: string, path: string, body?: 
 }
 
 /** The Clerk user with `email`, created when there is none. */
-async function clerkUser(secretKey: string, user: (typeof USERS)[keyof typeof USERS]): Promise<string> {
+async function clerkUser(secretKey: string, user: UserSet[keyof UserSet]): Promise<string> {
   const found = await clerk<{ id: string }[]>(
     secretKey,
     "GET",
@@ -94,7 +117,7 @@ async function asUser<T>(
 }
 
 /** Sync a user with the API, as the app does on sign-in: their users row. */
-async function sync(target: E2eTarget, userId: string, user: (typeof USERS)[keyof typeof USERS]): Promise<void> {
+async function sync(target: E2eTarget, userId: string, user: UserSet[keyof UserSet]): Promise<void> {
   await asUser(target, userId, (call) =>
     call("POST", "/v1/auth/sync", { email: user.email, firstName: user.firstName, lastName: user.lastName })
   );
@@ -106,16 +129,17 @@ async function sync(target: E2eTarget, userId: string, user: (typeof USERS)[keyo
  * which Playwright's retries do not cover here in the global setup.
  */
 export async function provisionE2eUsers(target: E2eTarget): Promise<E2eUsers> {
+  const set = userSet();
   await waitUntilReady(target.apiUrl);
   const [userId, dancerUserId, staffUserId] = await Promise.all([
-    clerkUser(target.secretKey, USERS.admin),
-    clerkUser(target.secretKey, USERS.dancer),
-    clerkUser(target.secretKey, USERS.staff),
+    clerkUser(target.secretKey, set.admin),
+    clerkUser(target.secretKey, set.dancer),
+    clerkUser(target.secretKey, set.staff),
   ]);
   await Promise.all([
-    sync(target, userId, USERS.admin),
-    sync(target, dancerUserId, USERS.dancer),
-    sync(target, staffUserId, USERS.staff),
+    sync(target, userId, set.admin),
+    sync(target, dancerUserId, set.dancer),
+    sync(target, staffUserId, set.staff),
   ]);
 
   const role = await asUser(target, userId, (call) => call<{ role: string }>("GET", "/v1/auth/me"));
@@ -134,10 +158,10 @@ export async function provisionE2eUsers(target: E2eTarget): Promise<E2eUsers> {
     if (partners.some((p) => p.linked_user_id === dancerUserId)) return;
     const made = await call<{ linked_user_id: string | null }>("POST", "/v1/partners", {
       ...LINKED_PARTNER,
-      email: USERS.dancer.email,
+      email: set.dancer.email,
     });
     if (made.linked_user_id !== dancerUserId) {
-      throw new Error(`The partner made for ${USERS.dancer.email} was not linked to that account.`);
+      throw new Error(`The partner made for ${set.dancer.email} was not linked to that account.`);
     }
   });
 

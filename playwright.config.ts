@@ -15,7 +15,8 @@ import { defineConfig, devices } from "@playwright/test";
  *                              this suite's admin an admin
  * Its three test users are its own, not the contract suite's, so the two
  * suites can run at the same time; the global setup finds or makes them
- * (e2e/provision.ts).
+ * (e2e/provision.ts). E2E_USER_SET picks which set: CI runs the desktop and
+ * phone projects as separate jobs side by side, each as its own set.
  */
 export default defineConfig({
   testDir: "e2e",
@@ -37,12 +38,13 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // Dancers check in from their phones, and organizers buy from theirs:
-    // those journeys run again on a phone-sized screen. Pixel 7 is Chromium, so no other browser to install.
+    // The flows people use from a phone run again on a phone-sized screen:
+    // a dancer checking in, and signing in. Those tests are tagged @phone.
+    // Pixel 7 is Chromium, so no other browser to install.
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      testMatch: ["**/add-event.e2e.ts", "**/dancer.e2e.ts", "**/sign-in.e2e.ts"],
+      grep: /@phone/,
     },
   ],
 });
