@@ -652,6 +652,34 @@ describe("contract", () => {
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
 
+  // Every song is for a partner or a managed partnership: an upload naming
+  // neither is refused on its final chunk, and no song is made.
+  it("song upload without a partner is refused", async () => {
+    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
+    try {
+      const { uploadSongInChunks, UploadRefused } = await import("@/lib/chunkedSongUpload");
+      const routineName = `${RUN_PREFIX} no partner ${Date.now()}`;
+      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
+      const refused = await uploadSongInChunks({
+        file: new File([bytes], "contract-suite.mp3", { type: "audio/mpeg" }),
+        getToken: () => session.token(),
+        buildFormFields: () => ({ division: DIVISION, routine_name: routineName }),
+        retryDelayMs: 0,
+      }).then(
+        () => null,
+        (err: unknown) => err
+      );
+      expect(refused).toBeInstanceOf(UploadRefused);
+      expect((refused as InstanceType<typeof UploadRefused>).message).toBe(
+        "A song needs a partner or a managed partnership"
+      );
+      const songs = await ledger.hit(endpoints.songs.list);
+      expect(songs.some((s) => s.routine_name === routineName)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   // The audio check limits are public and as the API is configured
   // (api-deejaytools ADR-0019): the web app shows them, never a number of
   // its own.

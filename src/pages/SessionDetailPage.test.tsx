@@ -1277,7 +1277,7 @@ describe("SessionDetailPage — the check-in confirmation", () => {
     expect(line).toHaveTextContent("—");
   });
 
-  it("says Solo for a song with no partner or managed partnership", async () => {
+  it("never says Solo: a song with no partner or managed partnership shows a dash", async () => {
     signedIn = true;
     stubGets({
       session: openCheckinWindowSession(),
@@ -1298,7 +1298,8 @@ describe("SessionDetailPage — the check-in confirmation", () => {
     await openFormAndPick(/Solo Routine/i);
 
     const line = (await screen.findByText("Partner", { selector: "span" })).parentElement!;
-    expect(line).toHaveTextContent("Solo");
+    expect(line).toHaveTextContent("—");
+    expect(line).not.toHaveTextContent("Solo");
   });
 });
 
