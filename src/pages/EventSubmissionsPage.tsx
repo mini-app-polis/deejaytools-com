@@ -13,6 +13,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import EventPicker from "@/components/dancer/EventPicker";
@@ -43,10 +44,13 @@ import {
 } from "@/components/ui/select";
 import {
   SUBMISSION_ROUND_OPTIONS,
+  choiceDivisionLabel,
   isOpenForSubmissions,
   offersRoundChoice,
+  sendOrReplace,
   songSubmissionDefaults,
   submissionBody,
+  submissionRefusalMessage,
 } from "@/lib/eventSubmission";
 import { partitionSubmittableSongs } from "@/lib/submittableSongs";
 import { songLabel } from "@/lib/songLabel";
@@ -134,6 +138,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   const round = watch("round");
   const setRound = useCallback((r: SubmissionRound) => setValue("round", r), [setValue]);
 
+  const [askReplace, replaceDialog] = useReplaceConfirm();
   const submissionReads = [endpoints.eventSongSubmissions.list, endpoints.events.songSubmissions];
   const createSubmission = useEndpointMutation(endpoints.eventSongSubmissions.create, {
     invalidates: submissionReads,
@@ -196,14 +201,30 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
 
   const submit = async ({ songId, division, otherDivision, round }: SubmissionForm) => {
     if (!event) return;
+    const choice = { division, otherDivision, round };
+    const divisionLabel = choiceDivisionLabel(choice);
+    const body = submissionBody(event, songId, choice);
+    const picked = songs.find((s) => s.id === songId);
     try {
-      await createSubmission.mutateAsync({
-        body: submissionBody(event, songId, { division, otherDivision, round }),
-      });
+      // A slot the dancer already holds in the division is offered for replacing.
+      const sent = await sendOrReplace(
+        (replace) => createSubmission.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
+        (holder) =>
+          askReplace({
+            currentSong: holder.song_label,
+            newSong: picked ? songLabel(picked) : "this song",
+            division: divisionLabel,
+            eventName: event.name,
+          })
+      );
+      // Cancelled: nothing changed, the form stays as it was.
+      if (!sent) return;
       reset(EMPTY_SUBMISSION);
-      toast.success(`Song added to ${event.name}.`);
+      toast.success(
+        sent.replaced ? `Song replaced in ${divisionLabel} at ${event.name}.` : `Song added to ${event.name}.`
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add song.");
+      toast.error(submissionRefusalMessage(err, event.name, divisionLabel));
     }
   };
 
@@ -266,6 +287,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
 
   return (
     <div className="space-y-6">
+      {replaceDialog}
       <PageHeader title={event.name} subtitle={event.start_date} />
 
       <Card>

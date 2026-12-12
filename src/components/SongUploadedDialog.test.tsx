@@ -345,6 +345,68 @@ describe("SongUploadedDialog", () => {
     expect(await within(await row("Fall Fling")).findByRole("status")).toHaveTextContent("Submitted to Fall Fling");
   });
 
+  describe("a slot the dancer already holds", () => {
+    const taken = (canReplace: boolean) =>
+      new ApiError("This entity already has a song submitted for Classic.", 409, "ENTITY_SLOT_TAKEN", undefined, {
+        submission: { id: "sub-old", song_id: "song-old", song_label: "Ann Lee & Bo Kim - Classic - Old Waltz", can_replace: canReplace },
+      });
+
+    it("asks to replace it, naming both songs, the division and the event, and submits with replace on confirm", async () => {
+      mockApi();
+      apiPost.mockRejectedValueOnce(taken(true));
+      const user = userEvent.setup();
+      renderDialog();
+
+      await user.click(within(await row("Spring Classic")).getByRole("button", { name: "Submit to Spring Classic" }));
+      const confirm = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      expect(confirm).toHaveTextContent(
+        /You already have Ann Lee & Bo Kim - Classic - Old Waltz in Classic at Spring Classic\. Replace it with Ann Lee & Bo Kim.*\?/
+      );
+      await user.click(within(confirm).getByRole("button", { name: "Replace" }));
+
+      const spring = await row("Spring Classic");
+      expect(await within(spring).findByRole("status")).toHaveTextContent(
+        "Submitted to Spring Classic in Classic, in place of Ann Lee & Bo Kim - Classic - Old Waltz."
+      );
+      expect(apiPost).toHaveBeenCalledTimes(2);
+      expect(apiPost.mock.calls[1]![1]).toEqual({ event_id: "ev-1", song_id: "song-9", division: "Classic", replace: true });
+    });
+
+    it("changes nothing when the replace is cancelled, and offers the event again", async () => {
+      mockApi();
+      apiPost.mockRejectedValueOnce(taken(true));
+      const user = userEvent.setup();
+      renderDialog();
+
+      await user.click(within(await row("Spring Classic")).getByRole("button", { name: "Submit to Spring Classic" }));
+      const confirm = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Replace the song in Classic?" })).toBeNull());
+      const spring = await row("Spring Classic");
+      expect(within(spring).queryByRole("status")).toBeNull();
+      expect(within(spring).queryByRole("alert")).toBeNull();
+      expect(within(spring).getByRole("button", { name: "Submit to Spring Classic" })).toBeEnabled();
+      expect(apiPost).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("dialog", { name: "Song uploaded" })).toBeInTheDocument();
+    });
+
+    it("says the partner submitted a slot the partner holds, with no replace offered", async () => {
+      mockApi();
+      apiPost.mockRejectedValueOnce(taken(false));
+      const user = userEvent.setup();
+      renderDialog();
+
+      const spring = await row("Spring Classic");
+      await user.click(within(spring).getByRole("button", { name: "Submit to Spring Classic" }));
+      expect(await within(spring).findByRole("alert")).toHaveTextContent(
+        'Your partner already submitted "Ann Lee & Bo Kim - Classic - Old Waltz" in Classic at Spring Classic. Only they can remove or replace it.'
+      );
+      expect(screen.queryByRole("dialog", { name: /^Replace/ })).toBeNull();
+      expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("shows a division the event no longer runs in the dialog and asks for one it does", async () => {
     mockApi();
     apiPost.mockRejectedValueOnce(

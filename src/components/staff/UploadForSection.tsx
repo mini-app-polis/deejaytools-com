@@ -44,6 +44,7 @@ export default function UploadForSection({ event }: { event: ApiEvent }) {
               userId: dancer.user_id,
               label: dancer.display_name,
               eventId: event.id,
+              eventName: event.name,
               roundsAllowed: isOpenEvent(event.name),
             }}
           />

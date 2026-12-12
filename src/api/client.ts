@@ -18,14 +18,18 @@ const FRIENDLY_MESSAGES: Record<string, string> = {
 export const SERVER_UNAVAILABLE_MESSAGE =
   "The server is having trouble right now. Please try again in a moment.";
 
-/** An API request that failed. `code` is the API's error code when the body carried one. */
+/**
+ * An API request that failed. `code` is the API's error code when the body
+ * carried one, and `details` the error's details when it sent them.
+ */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code?: string,
     /** How long the server asked us to wait (Retry-After), when it said. */
-    readonly retryAfterMs?: number
+    readonly retryAfterMs?: number,
+    readonly details?: unknown
   ) {
     super(message);
     this.name = "ApiError";
@@ -86,8 +90,8 @@ async function parseEnvelope<T>(res: Response): Promise<T> {
   const wait = retryAfterMs(res);
   let err: ApiError;
   if (isErrorEnvelope(body)) {
-    const { code, message } = body.error;
-    err = new ApiError(FRIENDLY_MESSAGES[code] ?? message, res.status, code, wait);
+    const { code, message, details } = body.error;
+    err = new ApiError(FRIENDLY_MESSAGES[code] ?? message, res.status, code, wait, details);
   } else if (res.status >= 500) {
     err = new ApiError(SERVER_UNAVAILABLE_MESSAGE, res.status, undefined, wait);
   } else if (res.ok) {

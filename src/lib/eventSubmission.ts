@@ -1,7 +1,9 @@
 import {
   OTHER_DIVISION,
   ROUND_SPLIT_DIVISION,
+  SlotTakenDetailsSchema,
   isOpenEvent,
+  type SlotHolder,
   type ApiEvent,
   type ApiSong,
   type SubmissionRound,
@@ -111,14 +113,82 @@ export function isRefusedAsAsked(err: unknown): boolean {
 }
 
 /**
+ * The submission holding the slot, when the API refused one because the
+ * entity's slot in the division is taken (409 ENTITY_SLOT_TAKEN with its
+ * details); null for any other error, or a refusal that does not name it.
+ * Works for a submission (ApiError) and an upload with submit_to_event
+ * (UploadRefused) alike.
+ */
+export function slotHolder(err: unknown): SlotHolder | null {
+  const e = err as { code?: unknown; details?: unknown } | null;
+  if (e?.code !== "ENTITY_SLOT_TAKEN") return null;
+  const parsed = SlotTakenDetailsSchema.safeParse(e.details);
+  return parsed.success ? parsed.data.submission : null;
+}
+
+/**
+ * A taken slot the caller can replace: they submitted the song holding it.
+ * Every place that submits then asks (hooks/useReplaceConfirm) and, on
+ * confirm, sends the same request again with replace.
+ */
+export function replaceableHolder(err: unknown): SlotHolder | null {
+  const holder = slotHolder(err);
+  return holder?.can_replace ? holder : null;
+}
+
+/**
+ * Send a submission; when the API refuses it for a slot the caller can
+ * replace, ask `confirm` about the song holding it and, on yes, send it again
+ * with replace. Null when the caller says no: nothing was changed. Any other
+ * refusal, and a refused replacement, is thrown as it came.
+ */
+export async function sendOrReplace<T>(
+  send: (replace: boolean) => Promise<T>,
+  confirm: (holder: SlotHolder) => Promise<boolean>
+): Promise<{ result: T; replaced: SlotHolder | null } | null> {
+  try {
+    return { result: await send(false), replaced: null };
+  } catch (err) {
+    const holder = replaceableHolder(err);
+    if (!holder) throw err;
+    if (!(await confirm(holder))) return null;
+    return { result: await send(true), replaced: holder };
+  }
+}
+
+/** What the replace confirmation asks: both songs, the division and the event. */
+export type ReplaceQuestion = {
+  /** The song holding the slot, as the API labels it. */
+  currentSong: string;
+  /** The song being submitted in its place. */
+  newSong: string;
+  division: string;
+  eventName: string;
+};
+
+/**
  * What to tell a dancer when the API refuses a submission. A taken slot
  * (ENTITY_SLOT_TAKEN) and a song already in the event (conflict) are said in
- * the dancer's terms; anything else in the API's own words.
+ * the dancer's terms: a slot their partner's submission holds says their
+ * partner submitted it, since only the partner can take it out; one the
+ * dancer holds is offered for replacing before it gets here. Anything else
+ * in the API's own words.
  */
-export function submissionRefusalMessage(err: unknown, eventName: string, divisionLabel: string): string {
+export function submissionRefusalMessage(
+  err: unknown,
+  eventName: string,
+  divisionLabel: string,
+  /** Staff submitting for a dancer: the dancer's name, said in place of "you". */
+  dancer?: string
+): string {
   const code = (err as { code?: unknown } | null)?.code;
   if (code === "ENTITY_SLOT_TAKEN") {
-    return `There's already a song in ${divisionLabel} at ${eventName} for this partnership. Remove it from the event before adding this one.`;
+    const holder = slotHolder(err);
+    if (holder && !holder.can_replace) {
+      const partner = dancer ? `${dancer}'s partner` : "Your partner";
+      return `${partner} already submitted "${holder.song_label}" in ${divisionLabel} at ${eventName}. Only they can remove or replace it.`;
+    }
+    return `There's already a song in ${divisionLabel} at ${eventName} for ${dancer ? `${dancer}'s` : "this"} partnership. Remove it from the event before adding this one.`;
   }
   if (code === "conflict") return `This song is already submitted to ${eventName}.`;
   return err instanceof Error && err.message ? err.message : `Couldn't submit the song to ${eventName}.`;

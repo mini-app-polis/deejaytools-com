@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
+import { songLabel } from "@/lib/songLabel";
 import {
   SUBMISSION_ROUND_OPTIONS,
   choiceDivisionLabel,
@@ -17,6 +19,7 @@ import {
   isRefusedAsAsked,
   needsNoQuestions,
   offersRoundChoice,
+  sendOrReplace,
   songSubmissionDefaults,
   submissionBody,
   submissionQuestions,
@@ -132,6 +135,9 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
   const [askDivision, setAskDivision] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<SubmissionChoice | null>(null);
+  // The song it took the place of, when the dancer chose to replace one.
+  const [replaced, setReplaced] = useState<string | null>(null);
+  const [askReplace, replaceDialog] = useReplaceConfirm();
 
   const defaults = useMemo(() => songSubmissionDefaults(song, divisions), [song, divisions]);
   const divisionGroups = useMemo(
@@ -141,8 +147,22 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
 
   const send = async (choice: SubmissionChoice) => {
     setRefusal(null);
+    const body = submissionBody(event, songId, choice);
     try {
-      await create.mutateAsync({ body: submissionBody(event, songId, choice) });
+      // A slot the dancer already holds in the division is offered for replacing.
+      const sent = await sendOrReplace(
+        (replace) => create.mutateAsync({ body: replace ? { ...body, replace: true } : body }),
+        (holder) =>
+          askReplace({
+            currentSong: holder.song_label,
+            newSong: songLabel(song),
+            division: choiceDivisionLabel(choice),
+            eventName: event.name,
+          })
+      );
+      // Cancelled: nothing changed, and the event's Submit is offered again.
+      if (!sent) return;
+      setReplaced(sent.replaced?.song_label ?? null);
       setSubmitted(choice);
       setAsking(null);
     } catch (err) {
@@ -165,7 +185,13 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
       <div role="group" aria-label={event.name} className="rounded-md border border-primary/40 px-3 py-2">
         <p role="status" className="text-sm">
           Submitted to <span className="font-medium">{event.name}</span> in{" "}
-          <span translate="no">{enteredAs(event, submitted)}</span>.
+          <span translate="no">{enteredAs(event, submitted)}</span>
+          {replaced && (
+            <>
+              , in place of <span translate="no">{replaced}</span>
+            </>
+          )}
+          .
         </p>
       </div>
     );
@@ -177,6 +203,7 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
 
   return (
     <div role="group" aria-label={event.name} className="space-y-3 rounded-md border px-3 py-2">
+      {replaceDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <span className="font-medium">{event.name}</span>{" "}

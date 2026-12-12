@@ -18,6 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMeQuery } from "@/hooks/useAuthMe";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
+import { replaceableHolder, submissionRefusalMessage } from "@/lib/eventSubmission";
 import {
   DIVISION_NAME_MAX,
   OTHER_DIVISION,
@@ -123,6 +125,8 @@ export type SongUploadFormProps = {
     userId: string;
     label: string;
     eventId?: string;
+    /** With `eventId`: the event's name, for the replace confirmation and refusals. */
+    eventName?: string;
     /** With `eventId`: the event splits Classic into rounds (The Open). */
     roundsAllowed?: boolean;
   };
@@ -156,6 +160,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
     !(uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
   const staffOnBehalf = Boolean(onBehalf?.eventId);
+  const [askReplace, replaceDialog] = useReplaceConfirm();
   const form = useForm<SongUploadValues>({
     resolver: zodResolver(songUploadSchema(variant, staffOnBehalf)),
     defaultValues: {
@@ -228,7 +233,12 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
     if (interrupted && interrupted.resume.file !== file) clearInterrupted();
   }, [interrupted, file, clearInterrupted]);
 
-  const handleUpload = async (values: SongUploadValues, resume: UploadInterrupted | null = null) => {
+  const handleUpload = async (
+    values: SongUploadValues,
+    resume: UploadInterrupted | null = null,
+    /** Replace the song in the dancer's taken slot, as they confirmed (staff upload with submit_to_event). */
+    replace = false
+  ): Promise<void> => {
     const {
       file,
       division,
@@ -264,6 +274,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
             fields.event_id = onBehalf.eventId;
             fields.submit_to_event = "true";
             if (showRoundField) fields.round = round;
+            if (replace) fields.replace = "true";
           }
           return fields;
         },
@@ -303,11 +314,24 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
       onUploaded?.();
     } catch (err) {
       if (staffOnBehalf && err instanceof UploadRefused && err.code === "ENTITY_SLOT_TAKEN") {
-        toast.error(
-          showRoundField
-            ? `${onBehalf!.label} already has a ${division} song for ${roundDisplayLabel(round).toLowerCase()} at this event. Nothing was uploaded.`
-            : `${onBehalf!.label} already has a song submitted for ${division} at this event. Nothing was uploaded.`
-        );
+        const eventName = onBehalf!.eventName ?? "this event";
+        const divisionLabel =
+          (division === OTHER_DIVISION ? otherDivision.trim() : division) +
+          (showRoundField ? `, ${roundDisplayLabel(round).toLowerCase()}` : "");
+        // A slot the dancer holds is offered for replacing; the upload is
+        // sent again with replace on yes, and nothing is uploaded on no.
+        const holder = replace ? null : replaceableHolder(err);
+        if (holder) {
+          const yes = await askReplace({
+            currentSong: holder.song_label,
+            newSong: routineName.trim() || file.name,
+            division: divisionLabel,
+            eventName,
+          });
+          if (yes) await handleUpload(values, null, true);
+          return;
+        }
+        toast.error(`${submissionRefusalMessage(err, eventName, divisionLabel, onBehalf!.label)} Nothing was uploaded.`);
         return;
       }
       toast.error(err instanceof Error ? err.message : "Upload failed.");
@@ -344,6 +368,7 @@ export default function SongUploadForm({ variant, onBehalf, onUploaded }: SongUp
 
   return (
     <Form {...form}>
+      {replaceDialog}
       <form onSubmit={(e) => void handleSubmit((values) => handleUpload(values), toastFirstError)(e)} className="space-y-4">
         {/* Who this upload is for */}
         {onBehalf ? (

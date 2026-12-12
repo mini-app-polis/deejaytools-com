@@ -115,6 +115,20 @@ describe("SongCard", () => {
     expect(screen.getByRole("img", { name: /^Waveform of / })).toBeTruthy();
   });
 
+  it("draws the RMS layer inside the peaks when the check has it", () => {
+    renderWithQueryClient(
+      <SongCard
+        song={makeSong({ audio_check: makeCheck({ waveform_peaks: [0.1, 0.5, 0.25], waveform_rms: [0.05, 0.3, 0.1] }) })}
+        onDelete={vi.fn()}
+        showFile
+      />
+    );
+
+    const img = screen.getByRole("img", { name: /^Waveform of / });
+    expect(img.querySelector('path[data-layer="rms"]')).not.toBeNull();
+    expect(img.querySelector('path[data-layer="peak"]')).not.toBeNull();
+  });
+
   it("draws no waveform when the check has none", () => {
     renderWithQueryClient(
       <SongCard

@@ -5046,7 +5046,7 @@
           "event-song-submissions"
         ],
         "summary": "Submit a song to an event",
-        "description": "Enters one of the caller's songs, or a live song shared with the caller as its linked partner, in an event, then queues its Drive copy (a failure to queue is reported, never answered). An entity may have one song per division per event; at The Open, Classic may split into prelims_only and finals_only; both partners of a shared song fill the same slot. The caller who submits it is the one who sees and withdraws the submission. Requires deejaytools.submissions.write.",
+        "description": "Enters one of the caller's songs, or a live song shared with the caller as its linked partner, in an event, then queues its Drive copy (a failure to queue is reported, never answered). An entity may have one song per division per event; at The Open, Classic may split into prelims_only and finals_only; both partners of a shared song fill the same slot. The caller who submits it is the one who sees and withdraws the submission. A taken slot is 409 ENTITY_SLOT_TAKEN, whose error.details.submission names the submission holding it (id, song_id, song_label) and can_replace: whether the caller submitted it. With replace true and can_replace, that submission is withdrawn and this one entered in one transaction (its Drive copy queued for trashing). Requires deejaytools.submissions.write.",
         "operationId": "create_submission_v1_event_song_submissions_post",
         "parameters": [
           {
@@ -5118,7 +5118,7 @@
             }
           },
           "409": {
-            "description": "Already submitted, or the entity's slot is taken.",
+            "description": "Already submitted, or the entity's slot is taken (ENTITY_SLOT_TAKEN, with details.submission).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8156,7 +8156,7 @@
           "songs"
         ],
         "summary": "Upload one chunk of a song",
-        "description": "Chunked upload, multipart/form-data. Each chunk is staged; the final one is assembled, checked by its magic bytes and becomes a song, returned at once. An optional total_bytes, the size of the file picked, is checked against the assembled file on the final chunk: a mismatch is 400 and nothing is saved. Tagging, the Drive upload and the Drive fields follow in the background; the song is removed again if that fails and nothing references it yet. Requires deejaytools.songs.write; on_behalf_of_user_id also needs deejaytools.delegation.act: through a role (an admin's), or on the event event_id names (that event's Routines staff or event manager). submit_to_event=true (with on_behalf_of_user_id and event_id) also submits the song to that event in the same request, the dancer as submitter, refused with 409 ENTITY_SLOT_TAKEN before anything is saved when the slot is taken; its optional round (default prelims_and_finals) splits only for Classic at The Open, as POST /v1/event-song-submissions does.",
+        "description": "Chunked upload, multipart/form-data. Each chunk is staged; the final one is assembled, checked by its magic bytes and becomes a song, returned at once. An optional total_bytes, the size of the file picked, is checked against the assembled file on the final chunk: a mismatch is 400 and nothing is saved. Tagging, the Drive upload and the Drive fields follow in the background; the song is removed again if that fails and nothing references it yet. Requires deejaytools.songs.write; on_behalf_of_user_id also needs deejaytools.delegation.act: through a role (an admin's), or on the event event_id names (that event's Routines staff or event manager). submit_to_event=true (with on_behalf_of_user_id and event_id) also submits the song to that event in the same request, the dancer as submitter, refused with 409 ENTITY_SLOT_TAKEN (details.submission naming the slot's submission and can_replace) before anything is saved when the slot is taken, unless replace=true and the dancer submitted it: then it is withdrawn and the new song entered in the same transaction; its optional round (default prelims_and_finals) splits only for Classic at The Open, as POST /v1/event-song-submissions does.",
         "operationId": "upload_chunk_v1_songs_upload_chunk_post",
         "parameters": [
           {
@@ -13498,6 +13498,21 @@
             ],
             "title": "Waveform Peaks",
             "description": "For an uploaded song: its waveform, to draw, computed when it was measured: DEEJAYTOOLS_WAVEFORM_PEAKS numbers (fewer for a very short file) from 0 to 1 in play order, each the loudest sample of one equal stretch of the song as a fraction of full scale, not normalised. Null when it has none yet (not checked, measured before waveforms were kept and not yet filled in, or unreadable), and on a Check a song answer."
+          },
+          "waveform_rms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waveform Rms",
+            "description": "For an uploaded song: the body of its waveform, as many numbers as waveform_peaks, each the RMS level of the same stretch of the song from 0 to 1, linear as a fraction of full scale, not normalised and not in dB. Null when it has none yet (measured before RMS was kept and not yet redone, or unreadable), and on a Check a song answer."
           },
           "recheck_after": {
             "anyOf": [
@@ -21711,6 +21726,19 @@
             "default": null,
             "description": "Classic at The Open only. Default prelims_and_finals.",
             "title": "Round"
+          },
+          "replace": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Default false. True: when the entity's slot is taken by submissions the caller made, withdraw them and enter this song in the same transaction. A slot held by anyone else's submission (a partner's) stays 409 ENTITY_SLOT_TAKEN.",
+            "title": "Replace"
           }
         },
         "required": [

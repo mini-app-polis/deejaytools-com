@@ -450,6 +450,13 @@ export const ApiAudioCheckSchema = z.object({
    * answer: draw nothing then.
    */
   waveform_peaks: z.array(z.number()).nullable().optional(),
+  /**
+   * For an uploaded song: the body of its waveform, as many numbers as
+   * `waveform_peaks`, each the RMS level of the same stretch from 0 to 1 of
+   * full scale (not normalised). Null when it has none yet (measured before
+   * RMS was kept), and on a Check a song answer: draw the peaks alone then.
+   */
+  waveform_rms: z.array(z.number()).nullable().optional(),
 });
 export type ApiAudioCheck = z.infer<typeof ApiAudioCheckSchema>;
 
@@ -900,7 +907,29 @@ export const createEventSongSubmissionBodySchema = z.object({
   other_division: z.string().trim().min(1).max(DIVISION_NAME_MAX).optional(),
   /** Classic on The Open only; rejected elsewhere. Defaults to prelims_and_finals. */
   round: z.enum(SUBMISSION_ROUNDS).optional(),
+  /**
+   * True: when the entity's slot is taken by submissions the caller made,
+   * withdraw them and enter this song in the same request. A slot held by a
+   * partner's submission stays refused (ENTITY_SLOT_TAKEN).
+   */
+  replace: z.boolean().optional(),
 });
+
+/**
+ * `error.details` of a 409 ENTITY_SLOT_TAKEN (POST /v1/event-song-submissions,
+ * and an upload with submit_to_event): the submission holding the slot (the
+ * oldest, when two do), and whether the caller can replace it, which they can
+ * only when they submitted it.
+ */
+export const SlotTakenDetailsSchema = z.object({
+  submission: z.object({
+    id: z.string(),
+    song_id: z.string(),
+    song_label: z.string(),
+    can_replace: z.boolean(),
+  }),
+});
+export type SlotHolder = z.infer<typeof SlotTakenDetailsSchema>["submission"];
 
 /**
  * Admin-facing joined row for event song submissions (cross-user).

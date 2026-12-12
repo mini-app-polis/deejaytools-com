@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
+import { UploadRefused } from "@/lib/chunkedSongUpload";
 import {
   choiceDivisionLabel,
   isCompleteChoice,
@@ -7,6 +8,9 @@ import {
   isRefusedAsAsked,
   needsNoQuestions,
   offersRoundChoice,
+  replaceableHolder,
+  sendOrReplace,
+  slotHolder,
   songSubmissionDefaults,
   submissionBody,
   submissionQuestions,
@@ -204,5 +208,73 @@ describe("submissionsByDivision", () => {
 
   it("is empty for no submissions", () => {
     expect(submissionsByDivision([], RUNS)).toEqual([]);
+  });
+});
+
+describe("a taken slot", () => {
+  const held = (canReplace: boolean) => ({
+    submission: { id: "sub-1", song_id: "song-1", song_label: "Ann & Bo - Classic - Waltz", can_replace: canReplace },
+  });
+  const taken = (canReplace: boolean) =>
+    new ApiError("This entity already has a song submitted for Classic.", 409, "ENTITY_SLOT_TAKEN", undefined, held(canReplace));
+
+  it("reads the submission holding it from the refusal's details, a submission's or an upload's", () => {
+    expect(slotHolder(taken(true))).toEqual(held(true).submission);
+    expect(slotHolder(new UploadRefused("taken", 409, "ENTITY_SLOT_TAKEN", held(false)))).toEqual(held(false).submission);
+    // Not named, or not this refusal: nothing.
+    expect(slotHolder(new ApiError("taken", 409, "ENTITY_SLOT_TAKEN"))).toBeNull();
+    expect(slotHolder(new ApiError("taken", 409, "ENTITY_SLOT_TAKEN", undefined, { submission: { id: "x" } }))).toBeNull();
+    expect(slotHolder(new ApiError("nope", 409, "conflict", undefined, held(true)))).toBeNull();
+    expect(slotHolder(null)).toBeNull();
+  });
+
+  it("is replaceable only when the caller submitted the song holding it", () => {
+    expect(replaceableHolder(taken(true))?.id).toBe("sub-1");
+    expect(replaceableHolder(taken(false))).toBeNull();
+  });
+
+  it("says the partner submitted a slot the partner holds, naming the song", () => {
+    expect(submissionRefusalMessage(taken(false), "Spring Classic", "Classic")).toBe(
+      'Your partner already submitted "Ann & Bo - Classic - Waltz" in Classic at Spring Classic. Only they can remove or replace it.'
+    );
+    // Staff submitting for a dancer name the dancer.
+    expect(submissionRefusalMessage(taken(false), "Spring Classic", "Classic", "Ann Lee")).toBe(
+      'Ann Lee\'s partner already submitted "Ann & Bo - Classic - Waltz" in Classic at Spring Classic. Only they can remove or replace it.'
+    );
+  });
+});
+
+describe("sendOrReplace", () => {
+  const holder = { id: "sub-1", song_id: "song-1", song_label: "Old", can_replace: true };
+  const taken = (canReplace: boolean) =>
+    new ApiError("taken", 409, "ENTITY_SLOT_TAKEN", undefined, { submission: { ...holder, can_replace: canReplace } });
+
+  it("sends once when the slot is free, asking nothing", async () => {
+    const send = vi.fn().mockResolvedValue("ok");
+    const confirm = vi.fn();
+    expect(await sendOrReplace(send, confirm)).toEqual({ result: "ok", replaced: null });
+    expect(send.mock.calls).toEqual([[false]]);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks about a slot the caller holds and, on yes, sends again with replace", async () => {
+    const send = vi.fn().mockRejectedValueOnce(taken(true)).mockResolvedValueOnce("replaced");
+    const confirm = vi.fn().mockResolvedValue(true);
+    expect(await sendOrReplace(send, confirm)).toEqual({ result: "replaced", replaced: holder });
+    expect(confirm).toHaveBeenCalledWith(holder);
+    expect(send.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("changes nothing on no", async () => {
+    const send = vi.fn().mockRejectedValueOnce(taken(true));
+    expect(await sendOrReplace(send, vi.fn().mockResolvedValue(false))).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws a slot the partner holds, and any other refusal, without asking", async () => {
+    const confirm = vi.fn();
+    await expect(sendOrReplace(vi.fn().mockRejectedValue(taken(false)), confirm)).rejects.toMatchObject({ code: "ENTITY_SLOT_TAKEN" });
+    await expect(sendOrReplace(vi.fn().mockRejectedValue(new Error("down")), confirm)).rejects.toThrow("down");
+    expect(confirm).not.toHaveBeenCalled();
   });
 });

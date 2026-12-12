@@ -32,7 +32,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bareJsonTransport } from "@/api/bareTransport";
 import { allEndpoints, call, checkEndpoint, endpoints } from "@/api/endpoints";
 import { createLogger } from "@/lib/logger";
-import { ApiAudioCheckSchema, type ApiSong, SessionStatusSchema, TEXT_MAX } from "@/schemas";
+import { ApiAudioCheckSchema, type ApiSong, SessionStatusSchema, SlotTakenDetailsSchema, TEXT_MAX } from "@/schemas";
 import { ClerkTestSession } from "./clerk";
 import {
   ApiStatusError,
@@ -107,6 +107,8 @@ const state: {
   linkedPartnerId?: string;
   sharedSongId?: string;
   sharedSubmissionId?: string;
+  /** The song that replaces the shared song's submission in its slot. */
+  replacementSongId?: string;
   sharedCheckinId?: string;
   otherEventId?: string;
   fxCategoryId?: string;
@@ -369,6 +371,11 @@ afterAll(async () => {
     [
       "songs.remove (shared)",
       async () => state.sharedSongId && ledger.hit(endpoints.songs.remove, { params: { id: state.sharedSongId } }),
+    ],
+    [
+      "songs.remove (replacement)",
+      async () =>
+        state.replacementSongId && ledger.hit(endpoints.songs.remove, { params: { id: state.replacementSongId } }),
     ],
     // Only this run's session: the end-to-end suite runs beside this one and
     // injects check-ins of its own.
@@ -724,6 +731,7 @@ describe("contract", () => {
       expect(check.ai?.status).toBe("opted_out");
       // A file checked without being saved has no waveform.
       expect(check.waveform_peaks).toBeNull();
+      expect(check.waveform_rms ?? null).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -879,6 +887,15 @@ describe("contract", () => {
     // Its waveform, for My Content: peaks from 0 to 1, or null until measured.
     const peaks = song?.audio_check?.waveform_peaks;
     expect(peaks === null || (Array.isArray(peaks) && peaks.every((p) => p >= 0 && p <= 1))).toBe(true);
+    // Its RMS: as many levels as the peaks, each 0 to 1 and no louder than its peak; or null.
+    const rms = song?.audio_check?.waveform_rms;
+    if (rms != null) {
+      expect(rms).toHaveLength(peaks?.length ?? -1);
+      rms.forEach((r, i) => {
+        expect(r).toBeGreaterThanOrEqual(0);
+        expect(r).toBeLessThanOrEqual(peaks![i] + 1e-9);
+      });
+    }
 
     const submission = await ledger.hit(endpoints.eventSongSubmissions.create, {
       body: { event_id: state.eventId!, song_id: songId },
@@ -1027,6 +1044,50 @@ describe("contract", () => {
     await ledger.hit(endpoints.checkins.withdraw, { params: { id: checkin.id } });
     state.sharedCheckinId = undefined;
     expect((await call(as, endpoints.checkins.mine)).some((c) => c.id === checkin.id)).toBe(false);
+  }, 120_000);
+
+  // A taken slot (ENTITY_SLOT_TAKEN) names the submission holding it in
+  // error.details, and whether the caller may replace it: only the one who
+  // submitted it. Its submitter replaces it with replace, in one request;
+  // the linked partner, who did not submit it, is refused with or without.
+  it("a taken slot names its song, and only its submitter replaces it", async () => {
+    const eventId = state.eventId!;
+    const partnerId = state.linkedPartnerId!;
+    const held = state.sharedSubmissionId!;
+    const replacement = await uploadSong(`${RUN_PREFIX} replacement ${Date.now()}`, partnerId, (id) => {
+      state.replacementSongId = id;
+    });
+    const createPath = endpoints.eventSongSubmissions.create.path();
+    const body = { event_id: eventId, song_id: replacement.id };
+    const slotTaken = async (request: Promise<unknown>) => {
+      const err = await request.then(
+        () => null,
+        (e: unknown) => e
+      );
+      expect(err).toBeInstanceOf(ApiStatusError);
+      expect((err as ApiStatusError).status).toBe(409);
+      expect((err as ApiStatusError).code).toBe("ENTITY_SLOT_TAKEN");
+      const details = ((err as ApiStatusError).body as { error?: { details?: unknown } }).error?.details;
+      return SlotTakenDetailsSchema.parse(details).submission;
+    };
+
+    // The owner, who submitted the shared song: can replace it.
+    const own = await slotTaken(api.post(createPath, body));
+    expect(own).toMatchObject({ id: held, song_id: state.sharedSongId, can_replace: true });
+    expect(own.song_label).not.toBe("");
+
+    // The linked partner did not submit it: cannot, and replace changes nothing.
+    const as = dancer!.client;
+    expect(await slotTaken(as.post(createPath, body))).toMatchObject({ id: held, can_replace: false });
+    expect(await slotTaken(as.post(createPath, { ...body, replace: true }))).toMatchObject({ id: held, can_replace: false });
+
+    // The owner replaces it: the old submission is withdrawn, the new one entered.
+    const replaced = await ledger.hit(endpoints.eventSongSubmissions.create, { body: { ...body, replace: true } });
+    expect(replaced).toMatchObject({ event_id: eventId, song_id: replacement.id });
+    state.sharedSubmissionId = replaced.id;
+    const listed = await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId } });
+    expect(listed.some((x) => x.id === held)).toBe(false);
+    expect(listed.find((x) => x.id === replaced.id)?.song_id).toBe(replacement.id);
   }, 120_000);
 
   it("a plain user is refused admin and event-staff routes", async () => {

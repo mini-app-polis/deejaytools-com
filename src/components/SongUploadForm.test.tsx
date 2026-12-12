@@ -403,7 +403,7 @@ describe("SongUploadForm — uploading", () => {
       <MemoryRouter>
         <SongUploadForm
           variant="self"
-          onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1" }}
+          onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1", eventName: "Fall Fling" }}
           onUploaded={onUploaded}
         />
       </MemoryRouter>
@@ -414,11 +414,81 @@ describe("SongUploadForm — uploading", () => {
     submit();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Dana Fox already has a song submitted for Classic at this event. Nothing was uploaded."
+        "There's already a song in Classic at Fall Fling for Dana Fox's partnership. Remove it from the event before adding this one. Nothing was uploaded."
       )
     );
     expect(toast.success).not.toHaveBeenCalled();
     expect(onUploaded).not.toHaveBeenCalled();
+  });
+
+  describe("a slot the dancer already holds", () => {
+    async function refuseThenRender(canReplace: boolean) {
+      apiGet.mockReset();
+      apiGet.mockResolvedValue([]);
+      const { UploadRefused } = await import("@/lib/chunkedSongUpload");
+      uploadSongInChunks.mockReset();
+      uploadSongInChunks.mockRejectedValueOnce(
+        new UploadRefused("This entity already has a song submitted for Classic", 409, "ENTITY_SLOT_TAKEN", {
+          submission: { id: "sub-old", song_id: "song-old", song_label: "Dana Fox & Bo - Classic - Old Waltz", can_replace: canReplace },
+        })
+      );
+      uploadSongInChunks.mockResolvedValue(undefined);
+      const onUploaded = vi.fn();
+      renderWithQueryClient(
+        <MemoryRouter>
+          <SongUploadForm
+            variant="self"
+            onBehalf={{ userId: "u9", label: "Dana Fox", eventId: "ev-1", eventName: "Fall Fling" }}
+            onUploaded={onUploaded}
+          />
+        </MemoryRouter>
+      );
+      await screen.findByRole("radiogroup", { name: "Partner" });
+      chooseFile(audioFile());
+      chooseDivision("Classic");
+      fireEvent.change(screen.getByLabelText("Routine / Song name"), { target: { value: "New Waltz" } });
+      submit();
+      return onUploaded;
+    }
+
+    it("asks to replace it, naming both songs, the division and the event, then uploads again with replace", async () => {
+      const onUploaded = await refuseThenRender(true);
+      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      expect(dialog).toHaveTextContent(
+        "You already have Dana Fox & Bo - Classic - Old Waltz in Classic at Fall Fling. Replace it with New Waltz?"
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
+      await waitFor(() => expect(uploadSongInChunks).toHaveBeenCalledTimes(2));
+      const [first] = uploadSongInChunks.mock.calls[0]!;
+      const [second] = uploadSongInChunks.mock.calls[1]!;
+      expect(first.buildFormFields()).not.toHaveProperty("replace");
+      expect(second.buildFormFields()).toMatchObject({ submit_to_event: "true", replace: "true" });
+      await waitFor(() => expect(onUploaded).toHaveBeenCalled());
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("uploads nothing more when the replace is cancelled", async () => {
+      const onUploaded = await refuseThenRender(true);
+      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(uploadSongInChunks).toHaveBeenCalledTimes(1);
+      expect(onUploaded).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("refuses a slot the partner holds, saying the partner submitted it, with no replace offered", async () => {
+      const onUploaded = await refuseThenRender(false);
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Dana Fox\'s partner already submitted "Dana Fox & Bo - Classic - Old Waltz" in Classic at Fall Fling. Only they can remove or replace it. Nothing was uploaded.'
+        )
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(uploadSongInChunks).toHaveBeenCalledTimes(1);
+      expect(onUploaded).not.toHaveBeenCalled();
+    });
   });
 
   it("shows progress while uploading", async () => {

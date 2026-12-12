@@ -167,7 +167,7 @@ describe("uploadSongInChunks", () => {
 
   it("stops at a final refusal without retrying", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: { code: "ENTITY_SLOT_TAKEN", message: "taken" } }), {
+      new Response(JSON.stringify({ error: { code: "ENTITY_SLOT_TAKEN", message: "taken", details: { submission: { id: "s" } } } }), {
         status: 409,
         headers: { "Content-Type": "application/json" },
       })
@@ -179,6 +179,8 @@ describe("uploadSongInChunks", () => {
     const err = await uploadSongInChunks({ file, getToken, buildFormFields }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(UploadRefused);
     expect((err as UploadRefused).code).toBe("ENTITY_SLOT_TAKEN");
+    // The details name the slot's submission, for the replace confirmation.
+    expect((err as UploadRefused).details).toEqual({ submission: { id: "s" } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

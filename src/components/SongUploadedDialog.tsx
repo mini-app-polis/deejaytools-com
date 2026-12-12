@@ -65,7 +65,7 @@ function UploadedAudioCheck({ song }: { song: ApiSong | null }) {
   }
   return (
     <section aria-label="Audio check results" className="space-y-3">
-      <SongWaveform peaks={check.waveform_peaks} title={songLabel(song)} />
+      <SongWaveform peaks={check.waveform_peaks} rms={check.waveform_rms} title={songLabel(song)} />
       <AudioCheckResults check={check} />
     </section>
   );

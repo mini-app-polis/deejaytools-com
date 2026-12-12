@@ -235,6 +235,14 @@ export default function HelpSubmittingMusicPage() {
             partner&apos;s marked as theirs, with a link to add another; remove a song on its submission
             page.
           </p>
+          <p>
+            A partnership has one song per division at an event. Submit another song to a division where
+            you already have one and you&apos;re asked whether to{" "}
+            <strong className="text-foreground">Replace</strong> it, with both songs named: replacing takes
+            the old one out and puts the new one in; <strong className="text-foreground">Cancel</strong>{" "}
+            changes nothing. If your partner submitted the song that&apos;s there, only they can remove or
+            replace it, and you&apos;re told so.
+          </p>
         </HelpSection>
       </div>
     </HelpLayout>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -266,6 +266,89 @@ describe("EventSubmissionsPage — event page", () => {
       /Classic - My Routine/
     );
     expect(apiPost).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a division slot already taken", () => {
+    const OLD = fx.song({ ...SONG, id: "old1", display_name: "Old Waltz", routine_name: "Old Waltz", processed_filename: "2026_Classic_OldWaltz.mp3" });
+    const taken = (canReplace: boolean) =>
+      // As the API client throws it (ApiError): the code, and the details naming the slot's song.
+      Object.assign(new Error("This entity already has a song submitted for Classic."), {
+        status: 409,
+        code: "ENTITY_SLOT_TAKEN",
+        details: {
+          submission: { id: "sub-old", song_id: "old1", song_label: "Ann & Bo - Classic - Old Waltz", can_replace: canReplace },
+        },
+      });
+
+    it("asks to replace a song the dancer holds there, naming both songs, the division and the event, and swaps it on confirm", async () => {
+      let submitted: unknown[] = [];
+      apiGet.mockImplementation((path: string) => {
+        if (path === "/v1/events") return Promise.resolve([EVENT]);
+        if (path === "/v1/songs") return Promise.resolve([SONG, OLD]);
+        if (path.startsWith("/v1/event-song-submissions")) return Promise.resolve(submitted);
+        return Promise.resolve([]);
+      });
+      apiPost.mockRejectedValueOnce(taken(true)).mockImplementationOnce(async () => {
+        submitted = [
+          fx.listedEventSongSubmission({ id: "sub-new", event_id: "ev1", song_id: "song1", song_label: "Ann & Bo - Classic - My Routine", division: "Classic", created_at: 2, can_withdraw: true }),
+        ];
+        return fx.eventSongSubmission({ id: "sub-new", event_id: "ev1", song_id: "song1" });
+      });
+      const user = userEvent.setup();
+      renderAt("/event-submissions/ev1");
+
+      await pickSong(user, /Classic - My Routine/);
+      await user.click(await screen.findByRole("button", { name: /^submit$/i }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      expect(dialog).toHaveTextContent(/You already have Ann & Bo - Classic - Old Waltz in Classic at Spring Classic\. Replace it with .*My Routine\?/);
+      await user.click(within(dialog).getByRole("button", { name: "Replace" }));
+
+      await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
+      expect(apiPost.mock.calls[0]![1]).not.toHaveProperty("replace");
+      expect(apiPost.mock.calls[1]![1]).toMatchObject({ event_id: "ev1", song_id: "song1", division: "Classic", replace: true });
+      await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Song replaced in Classic at Spring Classic."));
+      // The page shows the new submission.
+      expect(await screen.findByText("Ann & Bo - Classic - My Routine")).toBeInTheDocument();
+      expect(toastMocks.error).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing when the replace is cancelled", async () => {
+      mockApi([EVENT], [SONG, OLD]);
+      apiPost.mockRejectedValueOnce(taken(true));
+      const user = userEvent.setup();
+      renderAt("/event-submissions/ev1");
+
+      await pickSong(user, /Classic - My Routine/);
+      await user.click(await screen.findByRole("button", { name: /^submit$/i }));
+      const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(apiPost).toHaveBeenCalledTimes(1);
+      expect(toastMocks.success).not.toHaveBeenCalled();
+      expect(toastMocks.error).not.toHaveBeenCalled();
+      // The form is as it was.
+      expect(screen.getByRole("combobox", { name: /song/i })).toHaveTextContent(/Classic - My Routine/);
+    });
+
+    it("says the partner submitted a slot the partner holds, with no replace offered", async () => {
+      mockApi([EVENT]);
+      apiPost.mockRejectedValueOnce(taken(false));
+      const user = userEvent.setup();
+      renderAt("/event-submissions/ev1");
+
+      await pickSong(user, /Classic - My Routine/);
+      await user.click(await screen.findByRole("button", { name: /^submit$/i }));
+
+      await waitFor(() =>
+        expect(toastMocks.error).toHaveBeenCalledWith(
+          'Your partner already submitted "Ann & Bo - Classic - Old Waltz" in Classic at Spring Classic. Only they can remove or replace it.'
+        )
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(apiPost).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("hides legacy songs and says how many were hidden", async () => {

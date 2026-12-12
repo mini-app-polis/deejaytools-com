@@ -161,6 +161,17 @@ describe("useApiClient.get", () => {
     expect((err as ApiError).code).toBe("NOT_FOUND");
   });
 
+  it("carries the error's details, when the API sends them, on the thrown error", async () => {
+    const details = { submission: { id: "sub-1", song_id: "song-1", song_label: "Old", can_replace: true } };
+    fetchMock.mockResolvedValue(
+      jsonResponse({ error: { code: "ENTITY_SLOT_TAKEN", message: "Taken", details } }, { status: 409 })
+    );
+    const { result } = renderHook(() => useApiClient());
+    const err = await result.current.post("/v1/foo", {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).details).toEqual(details);
+  });
+
   it("carries a Retry-After given in seconds on the thrown error", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(
