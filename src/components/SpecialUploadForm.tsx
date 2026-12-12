@@ -22,7 +22,7 @@ import { MAX_FILE_BYTES, uploadedSongId, type UploadInterrupted } from "@/lib/ch
 import AiDetectionChoice, { aiDetectionField } from "@/components/AiDetectionChoice";
 import { useChunkedUpload } from "@/hooks/useChunkedUpload";
 import { useUploadAudioCheck } from "@/hooks/useUploadAudioCheck";
-import UploadProgress, { AudioCheckProgress } from "@/components/UploadProgress";
+import UploadProgress from "@/components/UploadProgress";
 import SongUploadedDialog from "@/components/SongUploadedDialog";
 
 // A stable empty list while the teams have not loaded, so the effect over it holds.
@@ -115,9 +115,9 @@ export default function SpecialUploadForm() {
   // event.
   const [uploaded, setUploaded] = useState<{ songId: string | null; skipped: boolean } | null>(null);
   const audioCheck = useUploadAudioCheck(uploaded && !uploaded.skipped ? uploaded.songId : null);
-  const showUploadedDialog =
+  const checkingAudio =
     uploaded !== null &&
-    (uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
+    !(uploaded.songId === null || uploaded.skipped || audioCheck.settled || audioCheck.timedOut);
   const { progress: uploadState, interrupted, upload, clearInterrupted } = useChunkedUpload();
 
   // An upload that stopped is offered for resuming only with its own file.
@@ -344,12 +344,11 @@ export default function SpecialUploadForm() {
           onResume={() => void handleSubmit((values) => handleUpload(values, interrupted), toastFirstError)()}
           resumeDisabled={isSubmitting}
         />
-        {uploaded && !showUploadedDialog && (
-          <AudioCheckProgress onSkip={() => setUploaded({ ...uploaded, skipped: true })} />
-        )}
       </form>
       <SongUploadedDialog
-        open={showUploadedDialog}
+        open={uploaded !== null}
+        checking={checkingAudio}
+        onSkip={() => uploaded && setUploaded({ ...uploaded, skipped: true })}
         onOpenChange={(open) => {
           if (!open) setUploaded(null);
         }}

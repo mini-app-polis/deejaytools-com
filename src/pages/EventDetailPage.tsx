@@ -5,6 +5,8 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
 import SessionCard from "@/components/SessionCard";
+import NoEventSongNotice from "@/components/dancer/NoEventSongNotice";
+import YourEventSongs from "@/components/dancer/YourEventSongs";
 import SubmissionTimelineChart from "@/components/staff/SubmissionTimelineChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,6 +80,15 @@ export default function EventDetailPage() {
   const sessions = sessionsQuery.data ?? null;
   const sessionsError = sessionsQuery.error && !sessions ? sessionsQuery.error.message : null;
   const loading = eventQuery.isFetching || sessionsQuery.isFetching;
+  // The caller's submissions to the event (theirs, or a linked partner's
+  // shared song), for the no-song notice and Your songs: signed in only. Null
+  // while unknown, so neither shows while they load or when they fail.
+  const signedIn = Boolean(isSignedIn);
+  const submissionsQuery = useEndpointQuery(endpoints.eventSongSubmissions.list, {
+    params: { eventId: id ?? "" },
+    enabled: signedIn && !!id,
+  });
+  const mySubmissions = (signedIn && !!id && submissionsQuery.data) || null;
 
   if (!segment) {
     return <p className="text-muted-foreground">Missing event id.</p>;
@@ -148,6 +159,8 @@ export default function EventDetailPage() {
         </div>
       </div>
       <PortalLinks eventId={event.id} />
+      <NoEventSongNotice eventId={id} submissions={mySubmissions} />
+      <YourEventSongs eventId={id} submissions={mySubmissions} />
 
       <div className="space-y-4">
         <h2 className="text-base font-semibold">

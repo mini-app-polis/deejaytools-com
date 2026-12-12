@@ -751,6 +751,21 @@ describe("SessionDetailPage — no song submitted to the event", () => {
     expect(screen.queryByTestId("no-event-submission")).toBeNull();
   });
 
+  it("says nothing when a linked partner's shared song is submitted", async () => {
+    signedIn = true;
+    apiGet.mockClear();
+    stubGets({
+      session: laterSession(),
+      eventSubmissions: [{ ...makeSubmission("song_shared"), can_withdraw: false }],
+    });
+    renderAt();
+    await waitFor(() =>
+      expect(apiGet.mock.calls.some(([p]) => String(p).startsWith("/v1/event-song-submissions"))).toBe(true)
+    );
+    expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
   it("is not shown to a signed-out visitor, and their submissions are not requested", async () => {
     signedIn = false;
     apiGet.mockClear();
@@ -1570,5 +1585,118 @@ describe("SessionDetailPage — clock and polling", () => {
       await vi.advanceTimersByTimeAsync(55_000);
     });
     await waitFor(() => expect(waitingCalls()).toBe(loaded + 1));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Withdrawing from the session page
+// ---------------------------------------------------------------------------
+
+describe("SessionDetailPage — withdrawing", () => {
+  const apiDel = apiClient.del;
+
+  function queueRow(queueEntryId: string, entityPairId: string, label: string) {
+    return {
+      queueEntryId,
+      checkinId: `c_${queueEntryId}`,
+      position: 1,
+      enteredQueueAt: 1,
+      entityPairId,
+      entitySoloUserId: null,
+      entityLabel: label,
+      divisionName: "Classic",
+      songId: "song1",
+      notes: null,
+      initialQueue: "priority",
+      checkedInAt: 1,
+      subQueue: "priority",
+    };
+  }
+
+  function stubOwn(mine: () => unknown[]) {
+    apiGet.mockImplementation((path: string) => {
+      if (path.startsWith("/v1/sessions/")) return Promise.resolve(openCheckinWindowSession());
+      if (path.includes("/active")) return Promise.resolve([]);
+      if (path.includes("/waiting")) {
+        return Promise.resolve(mine().length > 0 ? [queueRow("qe_own", "pair_own", "Ann & Bo")] : []);
+      }
+      if (path === "/v1/checkins/mine") return Promise.resolve(mine());
+      if (path.startsWith("/v1/event-song-submissions")) return Promise.resolve([makeSubmission("song1")]);
+      return Promise.resolve([]);
+    });
+  }
+
+  const own = () =>
+    makeMyCheckin({ entityPairId: "pair_own", queueEntryId: "qe_own", divisionName: "Classic", canWithdraw: true });
+
+  afterEach(() => {
+    vi.mocked(apiDel).mockReset();
+  });
+
+  it("offers Withdraw beside the caller's status and on their highlighted queue row, and withdraws on confirm", async () => {
+    signedIn = true;
+    let mine: unknown[] = [own()];
+    stubOwn(() => mine);
+    vi.mocked(apiDel).mockImplementation(() => {
+      mine = [];
+      return Promise.resolve({ withdrawn: true });
+    });
+    renderAt();
+
+    // One beside the status at the top, one on the caller's row in the queue.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2));
+    const row = screen.getByText("Ann & Bo").closest("div")!;
+    expect(row).toHaveClass("ring-2");
+    expect(within(row).getByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Withdraw" })[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
+    expect(dialog).toHaveTextContent("You will be removed from the Classic queue");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
+
+    await waitFor(() => expect(apiDel).toHaveBeenCalledWith("/v1/checkins/ci_qe_own"));
+    expect(toast.success).toHaveBeenCalledWith("Withdrawn from queue.");
+    // The page refreshes its reads: the entry and its Withdraw are gone, no reload.
+    await waitFor(() => expect(screen.queryByText("Ann & Bo")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/in queue/)).not.toBeInTheDocument();
+  });
+
+  it("changes nothing when the withdraw is cancelled", async () => {
+    signedIn = true;
+    stubOwn(() => [own()]);
+    renderAt();
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "Withdraw" })[1]!);
+    const dialog = await screen.findByRole("dialog", { name: "Withdraw from queue?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(apiDel).not.toHaveBeenCalled();
+    expect(screen.getByText("Ann & Bo")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(2);
+  });
+
+  it("offers no Withdraw on a check-in the partner made, saying the partner checked them in", async () => {
+    signedIn = true;
+    stubOwn(() => [{ ...own(), canWithdraw: false }]);
+    renderAt();
+
+    await waitFor(() => expect(screen.getByText("Your partner checked you in.")).toBeInTheDocument());
+    expect(screen.getAllByText(/checked in by your partner/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
+  });
+
+  it("offers no Withdraw without a check-in in this session", async () => {
+    signedIn = true;
+    stubOwn(() => [makeMyCheckin({ sessionId: "other_session", entityPairId: "pair_own", queueEntryId: "qe_x" })]);
+    renderAt();
+
+    expect(await screen.findAllByRole("button", { name: "Check in" })).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(apiGet.mock.calls.some(([p]) => p === "/v1/checkins/mine")).toBe(true)
+    );
+    expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
   });
 });

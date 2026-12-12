@@ -8,6 +8,8 @@ import type { ApiLeadingPair, ApiQueueEntry } from "@/schemas";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
+import NoEventSongNotice from "@/components/dancer/NoEventSongNotice";
+import WithdrawCheckinDialog from "@/components/dancer/WithdrawCheckinDialog";
 import { SessionInfoHeader } from "@/components/SessionInfoHeader";
 import SessionCheckinAction from "@/components/session/SessionCheckinAction";
 import SessionCheckinDialog, {
@@ -159,11 +161,6 @@ export default function ApiSessionPage() {
   const noEventSongs =
     !!session?.event_id && eventSubmissions !== null && checkinSongs.length === 0;
 
-  // The caller has nothing submitted to this session's event (theirs or a
-  // linked partner's shared song), so they could not check in. Unknown —
-  // loading or failed — shows nothing.
-  const noSubmissionToEvent = eventSubmissions !== null && eventSubmissions.length === 0;
-
   // Where "Submit songs to this event" goes: this session's event page, falling
   // back to the picker for event-less sessions.
   const submitSongsHref = session?.event_id
@@ -255,6 +252,10 @@ export default function ApiSessionPage() {
   // Where the caller's entries stand, for the check-in status: their own
   // check-ins in this session, read fresh with their token.
   const myPlaces = useMemo(() => myCheckins.filter((ci) => ci.sessionId === id), [myCheckins, id]);
+  // The same check-ins by queue entry, to mark the caller's rows in the queues.
+  const myPlaceByEntry = useMemo(() => new Map(myPlaces.map((ci) => [ci.queueEntryId, ci])), [myPlaces]);
+  // The check-in waiting on the withdraw confirm (WithdrawCheckinDialog).
+  const [pendingWithdrawId, setPendingWithdrawId] = useState<string | null>(null);
 
   // Find ALL of the current user's active queue entries — one per entity
   // (pair, solo, or managed partnership). A user with multiple partnerships can have several.
@@ -403,8 +404,9 @@ export default function ApiSessionPage() {
 
   // Single source of truth for the check-in button + status text. Rendered at
   // both top (above the queues) and bottom (after the queues) so the action is
-  // always reachable, with the same disabled-reason text in both places.
-  const checkInBlock = (
+  // always reachable, with the same disabled-reason text in both places. The
+  // top one also offers Withdraw.
+  const checkInBlock = (withdraw?: (checkinId: string) => void) => (
     <SessionCheckinAction
       id={id}
       session={session}
@@ -413,6 +415,7 @@ export default function ApiSessionPage() {
       checkinWindowOpen={checkinWindowOpen}
       openCheckin={openCheckin}
       myPlaces={myPlaces}
+      onWithdraw={withdraw}
     />
   );
 
@@ -428,20 +431,12 @@ export default function ApiSessionPage() {
         <SessionInfoHeader session={session} />
       </div>
 
-      {noSubmissionToEvent && (
-        <p
-          data-testid="no-event-submission"
-          className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white"
-        >
-          You haven&apos;t submitted a song to this event yet — you&apos;ll need one to check in.{" "}
-          <Link to={submitSongsHref} className="font-medium underline underline-offset-2">
-            Submit a song →
-          </Link>
-        </p>
-      )}
+      {/* Nothing submitted to this session's event, so they could not check
+          in. Unknown (signed out, loading or failed) shows nothing. */}
+      {eventId !== null && <NoEventSongNotice eventId={eventId} submissions={eventSubmissions} />}
 
-      {/* ── Check-in action (top) ── */}
-      {checkInBlock}
+      {/* ── Check-in action (top), with Withdraw ── */}
+      {checkInBlock(setPendingWithdrawId)}
 
       {yourDataError && (
         <QueryError
@@ -471,10 +466,18 @@ export default function ApiSessionPage() {
         priorityWaiting={priorityWaiting}
         standardWaiting={standardWaiting}
         renderEntityLabel={renderEntityLabel}
+        mine={myPlaceByEntry}
+        onWithdraw={setPendingWithdrawId}
       />
 
       {/* ── Check-in action (bottom) — same block as top ── */}
-      {checkInBlock}
+      {checkInBlock()}
+
+      <WithdrawCheckinDialog
+        checkinId={pendingWithdrawId}
+        checkin={myPlaces.find((ci) => ci.id === pendingWithdrawId)}
+        onClose={() => setPendingWithdrawId(null)}
+      />
 
       {checkinOpen && (
         <SessionCheckinDialog

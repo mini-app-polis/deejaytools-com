@@ -4,17 +4,22 @@ import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild,
 
 /**
  * A dancer's floor trial day, through the screens they use: upload a song on
- * Add Song, enter it in the event on Event submissions, check in on the
- * session page, see their place in line there and on the public queue, then
+ * Add Song (the event's page asking for one until then), enter it in the
+ * event from the dialog the upload ends in and see it on the event's page
+ * under its division, check in on the session page and withdraw there, check
+ * in again, see their place in line there and on the public queue, then
  * withdraw from My Content and see the entry gone. Then, with the same song:
  * reach the event's page from My Content and take the song back out, and
- * enter it in The Open choosing a round, which only The Open allows.
+ * enter it in The Open on its submission page choosing a round, which only
+ * The Open allows.
  *
  * Only what an organizer would have done beforehand is set up through the
  * API as the test user (an admin): the event, its session, and a partner to
  * dance with — the upload form needs one to attach the song to, and checking
- * in needs the pair the song's partner makes with the dancer. Everything is
- * removed after, the song included.
+ * in needs the pair the song's partner makes with the dancer. An earlier
+ * song of the same pair, already in The Open's Classic, makes the dialog's
+ * submit there refused; it is taken out of The Open before the song goes in
+ * on the page. Everything is removed after, the songs included.
  */
 const DIVISION = "Classic";
 const TIMEZONE = "America/Chicago";
@@ -26,6 +31,8 @@ const EVENT_NAME = `${PREFIX} ${RUN_ID}`;
 const OPEN_PREFIX = `The Open ${PREFIX}`;
 const OPEN_EVENT_NAME = `${OPEN_PREFIX} ${RUN_ID}`;
 const ROUTINE = `${PREFIX} ${RUN_ID}`;
+/** The pair's earlier song, already in The Open's Classic. */
+const EARLIER_ROUTINE = `${PREFIX} Earlier ${RUN_ID}`;
 const PARTNER_FIRST = "E2E";
 const PARTNER_LAST = `Dancer${RUN_ID}`;
 
@@ -35,6 +42,8 @@ let openEventId: string | undefined;
 let sessionId: string;
 let partnerId: string | undefined;
 let songId: string | undefined;
+let earlierSongId: string | undefined;
+let earlierSubmissionId: string | undefined;
 
 /** Remove what an earlier run of this file left behind: events first (they
  * take their sessions, check-ins and song submissions), then the songs those
@@ -117,18 +126,45 @@ test.afterAll(async () => {
   if (eventId) await api.call("DELETE", `/v1/events/${eventId}`).catch(() => undefined);
   if (openEventId) await api.call("DELETE", `/v1/events/${openEventId}`).catch(() => undefined);
   if (songId) await api.call("DELETE", `/v1/songs/${songId}`).catch(() => undefined);
+  if (earlierSongId) await api.call("DELETE", `/v1/songs/${earlierSongId}`).catch(() => undefined);
   if (partnerId) await api.call("DELETE", `/v1/partners/${partnerId}`).catch(() => undefined);
   await api.end();
 });
 
-test("a dancer uploads a song, enters it, checks in, sees their place, withdraws, and manages submissions", async ({ page, browser }) => {
-  // Up to two minutes of it waiting for the upload's audio check.
-  test.setTimeout(360_000);
+test("a dancer uploads a song, enters it from the upload dialog, checks in and withdraws on the session page, checks in again, sees their place, withdraws from My Content, and manages submissions", async ({ page, browser }) => {
+  // Up to two minutes of it waiting for the upload's audio check, and the
+  // earlier song's build before it.
+  test.setTimeout(480_000);
   await signIn(page, api.session.user.email);
 
-  // The upload dialog's link to the event picker, carrying the saved song.
-  let chooseEventHref = "";
-  await test.step("upload a song on Add Song", async () => {
+  await test.step("the pair already has a song in The Open's Classic", async () => {
+    await api.uploadSong(
+      { name: "e2e-dancer-earlier.wav", mimeType: "audio/wav", buffer: silentWav() },
+      { division: DIVISION, routine_name: EARLIER_ROUTINE, partner_id: partnerId! }
+    );
+    const earlier = await waitForSongBuild(api, page, EARLIER_ROUTINE);
+    earlierSongId = earlier.id;
+    const entered = await api.call<{ id: string }>("POST", "/v1/event-song-submissions", {
+      event_id: openEventId,
+      song_id: earlier.id,
+    });
+    earlierSubmissionId = entered.id;
+  });
+
+  // Signed in with nothing in the event, its page says so in red and links
+  // to submitting a song to it.
+  const noSongNotice = () => page.getByText("You haven't submitted a song to this event yet", { exact: false });
+  await test.step("the event page says the dancer has no song in the event", async () => {
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
+    await expect(noSongNotice()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Submit a song →", exact: true })).toHaveAttribute(
+      "href",
+      `/event-submissions/${eventId}`
+    );
+  });
+
+  await test.step("upload a song on Add Song, and submit it from the dialog", async () => {
     await page.goto("/songs/add");
     await expect(page.getByRole("heading", { level: 1, name: "Add Song" })).toBeVisible();
     // "Upload for myself" is the page's default mode.
@@ -144,19 +180,25 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
       buffer: silentWav(),
     });
     // Uploading enters the song in no event: the form says so, and a dialog
-    // after the upload offers adding it to one, with the song picked there.
+    // after the upload offers submitting it to each event.
     await expect(page.getByText(/Uploading doesn't enter the song in any event/)).toBeVisible();
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
-    // Then the second stage: the API checks the audio once the song is built,
-    // and the form waits for it (up to two minutes) before the dialog. A
-    // check that finishes at once can skip straight to the dialog.
+    // Then the second stage: the dialog opens as a modal at once. The API
+    // checks the audio once the song is built, and the dialog holds focus on
+    // its checking stage (up to two minutes) before showing the results.
+    // A check that finishes at once can skip straight to the results.
     const uploaded = page.getByRole("dialog", { name: "Song uploaded" });
-    const checking = page.getByRole("status", { name: "Checking the audio" });
-    await expect(checking.or(uploaded)).toBeVisible();
-    if (await checking.isVisible()) await expect(checking).toContainText("Checking the audio…");
-    await expect(uploaded).toBeVisible({ timeout: 135_000 });
-    await expect(checking).toBeHidden();
+    const checking = uploaded.getByRole("status", { name: "Checking the audio" });
+    await expect(uploaded).toBeVisible();
+    if (await checking.isVisible()) {
+      await expect(checking).toContainText("Checking the audio…");
+      // The form behind it can't be used: focus stays in the dialog.
+      await page.keyboard.press("Tab");
+      await expect(uploaded.locator(":focus")).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Upload song" })).toBeHidden();
+    }
+    await expect(checking).toBeHidden({ timeout: 135_000 });
     // The check's results at the top, or, if it outran the wait, that it is
     // still running.
     await expect(
@@ -165,11 +207,35 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
         .or(uploaded.getByText("The audio check is still running."))
     ).toBeVisible();
     await expect(uploaded).toContainText("It isn't submitted to any event yet.");
-    // The picker link: "Choose an event", or "Add to another event" beside
-    // events the dancer is registered at.
-    const chooseEvent = uploaded.getByRole("link", { name: /^(Choose an event|Add to another event)$/ });
-    await expect(chooseEvent).toHaveAttribute("href", /^\/event-submissions\?song=[\w-]+$/);
-    chooseEventHref = (await chooseEvent.getAttribute("href")) ?? "";
+    // The upload entered the song nowhere by itself.
+    expect(await api.call<unknown[]>("GET", `/v1/event-song-submissions?event_id=${encodeURIComponent(eventId!)}`)).toEqual(
+      []
+    );
+
+    // Every open event is listed, each with its own Submit (dev may have
+    // others; these two are this run's).
+    const event = uploaded.getByRole("group", { name: EVENT_NAME, exact: true });
+    const open = uploaded.getByRole("group", { name: OPEN_EVENT_NAME, exact: true });
+
+    // Classic at The Open asks for the rounds first, in place. The pair's
+    // earlier song holds the slot, so the API refuses it, and the dialog
+    // says so in place.
+    await open.getByRole("button", { name: `Submit to ${OPEN_EVENT_NAME}`, exact: true }).click();
+    const rounds = open.getByRole("radiogroup", { name: "Submission round" });
+    await expect(rounds.getByRole("radio", { name: "Prelims & Finals" })).toHaveAttribute("aria-checked", "true");
+    await rounds.getByRole("radio", { name: "Prelims Only" }).click();
+    await open.getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(open.getByRole("alert")).toContainText(
+      `There's already a song in ${DIVISION} at ${OPEN_EVENT_NAME} for this partnership.`
+    );
+    await expect(open.getByRole("status")).toHaveCount(0);
+
+    // The event: one click, with the song's own division, confirmed in place.
+    await event.getByRole("button", { name: `Submit to ${EVENT_NAME}`, exact: true }).click();
+    await expect(event.getByRole("status")).toHaveText(`Submitted to ${EVENT_NAME} in ${DIVISION}.`);
+    await expect(page).toHaveURL(/\/songs\/add$/);
+    await expect(uploaded).toBeVisible();
+
     // Back to the upload page, the form emptied for the next song.
     await uploaded.getByRole("button", { name: "Upload another song", exact: true }).click();
     await expect(uploaded).toBeHidden();
@@ -185,48 +251,49 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
   await test.step("the API builds the song and uploads it to Google Drive", async () => {
     const song = await waitForSongBuild(api, page, ROUTINE);
     songId = song.id;
-    // The dialog's link named the song it saved.
-    expect(chooseEventHref).toBe(`/event-submissions?song=${song.id}`);
     expect(song.processed_filename).toMatch(/\.wav$/);
     label = songLabel(song);
     expect(label).toContain(ROUTINE);
     expect(label).not.toMatch(/\b20\d\d\b/);
   });
 
-  await test.step("enter the song in the event", async () => {
-    // Where the upload dialog's link goes: the picker, carrying the song.
-    await page.goto(chooseEventHref);
-    // Exact: only the Event field itself.
-    await page.getByRole("combobox", { name: "Event", exact: true }).click();
-    // Anchored: option names match on substrings, and the test Open event's
-    // name ("The Open E2E Dancer …") contains this one.
-    await page.getByRole("option", { name: new RegExp(`^${EVENT_NAME} · `) }).click();
-    // Choosing the event opens its page with the uploaded song already
-    // picked; its own division fills the Division field. Submit it.
-    await expect(page.getByRole("heading", { name: EVENT_NAME })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Song", exact: true })).toContainText(label);
-    await expect(page.getByRole("combobox", { name: "Division", exact: true })).toContainText(DIVISION);
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(page.getByText(`Song added to ${EVENT_NAME}.`)).toBeVisible();
-    // The submission row naming the song and holding its own Remove button.
-    // Submissions show the API's structured label ("Partnership - Division -
-    // Routine - vNN"), so match on the routine.
-    await expect(
-      page
-        .locator("div")
-        .filter({ hasText: ROUTINE })
-        .filter({ has: page.getByRole("button", { name: "Remove", exact: true }) })
-        .last()
-    ).toBeVisible();
+  await test.step("the dialog entered the uploaded song in the event, and nothing in The Open", async () => {
+    const entered = await api.call<{ song_id: string; division: string | null }[]>(
+      "GET",
+      `/v1/event-song-submissions?event_id=${encodeURIComponent(eventId!)}`
+    );
+    expect(entered).toEqual([expect.objectContaining({ song_id: songId, division: DIVISION })]);
+    const inOpen = await api.call<{ song_id: string }[]>(
+      "GET",
+      `/v1/event-song-submissions?event_id=${encodeURIComponent(openEventId!)}`
+    );
+    expect(inOpen.map((s) => s.song_id)).toEqual([earlierSongId]);
   });
 
-  await test.step("check in on the session page", async () => {
+  await test.step("with the song in, the event page lists it under its division instead", async () => {
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
+    const yourSongs = page.getByRole("region", { name: "Your songs" });
+    // Named by the API's submission label, so matched on the routine.
+    const entries = yourSongs.getByRole("list", { name: DIVISION, exact: true }).getByRole("listitem");
+    await expect(entries).toHaveCount(1);
+    await expect(entries).toContainText(ROUTINE);
+    await expect(yourSongs.getByRole("link", { name: "Add another song →", exact: true })).toHaveAttribute(
+      "href",
+      `/event-submissions/${eventId}`
+    );
+    // The same read decides both, so with the list shown the notice is gone.
+    await expect(noSongNotice()).toHaveCount(0);
+  });
+
+  // Checking in on the session page, as a dancer does at the floor trial.
+  const checkIn = async () => {
     await page.goto(`/sessions/${sessionId}`);
     // Rendered above and below the queues; enabled once the page knows the
     // check-in window is open and a song is entered in the event.
-    const checkIn = page.getByRole("button", { name: "Check in", exact: true }).first();
-    await expect(checkIn).toBeEnabled();
-    await checkIn.click();
+    const button = page.getByRole("button", { name: "Check in", exact: true }).first();
+    await expect(button).toBeEnabled();
+    await button.click();
 
     const form = page.locator("form").filter({ has: page.getByRole("radiogroup", { name: "Song" }) });
     await form.getByRole("radiogroup", { name: "Song" }).getByRole("radio", { name: label, exact: true }).click();
@@ -239,7 +306,25 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
     // First in line, in the standard queue (the division is not a priority one).
     await expect(page.getByText("#1 in queue").first()).toBeVisible();
     await expect(page.getByText(`(standard, ${DIVISION})`).first()).toBeVisible();
+  };
+
+  await test.step("check in on the session page", checkIn);
+
+  await test.step("withdraw on the session page", async () => {
+    // Beside the dancer's place at the top, and on their row in the queue.
+    await page.getByRole("button", { name: "Withdraw", exact: true }).first().click();
+    const confirm = page.getByRole("dialog", { name: "Withdraw from queue?" });
+    await expect(confirm).toContainText(`You will be removed from the ${DIVISION} queue.`);
+    await confirm.getByRole("button", { name: "Withdraw", exact: true }).click();
+    await expect(page.getByText("Withdrawn from queue.")).toBeVisible();
+    // The page updates in place: their place and Withdraw are gone.
+    await expect(page.getByText("#1 in queue")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
+    const mine = await api.call<{ sessionId: string }[]>("GET", "/v1/checkins/mine");
+    expect(mine.filter((c) => c.sessionId === sessionId)).toEqual([]);
   });
+
+  await test.step("check in again, to withdraw from My Content", checkIn);
 
   // Anyone can watch a session's queue, signed in or not.
   const visitor = await browser.newPage({ baseURL: e2eConfig().baseUrl });
@@ -387,6 +472,8 @@ test("a dancer uploads a song, enters it, checks in, sees their place, withdraws
   });
 
   await test.step("enter the song in The Open for prelims only", async () => {
+    // The pair's earlier song comes out of The Open, freeing the slot.
+    await api.call("DELETE", `/v1/event-song-submissions/${earlierSubmissionId}`);
     await page.goto(`/event-submissions/${openEventId}`);
     await expect(page.getByRole("heading", { name: OPEN_EVENT_NAME })).toBeVisible();
     await page.getByRole("combobox", { name: "Song", exact: true }).click();

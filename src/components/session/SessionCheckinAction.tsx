@@ -1,5 +1,6 @@
 import { SignedIn, SignedOut, SignInButton } from "@clerk/clerk-react";
 import { Button } from "@/components/ui/button";
+import WithdrawButton from "@/components/session/WithdrawButton";
 import { formatDateTimeShort } from "@/lib/sessionFormat";
 import type { ApiMyCheckin, ApiZonedSession } from "@/schemas";
 
@@ -10,7 +11,8 @@ import type { ApiMyCheckin, ApiZonedSession } from "@/schemas";
  * which are read fresh: the public queue lists can be a few seconds old at
  * the edge, and the caller's own place must show as soon as they check in.
  * The page shows it above and below the queues, so the action is always
- * reachable, with the same text in both places.
+ * reachable, with the same text in both places; the top one also offers
+ * Withdraw on each entry the caller may withdraw.
  */
 export default function SessionCheckinAction({
   id,
@@ -20,6 +22,7 @@ export default function SessionCheckinAction({
   checkinWindowOpen,
   openCheckin,
   myPlaces,
+  onWithdraw,
 }: {
   id: string;
   session: ApiZonedSession;
@@ -29,6 +32,8 @@ export default function SessionCheckinAction({
   openCheckin: () => void;
   /** The caller's live check-ins in this session, from /v1/checkins/mine. */
   myPlaces: readonly ApiMyCheckin[];
+  /** Asks to withdraw the check-in with this id; without it, no Withdraw shows. */
+  onWithdraw?: (checkinId: string) => void;
 }) {
   return (
     <>
@@ -55,6 +60,10 @@ export default function SessionCheckinAction({
                   </span>
                   {!place.canWithdraw && (
                     <span className="text-muted-foreground"> · checked in by your partner</span>
+                  )}
+                  {/* The API refuses it for a check-in the partner made. */}
+                  {place.canWithdraw && onWithdraw && (
+                    <WithdrawButton className="ml-2" onClick={() => onWithdraw(place.id)} />
                   )}
                 </p>
               ))}

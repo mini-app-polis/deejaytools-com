@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -50,6 +50,8 @@ vi.mock("@/hooks/useAuthMe", () => ({
 import EventDetailPage from "./EventDetailPage";
 import { toast } from "sonner";
 import type { EventStatus, SessionStatus } from "@/schemas";
+import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 import { fx } from "@/test/fixtures";
 import { renderWithQueryClient } from "@/test/render";
 
@@ -503,7 +505,11 @@ describe("EventDetailPage — entered entities", () => {
     await waitFor(() => expect(screen.getByText("Alex Kim & Jo Ruiz")).toBeInTheDocument());
     expect(screen.getByText("Sam Lee")).toBeInTheDocument();
     // Couples are what the event page counts; their songs are not shown.
-    expect(screen.queryByText(/\bsongs?\b/)).toBeNull();
+    // (The caller's own no-song notice is not the entry list.)
+    const songWords = screen
+      .queryAllByText(/\bsongs?\b/)
+      .filter((el) => !el.closest('[data-testid="no-event-submission"]'));
+    expect(songWords).toEqual([]);
   });
 
   it("counts distinct entities in the heading", async () => {
@@ -1151,5 +1157,222 @@ describe("EventDetailPage — submissions chart", () => {
     await screen.findByRole("heading", { name: /test event/i });
     expect(apiGet).not.toHaveBeenCalledWith("/v1/events/ev-1/submission-timeline");
     expect(screen.queryByRole("region", { name: /music submissions/i })).toBeNull();
+  });
+});
+
+describe("EventDetailPage — no song submitted to the event", () => {
+  function submission(opts: { id: string; canWithdraw?: boolean }) {
+    return fx.listedEventSongSubmission({
+      id: opts.id,
+      song_id: `song-${opts.id}`,
+      division: "Classic",
+      can_withdraw: opts.canWithdraw ?? true,
+    });
+  }
+
+  function mockEvent(submissions: unknown[] | "reject" | "pending") {
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing" }));
+      if (path.startsWith("/v1/event-song-submissions")) {
+        if (submissions === "reject") return Promise.reject(new Error("submissions unavailable"));
+        if (submissions === "pending") return new Promise(() => {});
+        return Promise.resolve(submissions);
+      }
+      return Promise.resolve([]);
+    });
+  }
+
+  const requestedSubmissions = () =>
+    apiGet.mock.calls.some(([p]) => String(p) === "/v1/event-song-submissions?event_id=ev-1");
+
+  it("tells a signed-in dancer with nothing submitted, and links to submitting to this event", async () => {
+    mockEvent([]);
+    renderPage();
+
+    const notice = await screen.findByTestId("no-event-submission");
+    expect(notice).toHaveTextContent(/haven't submitted a song to this event/i);
+    expect(notice).toHaveClass("bg-red-600", "text-white");
+    expect(within(notice).getByRole("link", { name: /submit a song/i })).toHaveAttribute(
+      "href",
+      "/event-submissions/ev-1"
+    );
+    expect(requestedSubmissions()).toBe(true);
+  });
+
+  it("says nothing once the dancer has a song submitted", async () => {
+    mockEvent([submission({ id: "own" })]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("says nothing when a linked partner's shared song is submitted", async () => {
+    mockEvent([submission({ id: "partner", canWithdraw: false })]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("says nothing while the submissions load or when they fail", async () => {
+    mockEvent("pending");
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(requestedSubmissions()).toBe(true));
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+    unmount();
+
+    mockEvent("reject");
+    renderPage();
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("is not shown to a signed-out visitor, and their submissions are not requested", async () => {
+    signedIn = false;
+    mockEvent([]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+    expect(requestedSubmissions()).toBe(false);
+  });
+});
+
+describe("EventDetailPage — your songs", () => {
+  function submission(opts: {
+    id: string;
+    label: string;
+    division: string | null;
+    otherDivision?: string | null;
+    round?: "prelims_and_finals" | "prelims_only" | "finals_only";
+    canWithdraw?: boolean;
+  }) {
+    return fx.listedEventSongSubmission({
+      id: opts.id,
+      song_id: `song-${opts.id}`,
+      song_label: opts.label,
+      division: opts.division,
+      other_division: opts.otherDivision ?? null,
+      round: opts.round ?? "prelims_and_finals",
+      can_withdraw: opts.canWithdraw ?? true,
+    });
+  }
+
+  function mockEvent(submissions: unknown[]) {
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing" }));
+      if (path.startsWith("/v1/event-song-submissions")) return Promise.resolve(submissions);
+      return Promise.resolve([]);
+    });
+  }
+
+  const section = () => screen.findByRole("region", { name: "Your songs" });
+
+  beforeEach(() => {
+    vi.mocked(useEventDivisions).mockReturnValue(CHOSEN_EVENT_DIVISIONS);
+  });
+  afterEach(() => {
+    vi.mocked(useEventDivisions).mockReturnValue(LOADED_EVENT_DIVISIONS);
+  });
+
+  it("lists each submission under its division, in the event's division order", async () => {
+    mockEvent([
+      submission({ id: "s1", label: "Ann & Bo - Showcase - Spin", division: "Showcase" }),
+      submission({ id: "s2", label: "Ann & Bo - Classic - Glide", division: "Classic" }),
+      submission({ id: "s3", label: "Ann & Bo - Pro Showcase - Leap", division: "Pro Showcase" }),
+      submission({ id: "s4", label: "Ann & Cy - Classic - Drift", division: "Classic" }),
+    ]);
+    renderPage();
+
+    const songs = await section();
+    expect(within(songs).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Classic",
+      "Showcase",
+      "Pro Showcase",
+    ]);
+    const classic = within(songs).getByRole("list", { name: "Classic" });
+    expect(within(classic).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Ann & Bo - Classic - Glide",
+      "Ann & Cy - Classic - Drift",
+    ]);
+    expect(within(songs).getByRole("list", { name: "Showcase" })).toHaveTextContent("Ann & Bo - Showcase - Spin");
+    expect(within(songs).getByRole("list", { name: "Pro Showcase" })).toHaveTextContent(
+      "Ann & Bo - Pro Showcase - Leap"
+    );
+    expect(screen.queryByTestId("no-event-submission")).toBeNull();
+  });
+
+  it("shows the typed division for Other and the round where it is not both", async () => {
+    mockEvent([
+      submission({ id: "o1", label: "Ann - Solo Jazz - Swing", division: "Other", otherDivision: "Solo Jazz" }),
+      submission({ id: "c1", label: "Ann & Bo - Classic - Glide", division: "Classic", round: "finals_only" }),
+      submission({ id: "c2", label: "Ann & Bo - Classic - Drift", division: "Classic" }),
+    ]);
+    renderPage();
+
+    const songs = await section();
+    expect(within(songs).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Classic",
+      "Other",
+    ]);
+    const other = within(songs).getByRole("list", { name: "Other" });
+    const typed = within(other).getByRole("listitem");
+    expect(within(typed).getByText("Ann - Solo Jazz - Swing")).toBeInTheDocument();
+    expect(within(typed).getByText("Solo Jazz", { exact: true })).toBeInTheDocument();
+    const classic = within(within(songs).getByRole("list", { name: "Classic" })).getAllByRole("listitem");
+    expect(classic[0]).toHaveTextContent("Finals only");
+    expect(classic[1]).toHaveTextContent(/^Ann & Bo - Classic - Drift$/);
+  });
+
+  it("marks a linked partner's shared song as submitted by the partner", async () => {
+    mockEvent([
+      submission({ id: "own", label: "Ann & Bo - Classic - Glide", division: "Classic" }),
+      submission({ id: "theirs", label: "Ann & Bo - Showcase - Spin", division: "Showcase", canWithdraw: false }),
+    ]);
+    renderPage();
+
+    const songs = await section();
+    expect(within(songs).getByRole("list", { name: "Showcase" })).toHaveTextContent("Submitted by your partner");
+    expect(within(songs).getByRole("list", { name: "Classic" })).not.toHaveTextContent(/partner/i);
+    // Read only: withdrawing stays on the submission page.
+    expect(within(songs).queryByRole("button")).toBeNull();
+  });
+
+  it("links to adding another song to this event", async () => {
+    mockEvent([submission({ id: "s1", label: "Ann & Bo - Classic - Glide", division: "Classic" })]);
+    renderPage();
+
+    const songs = await section();
+    expect(within(songs).getByRole("link", { name: /add another song/i })).toHaveAttribute(
+      "href",
+      "/event-submissions/ev-1"
+    );
+  });
+
+  it("is hidden when the dancer has nothing submitted: the no-song notice says so instead", async () => {
+    mockEvent([]);
+    renderPage();
+
+    await screen.findByTestId("no-event-submission");
+    expect(screen.queryByRole("region", { name: "Your songs" })).toBeNull();
+  });
+
+  it("is hidden from a signed-out visitor", async () => {
+    signedIn = false;
+    mockEvent([submission({ id: "s1", label: "Ann & Bo - Classic - Glide", division: "Classic" })]);
+    renderPage();
+
+    await screen.findByRole("heading", { name: /spring swing/i });
+    await waitFor(() => expect(screen.getByText(/no sessions for this event/i)).toBeInTheDocument());
+    expect(screen.queryByRole("region", { name: "Your songs" })).toBeNull();
+    expect(screen.queryByText("Your songs")).toBeNull();
   });
 });

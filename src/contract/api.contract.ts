@@ -866,6 +866,15 @@ describe("contract", () => {
     state.submissionId = submission.id;
     // No override sent, so the division is the song's own.
     expect(submission).toMatchObject({ event_id: state.eventId, song_id: songId, division: DIVISION, round: "prelims_and_finals" });
+    // The refusals the upload dialog shows by their codes (lib/eventSubmission):
+    // the same song again, and a division the event does not run.
+    const createPath = endpoints.eventSongSubmissions.create.path();
+    await expect(
+      api.post(createPath, { event_id: state.eventId!, song_id: songId, division: DIVISION })
+    ).rejects.toMatchObject({ status: 409, code: "conflict" });
+    await expect(
+      api.post(createPath, { event_id: state.eventId!, song_id: songId, division: "Masters" })
+    ).rejects.toMatchObject({ status: 400, code: "BAD_REQUEST" });
     const forEvent = await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId: state.eventId! } });
     expect(forEvent.map((s) => s.id)).toContain(submission.id);
     // Every event, as My Content lists each song's: the event named, by song.
