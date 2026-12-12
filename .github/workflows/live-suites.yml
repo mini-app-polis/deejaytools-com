@@ -9,7 +9,9 @@ name: live-suites
 #             against the dev site, signed in through Clerk's development
 #             instance as its own test users, never the contract suite's.
 #             Its global setup finds or makes them (e2e/provision.ts), so
-#             they need no configuration.
+#             they need no configuration. The desktop and phone projects
+#             run as two jobs side by side, each as its own set of test
+#             users (E2E_USER_SET).
 #
 # `suites` picks one of them, or both. Both write to the development API,
 # and only ever with a development Clerk key (src/contract/harness.ts and
@@ -110,10 +112,24 @@ jobs:
 
   e2e:
     if: inputs.suites == 'e2e' || inputs.suites == 'both'
-    # As the contract job, in a group of its own: the two suites write as
-    # different users, so they run side by side.
+    # The desktop project (chromium) and the phone project (mobile, the
+    # @phone tests) as two jobs side by side, each as its own set of test
+    # users, so neither writes as the other's. As the contract job, each in a
+    # concurrency group of its own: a run of one waits for the last run of
+    # the same one.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: desktop
+            project: chromium
+            group: e2e-dev-api
+          - set: phone
+            project: mobile
+            group: e2e-phone-dev-api
+    name: e2e (${{ matrix.set }})
     concurrency:
-      group: e2e-dev-api
+      group: ${{ matrix.group }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # Up to 15 minutes waiting for the API deploy, then the suite.
@@ -127,6 +143,7 @@ jobs:
       # Only to make the suite's own admin an admin, the first time: one
       # call as the contract suite's admin (e2e/provision.ts).
       CONTRACT_USER_ID: ${{ vars.CONTRACT_USER_ID }}
+      E2E_USER_SET: ${{ matrix.set }}
     steps:
       - name: Resolve the dev site URL
         run: |
@@ -162,12 +179,25 @@ jobs:
           node-version: "22"
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      # The browser is cached by Playwright's version; on a hit only the
+      # system packages it needs are installed.
+      - name: Read Playwright's version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - run: pnpm test:e2e --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.set }}
           path: |
             playwright-report/
             test-results/

@@ -456,7 +456,7 @@ test("a dancer replaces the pair's song in The Open's Classic, from the upload d
   });
 });
 
-test("a dancer is refused where their division is not eligible, checks in and withdraws on the session page, checks in again, sees their place, and withdraws from My Content", async ({ page, browser }) => {
+test("a dancer is refused where their division is not eligible, checks in and withdraws on the session page, checks in again, sees their place, and withdraws from My Content", { tag: "@phone" }, async ({ page, browser }) => {
   test.setTimeout(180_000);
   const EVENT_NAME = `${PREFIX} ${RUN_ID} Floor`;
   const NOT_ELIGIBLE_SESSION = `${EVENT_NAME} not eligible`;
