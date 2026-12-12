@@ -334,8 +334,8 @@ test("a dancer uploads a song, enters it in the event from the upload dialog, an
 });
 
 test("a dancer replaces the pair's song in The Open's Classic, from the upload dialog and from the event's submission page", async ({ page }) => {
-  // Up to two minutes and a quarter of it waiting for the upload's audio check.
-  test.setTimeout(360_000);
+  // Up to a minute of it waiting for the upload's build.
+  test.setTimeout(240_000);
   const OPEN_EVENT_NAME = `${OPEN_PREFIX} ${RUN_ID} Replace`;
   const ROUTINE = `${PREFIX} Replace ${RUN_ID}`;
   const EARLIER_ROUTINE = BUILT_ROUTINE;
@@ -350,11 +350,15 @@ test("a dancer replaces the pair's song in The Open's Classic, from the upload d
   let label = "";
   await test.step("upload a song on Add Song, and replace the earlier song in The Open from the dialog", async () => {
     await uploadOnAddSong(page, ROUTINE, "e2e-dancer-replace.wav");
-    // The dialog offers the events once the audio check is done.
+    // The audio check is the upload test's: Skip moves the dialog on to its
+    // choices at once.
     const uploaded = page.getByRole("dialog", { name: "Song uploaded" });
     const checking = uploaded.getByRole("status", { name: "Checking the audio" });
     await expect(uploaded).toBeVisible();
-    await expect(checking).toBeHidden({ timeout: 135_000 });
+    if (await checking.isVisible()) {
+      await checking.getByRole("button", { name: "Skip", exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
+    }
+    await expect(checking).toBeHidden();
     // Submitting copies the built file into the event, so wait for the build.
     const song = await waitForSongBuild(api, page, ROUTINE);
     songId = song.id;

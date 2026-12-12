@@ -35,7 +35,7 @@ import { countFloorTrials, floorTrialBucket, formatFloorTrials } from "@/lib/flo
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { buildTimelineChart } from "@/lib/submissionTimeline";
 import { cn } from "@/lib/utils";
-import { isOpenEvent } from "@/schemas";
+import { isOpenEvent, type ApiSong } from "@/schemas";
 
 /**
  * The event a URL segment names, and whether it is still being worked out.
@@ -51,6 +51,8 @@ function useEventFromSegment(segment: string | undefined) {
   const eventId = (slugs && resolveEventSegment(segment, slugs)) ?? segment;
   return { eventId, slugs, resolving: false };
 }
+
+const NO_SONGS: readonly ApiSong[] = [];
 
 export default function EventDetailPage() {
   const { id: segment } = useParams<{ id: string }>();
@@ -90,6 +92,8 @@ export default function EventDetailPage() {
     enabled: signedIn && !!id,
   });
   const mySubmissions = (signedIn && !!id && submissionsQuery.data) || null;
+  // Their songs, to name each entry in Your songs as the dancer knows it.
+  const songsQuery = useEndpointQuery(endpoints.songs.list, { enabled: signedIn });
 
   if (!segment) {
     return <p className="text-muted-foreground">Missing event id.</p>;
@@ -162,7 +166,7 @@ export default function EventDetailPage() {
       <PortalLinks eventId={event.id} />
       {/* Only while the event takes submissions: a finished one can't be submitted to. */}
       {isOpenForSubmissions(event) && <NoEventSongNotice eventId={id} submissions={mySubmissions} />}
-      <YourEventSongs eventId={id} submissions={mySubmissions} />
+      <YourEventSongs eventId={id} submissions={mySubmissions} songs={songsQuery.data ?? NO_SONGS} />
 
       <div className="space-y-4">
         <h2 className="text-base font-semibold">

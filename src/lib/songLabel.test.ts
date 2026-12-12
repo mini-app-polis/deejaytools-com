@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { divisionLabel, queueDivisionText, songLabel, songPieces, songVersion } from "./songLabel";
+import { divisionLabel, ownSongLabel, queueDivisionText, songLabel, songPieces, songVersion } from "./songLabel";
 
 const SONG = {
   partnership_label: "Ann Lee & Bo Kim",
@@ -23,6 +23,18 @@ describe("songLabel", () => {
     const bare = { partnership_label: null, division: null, routine_name: null, processed_filename: "x.mp3" };
     expect(songPieces(bare)).toBe("");
     expect(songLabel(bare)).toBe("Untitled song");
+  });
+});
+
+describe("ownSongLabel", () => {
+  const entry = { song_id: "s1", song_label: "Ann Lee & Bo Kim - Showcase - Fever - v01" };
+
+  it("names an entered song as the owner's library has it", () => {
+    expect(ownSongLabel(entry, [{ ...SONG, id: "s1" }])).toBe("Ann Lee & Bo Kim - Classic - Fever - v03");
+  });
+
+  it("keeps the event's label for a song not in the library", () => {
+    expect(ownSongLabel(entry, [{ ...SONG, id: "other" }])).toBe(entry.song_label);
   });
 });
 

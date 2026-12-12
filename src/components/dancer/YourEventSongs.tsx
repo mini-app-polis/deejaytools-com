@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { submissionsByDivision } from "@/lib/eventSubmission";
 import { roundDisplayLabel } from "@/lib/submissionRounds";
-import { OTHER_DIVISION, type ApiListedEventSongSubmission } from "@/schemas";
+import { ownSongLabel } from "@/lib/songLabel";
+import { OTHER_DIVISION, type ApiListedEventSongSubmission, type ApiSong } from "@/schemas";
 
 /** The line under a submission's label: its typed division, its round, who submitted it. */
 function submissionDetails(s: ApiListedEventSongSubmission): string[] {
@@ -20,6 +21,9 @@ function submissionDetails(s: ApiListedEventSongSubmission): string[] {
  * partner's shared songs), under each division in the event's order, with a
  * link to add another. Read only: withdrawing is on the submission page.
  *
+ * Each is named as the song is in the dancer's library (`songs`), the
+ * division heading saying where it is entered.
+ *
  * `submissions` is the caller's list for the event
  * (`eventSongSubmissions.list` with its id), or null when it is not known.
  * Nothing shows without at least one submission: the no-song notice covers
@@ -28,9 +32,12 @@ function submissionDetails(s: ApiListedEventSongSubmission): string[] {
 export default function YourEventSongs({
   eventId,
   submissions,
+  songs,
 }: {
   eventId: string;
   submissions: readonly ApiListedEventSongSubmission[] | null;
+  /** The caller's songs; an entry whose song isn't among them keeps the event's label. */
+  songs: readonly ApiSong[];
 }) {
   const { divisions } = useEventDivisions(eventId);
   if (submissions === null || submissions.length === 0) return null;
@@ -59,7 +66,7 @@ export default function YourEventSongs({
                   return (
                     <li key={s.id} className="rounded-lg bg-white/[0.06] px-4 py-3 text-sm">
                       <p className="font-medium break-all" translate="no">
-                        {s.song_label}
+                        {ownSongLabel(s, songs)}
                       </p>
                       {details.length > 0 && (
                         <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>

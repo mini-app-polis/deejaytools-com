@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { songLabel } from "@/lib/songLabel";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -301,7 +302,9 @@ describe("EventSubmissionsPage — event page", () => {
       await user.click(await screen.findByRole("button", { name: /^submit$/i }));
 
       const dialog = await screen.findByRole("dialog", { name: "Replace the song in Classic?" });
-      expect(dialog).toHaveTextContent(/You already have Ann & Bo - Classic - Old Waltz in Classic at Spring Classic\. Replace it with .*My Routine\?/);
+      // The song being replaced is named as the dancer's library has it, not the event's label.
+      expect(dialog).toHaveTextContent(`You already have ${songLabel(OLD)} in Classic at Spring Classic.`);
+      expect(dialog).toHaveTextContent(/Replace it with .*My Routine\?/);
       await user.click(within(dialog).getByRole("button", { name: "Replace" }));
 
       await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
@@ -309,7 +312,7 @@ describe("EventSubmissionsPage — event page", () => {
       expect(apiPost.mock.calls[1]![1]).toMatchObject({ event_id: "ev1", song_id: "song1", division: "Classic", replace: true });
       await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Song replaced in Classic at Spring Classic."));
       // The page shows the new submission.
-      expect(await screen.findByText("Ann & Bo - Classic - My Routine")).toBeInTheDocument();
+      expect(await screen.findByText(songLabel(SONG))).toBeInTheDocument();
       expect(toastMocks.error).not.toHaveBeenCalled();
     });
 
@@ -425,7 +428,9 @@ describe("EventSubmissionsPage — event page", () => {
     renderAt("/event-submissions/ev1");
 
     expect(await screen.findByText("Your submissions")).toBeInTheDocument();
-    expect(screen.getByText("2026_Classic_PartnerRoutine.mp3")).toBeInTheDocument();
+    // Named as the library has the song, not by the event's label.
+    expect(screen.getByText(songLabel(SHARED_SONG))).toBeInTheDocument();
+    expect(screen.queryByText("2026_Classic_PartnerRoutine.mp3")).not.toBeInTheDocument();
     // Submitted already, so not offered again.
     expect(screen.getByText(/every song in your library is already submitted/i)).toBeInTheDocument();
 
@@ -445,7 +450,9 @@ describe("EventSubmissionsPage — event page", () => {
     renderAt("/event-submissions/ev1");
 
     expect(await screen.findByText("Your submissions")).toBeInTheDocument();
-    expect(screen.getByText("2026_Classic_PartnerRoutine.mp3")).toBeInTheDocument();
+    // Named as the library has the song, not by the event's label.
+    expect(screen.getByText(songLabel(SHARED_SONG))).toBeInTheDocument();
+    expect(screen.queryByText("2026_Classic_PartnerRoutine.mp3")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^remove$/i })).not.toBeInTheDocument();
   });
 

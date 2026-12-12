@@ -42,6 +42,20 @@ export function songLabel(s: LabelledSong): string {
   return songPieces(s) || "Untitled song";
 }
 
+/**
+ * An entered song as its owner knows it: the song's own label from their
+ * library, else the event's label (`song_label`). The event's label names the
+ * event's copy, filed under the event's division with its own version, and
+ * stays the staff's name for the file.
+ */
+export function ownSongLabel(
+  entry: { song_id: string; song_label: string },
+  songs: readonly (LabelledSong & { id: string })[]
+): string {
+  const song = songs.find((s) => s.id === entry.song_id);
+  return song ? songLabel(song) : entry.song_label;
+}
+
 /** The label's pieces alone: "" when the song has none of them. */
 export function songPieces(s: LabelledSong): string {
   return [

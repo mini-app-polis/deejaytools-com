@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { songLabel } from "@/lib/songLabel";
+import { ownSongLabel } from "@/lib/songLabel";
 import { roundDisplayLabel } from "@/lib/submissionRounds";
 import {
   ROUND_SPLIT_DIVISION,
@@ -8,7 +8,8 @@ import {
 } from "@/schemas";
 
 /**
- * The dancer's submissions to an event, each with Remove where they may
+ * The dancer's submissions to an event, each named as the song is in their
+ * library with the division it is entered in, with Remove where they may
  * withdraw it, and a word on any whose song has left their library.
  */
 export default function EventSubmissionsList({
@@ -42,7 +43,7 @@ export default function EventSubmissionsList({
           >
             <div className="min-w-0 space-y-0.5">
               <p className="font-medium text-sm break-all" translate="no">
-                {submission.song_label || (song ? songLabel(song) : submission.song_id)}
+                {ownSongLabel(submission, songs) || submission.song_id}
               </p>
               {submission.division && (
                 <p className="text-xs text-muted-foreground">

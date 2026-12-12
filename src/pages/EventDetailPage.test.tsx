@@ -1381,6 +1381,31 @@ describe("EventDetailPage — your songs", () => {
     expect(within(songs).queryByRole("button")).toBeNull();
   });
 
+  it("names an entry as the dancer's library has the song, under the division it is entered in", async () => {
+    // Entered in Showcase, though the dancer filed it as Classic: the event's
+    // label names its copy, the dancer knows the song by their own name.
+    const own = fx.song({
+      id: "song-r1",
+      partnership_label: "Ann & Bo",
+      division: "Classic",
+      routine_name: "Glide",
+      processed_filename: "Ann_Bo_Classic_2027_Glide_v02.mp3",
+    });
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1") return Promise.resolve(makeEvent({ name: "Spring Swing" }));
+      if (path === "/v1/songs") return Promise.resolve([own]);
+      if (path.startsWith("/v1/event-song-submissions"))
+        return Promise.resolve([submission({ id: "r1", label: "Ann & Bo - Showcase - Glide - v01", division: "Showcase" })]);
+      return Promise.resolve([]);
+    });
+    renderPage();
+
+    const songs = await section();
+    const showcase = within(songs).getByRole("list", { name: "Showcase" });
+    expect(await within(showcase).findByText("Ann & Bo - Classic - Glide - v02")).toBeInTheDocument();
+    expect(within(showcase).queryByText("Ann & Bo - Showcase - Glide - v01")).toBeNull();
+  });
+
   it("links to adding another song to this event", async () => {
     mockEvent([submission({ id: "s1", label: "Ann & Bo - Classic - Glide", division: "Classic" })]);
     renderPage();
