@@ -113,6 +113,8 @@ test("an upload survives dropped chunks, resumes where it stopped, and saves one
       mimeType: "audio/wav",
       buffer: silentWav(FILE_BYTES - 44),
     });
+    // Not sent to SH Labs: the run's one real SH Labs check is on Check a song.
+    await page.getByLabel("Don't send this file to SH Labs").check();
     await page.getByRole("button", { name: "Upload song" }).click();
   });
 

@@ -149,6 +149,8 @@ test("at the desk, a manager uploads a dancer's song, checks them in, and works 
       mimeType: "audio/wav",
       buffer: silentWav(),
     });
+    // Not sent to SH Labs: the run's one real SH Labs check is on Check a song.
+    await page.getByLabel("Don't send this file to SH Labs").check();
     await page.getByRole("button", { name: "Upload song" }).click();
     await expect(page.getByText("Song uploaded successfully.")).toBeVisible({ timeout: 30_000 });
     // An upload on a dancer's behalf opens no dialog about the uploader's own events.
