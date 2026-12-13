@@ -121,12 +121,9 @@ export default function ManagedPartnershipsSection() {
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-3 min-w-0 flex-wrap">
               <h2 className="font-semibold">Managed Partnerships</h2>
-              <Link
-                to="/how-it-works/partners"
-                className="text-xs text-muted-foreground hover:underline shrink-0"
-              >
-                Learn more →
-              </Link>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/how-it-works/partners">Learn more</Link>
+              </Button>
             </div>
             <p className="text-sm text-muted-foreground">
               Partnerships you upload and check in on behalf of — a leader and a follower. Private to you.

@@ -464,11 +464,11 @@ export default function ApiSessionPage() {
         </p>
       )}
 
-      <p className="text-xs text-muted-foreground -mt-2">
-        <Link to="/how-it-works/the-queue" className="hover:underline">
-          Learn more about the queue →
-        </Link>
-      </p>
+      <div className="-mt-2">
+        <Button asChild variant="outline" size="sm">
+          <Link to="/how-it-works/the-queue">Learn more about the queue</Link>
+        </Button>
+      </div>
 
       <SessionQueues
         activeSorted={activeSorted}

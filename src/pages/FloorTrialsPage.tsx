@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FLOOR_TRIAL_SECTIONS, floorTrialSection, type FloorTrialSection } from "@/lib/floorTrials";
 import { cn } from "@/lib/utils";
 import type { ApiSession } from "@/schemas";
+import { Button } from "@/components/ui/button";
 
 /**
  * This page lists what a competitor can still turn up to, in three sections
@@ -59,16 +60,18 @@ export default function FloorTrialsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title text-2xl">Floor Trials</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Active, starting soon and scheduled sessions, sorted by start time.
-          Check-in opening times vary by session — tap a session to check in or
-          watch its queue.{" "}
-          <Link to="/how-it-works" className="text-primary underline underline-offset-2">
-            How this works →
-          </Link>
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title text-2xl">Floor Trials</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Active, starting soon and scheduled sessions, sorted by start time.
+            Check-in opening times vary by session — tap a session to check in or
+            watch its queue.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/how-it-works">How this works</Link>
+        </Button>
       </div>
 
       {loadError ? (
@@ -117,11 +120,11 @@ export default function FloorTrialsPage() {
             );
           })}
           {nothingListed && (
-            <p className="text-sm text-muted-foreground text-center">
-              <Link to="/how-it-works/floor-trials" className="text-primary underline underline-offset-2">
-                Learn when sessions appear →
-              </Link>
-            </p>
+            <div className="text-center">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/how-it-works/floor-trials">Learn when sessions appear</Link>
+              </Button>
+            </div>
           )}
         </div>
       )}

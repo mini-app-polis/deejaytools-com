@@ -15,6 +15,7 @@ import { countFloorTrialsByEvent, formatFloorTrials } from "@/lib/floorTrials";
 import { formatTimezoneAbbr } from "@/lib/sessionFormat";
 import type { FloorTrialCounts } from "@/lib/floorTrials";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /** Shared empty tally for events that have no sessions at all. */
 const EMPTY_TRIALS: FloorTrialCounts = { active: 0, upcoming: 0, completed: 0, cancelled: 0 };
@@ -73,23 +74,24 @@ export default function EventsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="page-title text-2xl">Events</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Everything current and upcoming on the platform — tap an event to see its
-          sessions and who has music in.{" "}
-          <Link to="/how-it-works" className="text-primary underline underline-offset-2">
-            How this works →
-          </Link>
-        </p>
-        {offer.price !== null && (
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title text-2xl">Events</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Running an event?{" "}
-            <Link to="/add-event" className="text-primary underline underline-offset-2">
-              Add your event →
-            </Link>
+            Everything current and upcoming on the platform — tap an event to see its
+            sessions and who has music in.
           </p>
-        )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/how-it-works">How this works</Link>
+          </Button>
+          {offer.price !== null && (
+            <Button asChild size="sm">
+              <Link to="/add-event">Add your event</Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {eventsQuery.error && !events && (

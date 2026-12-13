@@ -105,12 +105,9 @@ export default function TeamsSection() {
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b">
           <div className="flex items-center gap-3 min-w-0 flex-wrap">
             <h2 className="font-semibold">Teams</h2>
-            <Link
-              to="/how-it-works/partners"
-              className="text-xs text-muted-foreground hover:underline shrink-0"
-            >
-              Learn more →
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/how-it-works/partners">Learn more</Link>
+            </Button>
           </div>
           <Button size="sm" onClick={openCreate}>Add team</Button>
         </div>

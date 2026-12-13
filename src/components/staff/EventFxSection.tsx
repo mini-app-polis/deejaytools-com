@@ -17,8 +17,6 @@ import { DRIVE_FOLDER_ROLES, FX_EDITOR_ROLES } from "@/lib/eventRoles";
 import { groupByCategory, notOnEvent } from "@/lib/fxMusic";
 import type { ApiEvent, ApiEventFx } from "@/schemas";
 
-const LINK_CLASS = "font-medium text-primary hover:underline";
-
 /**
  * The event's FX music: the songs its event managers picked from the shared
  * FX pool, and those they uploaded for this event only. Each is written,
@@ -67,9 +65,11 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle>FX music</CardTitle>
           {fxFolderUrl && (
-            <a href={fxFolderUrl} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-              Open all FX in Drive →
-            </a>
+            <Button asChild variant="outline" size="sm">
+              <a href={fxFolderUrl} target="_blank" rel="noreferrer">
+                Open all FX in Drive
+              </a>
+            </Button>
           )}
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -92,9 +92,11 @@ export default function EventFxSection({ event }: { event: ApiEvent }) {
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold">{group.category}</h3>
                     {folder && (
-                      <a href={folder} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-                        Open in Drive →
-                      </a>
+                      <Button asChild variant="outline" size="sm">
+                        <a href={folder} target="_blank" rel="noreferrer">
+                          Open in Drive
+                        </a>
+                      </Button>
                     )}
                   </div>
                   {group.items.map((fx) => (
@@ -170,7 +172,7 @@ function AddFromPool({ event, onEvent }: { event: ApiEvent; onEvent: ApiEventFx[
       <CardContent className="space-y-4 text-sm">
         <p className="text-muted-foreground">
           Something missing? Upload it to the{" "}
-          <Link to="/fx" className={LINK_CLASS}>
+          <Link to="/fx" className="font-medium text-primary hover:underline">
             FX pool
           </Link>{" "}
           to share it with every event, or below for this event only.

@@ -47,12 +47,9 @@ export default function MyCheckinsSection({
         <h2 id="checkins" className="font-semibold scroll-mt-24">
           Check-ins
         </h2>
-        <Link
-          to="/how-it-works/the-queue"
-          className="text-xs text-muted-foreground hover:underline shrink-0"
-        >
-          Learn more →
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/how-it-works/the-queue">Learn more</Link>
+        </Button>
       </div>
       <div className="p-4 space-y-3">
           <ul aria-labelledby="checkins" className="space-y-3">

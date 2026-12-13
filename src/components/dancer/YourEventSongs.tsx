@@ -4,6 +4,7 @@ import { submissionsByDivision } from "@/lib/eventSubmission";
 import { roundDisplayLabel } from "@/lib/submissionRounds";
 import { ownSongLabel } from "@/lib/songLabel";
 import { OTHER_DIVISION, type ApiListedEventSongSubmission, type ApiSong } from "@/schemas";
+import { Button } from "@/components/ui/button";
 
 /** The line under a submission's label: its typed division, its round, who submitted it. */
 function submissionDetails(s: ApiListedEventSongSubmission): string[] {
@@ -48,9 +49,9 @@ export default function YourEventSongs({
         <h2 id="your-songs-heading" className="text-base font-semibold">
           Your songs
         </h2>
-        <Link to={`/event-submissions/${eventId}`} className="text-sm text-primary hover:underline">
-          Add another song →
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link to={`/event-submissions/${eventId}`}>Add another song</Link>
+        </Button>
       </div>
       <div className="space-y-4">
         {groups.map(({ division, submissions: rows }) => {
