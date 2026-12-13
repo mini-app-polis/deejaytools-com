@@ -1,3 +1,17 @@
+# [2.90.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.89.0...v2.90.0) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 17 updates ([7783465](https://github.com/mini-app-polis/deejaytools-com/commit/7783465279866f5db9a057328fa790f5e93957da))
+* **submissions:** fill in a song's division only on an exact match, never Other ([c6ca8f2](https://github.com/mini-app-polis/deejaytools-com/commit/c6ca8f2e6411827a8cfe5140f566575dc5902ff5))
+
+
+### Features
+
+* **nav:** remove the Floor Trials link from the main nav ([8120253](https://github.com/mini-app-polis/deejaytools-com/commit/8120253421eb307914e66a79ec8d76d2596f8674))
+* **ui:** use buttons instead of standalone text links ([1a422fa](https://github.com/mini-app-polis/deejaytools-com/commit/1a422fad03187e8e6b3528573cb58597ac47536a))
+
 # [2.89.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.88.0...v2.89.0) (2026-12-12)
 
 
