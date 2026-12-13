@@ -3,10 +3,9 @@ import { useEndpointQuery } from "@/api/queries";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ApiEvent } from "@/schemas";
+import { Button } from "@/components/ui/button";
 
 const SHARED_WITH_ME_URL = "https://drive.google.com/drive/shared-with-me";
-
-const LINK_CLASS = "inline-block font-medium text-primary hover:underline";
 
 /**
  * Where the event's music is. The API shares the event's Drive folder with
@@ -43,9 +42,11 @@ export default function DriveFolderSection({ event }: { event: ApiEvent }) {
               email address as a reader. Open it in Google Drive,
               signed in with the email you use here.
             </p>
-            <a href={folderUrl} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-              Open the event&apos;s folder →
-            </a>
+            <Button asChild variant="outline" size="sm">
+              <a href={folderUrl} target="_blank" rel="noreferrer">
+                Open the event&apos;s folder
+              </a>
+            </Button>
             <div className="space-y-2 pt-2">
               <p className="font-medium">By division</p>
               {divisionsQuery.error && divisions === null ? (
@@ -95,9 +96,11 @@ export default function DriveFolderSection({ event }: { event: ApiEvent }) {
             <p className="text-muted-foreground">
               Sharing runs in the background, so a folder can take a few minutes to appear after you are added.
             </p>
-            <a href={SHARED_WITH_ME_URL} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-              Open Shared with me →
-            </a>
+            <Button asChild variant="outline" size="sm">
+              <a href={SHARED_WITH_ME_URL} target="_blank" rel="noreferrer">
+                Open Shared with me
+              </a>
+            </Button>
           </>
         )}
       </CardContent>

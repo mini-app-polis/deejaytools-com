@@ -81,12 +81,9 @@ export default function SessionCheckinDialog({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-lg font-semibold">Check in</h2>
-            <Link
-              to="/how-it-works/checking-in"
-              className="text-xs text-muted-foreground hover:underline shrink-0"
-            >
-              Why? →
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/how-it-works/checking-in">How check-in works</Link>
+            </Button>
           </div>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
             ✕
@@ -99,24 +96,24 @@ export default function SessionCheckinDialog({
             {formLoading ? (
               <Skeleton className="h-24 w-full" />
             ) : noEventSongs ? (
-              <p className="text-sm text-muted-foreground">
-                You haven&apos;t added any songs to this event yet.{" "}
-                <Link to={submitSongsHref} className="underline">
-                  Submit songs to this event
-                </Link>
-                .{" "}
-                <Link
-                  to="/how-it-works/troubleshooting"
-                  className="text-xs text-muted-foreground underline underline-offset-2"
-                >
-                  Why? →
-                </Link>
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">You haven&apos;t added any songs to this event yet.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link to={submitSongsHref}>Submit songs to this event</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/how-it-works/troubleshooting">Why?</Link>
+                  </Button>
+                </div>
+              </div>
             ) : noSongs ? (
-              <p className="text-sm text-muted-foreground">
-                You have no songs uploaded —{" "}
-                <Link to="/songs/add" className="underline">add a song first</Link>.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">You have no songs uploaded.</p>
+                <Button asChild size="sm">
+                  <Link to="/songs/add">Add a song</Link>
+                </Button>
+              </div>
             ) : (
               <FormField
                 control={form.control}
@@ -164,17 +161,16 @@ export default function SessionCheckinDialog({
                   </span>
                 </div>
                 {selectedEntityInQueue && (
-                  <p className="text-xs text-destructive pt-0.5">
-                    {selectedEntityCheckedInByPartner
-                      ? "Your partner already checked this partnership in. Pick a different song."
-                      : "This partnership is already in the queue. Pick a different song or withdraw your current entry first."}{" "}
-                    <Link
-                      to="/how-it-works/troubleshooting"
-                      className="underline font-normal text-destructive/90"
-                    >
-                      Why? →
-                    </Link>
-                  </p>
+                  <div className="space-y-2 pt-0.5">
+                    <p className="text-xs text-destructive">
+                      {selectedEntityCheckedInByPartner
+                        ? "Your partner already checked this partnership in. Pick a different song."
+                        : "This partnership is already in the queue. Pick a different song or withdraw your current entry first."}
+                    </p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link to="/how-it-works/troubleshooting">Why?</Link>
+                    </Button>
+                  </div>
                 )}
               </div>
             )}
@@ -199,12 +195,14 @@ export default function SessionCheckinDialog({
                     />
                   </FormControl>
                   {notEligible && (
-                    <p role="alert" className="text-xs text-destructive mt-1">
-                      {notEligible}.{" "}
-                      <Link to="/how-it-works/checking-in" className="underline font-normal text-destructive/90">
-                        Why? →
-                      </Link>
-                    </p>
+                    <div className="mt-1 space-y-2">
+                      <p role="alert" className="text-xs text-destructive">
+                        {notEligible}.
+                      </p>
+                      <Button asChild variant="outline" size="sm">
+                        <Link to="/how-it-works/checking-in">Why?</Link>
+                      </Button>
+                    </div>
                   )}
                   {selectedSong?.division && !divisionInSession && (
                     <p className="text-xs text-amber-600 mt-1">

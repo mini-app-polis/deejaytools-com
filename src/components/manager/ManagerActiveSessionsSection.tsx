@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { TabsContent } from "@/components/ui/tabs";
 import LiveQueueSection from "@/components/staff/LiveQueueSection";
+import { Button } from "@/components/ui/button";
 
 /**
  * The manager Active Sessions section: the staff live queue over today's
@@ -24,12 +25,9 @@ export default function ManagerActiveSessionsSection({
             Read the operations guide for button meanings and session setup.
           </span>
         </p>
-        <Link
-          to="/guide"
-          className="text-sm font-medium text-primary hover:underline shrink-0"
-        >
-          Open guide →
-        </Link>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link to="/guide">Open guide</Link>
+        </Button>
       </div>
       <LiveQueueSection
         today

@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ApiEvent } from "@/schemas";
+import { Button } from "@/components/ui/button";
 
 // A stable empty list while a query has no data, so memos over it hold.
 const NO_ROWS: readonly never[] = [];
@@ -72,14 +73,13 @@ export default function EventPicker() {
         <CardHeader>
           <CardTitle>Submit songs to an event</CardTitle>
           <CardDescription>
-            Choose an upcoming event, then add songs from your library.{" "}
-            <Link
-              to="/how-it-works/submitting-music#event-submission-required"
-              className="text-primary underline underline-offset-2"
-            >
-              About event submissions →
-            </Link>
+            Choose an upcoming event, then add songs from your library.
           </CardDescription>
+          <div className="pt-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/how-it-works/submitting-music#event-submission-required">About event submissions</Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {events.length === 0 ? (

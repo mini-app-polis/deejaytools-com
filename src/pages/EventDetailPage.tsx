@@ -227,13 +227,13 @@ function PortalLinks({ eventId }: { eventId: string }) {
   const own = portalRolesOn(eventRoles, eventId);
   if (own.length === 0) return null;
   return (
-    <p className="-mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <div className="-mt-3 flex flex-wrap gap-2">
       {own.map((role) => (
-        <Link key={role} to={eventPortalPath(eventId, role)} className="text-primary hover:underline">
-          Open your {EVENT_ROLE_LABELS[role]} portal →
-        </Link>
+        <Button key={role} asChild size="sm">
+          <Link to={eventPortalPath(eventId, role)}>Open your {EVENT_ROLE_LABELS[role]} portal</Link>
+        </Button>
       ))}
-    </p>
+    </div>
   );
 }
 

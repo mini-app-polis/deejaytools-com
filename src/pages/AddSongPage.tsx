@@ -78,11 +78,13 @@ export default function AddSongPage() {
             <CardDescription>
               Select your audio file, fill in the details below, and hit Upload.
               The file should contain only your routine — no bow music or intro
-              buffer; the DJ starts playback at 0:00.{" "}
-              <Link to="/how-it-works/submitting-music" className="text-primary underline underline-offset-2">
-                File requirements →
-              </Link>
+              buffer; the DJ starts playback at 0:00.
             </CardDescription>
+            <div className="pt-2">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/how-it-works/submitting-music">File requirements</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <SongUploadForm variant="self" />
@@ -97,11 +99,13 @@ export default function AddSongPage() {
             <CardDescription>
               Upload a song on behalf of a partnership you manage. The file should
               contain only the routine — no bow music or intro buffer; the DJ starts
-              playback at 0:00.{" "}
-              <Link to="/how-it-works/submitting-music" className="text-primary underline underline-offset-2">
-                File requirements →
-              </Link>
+              playback at 0:00.
             </CardDescription>
+            <div className="pt-2">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/how-it-works/submitting-music">File requirements</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <SongUploadForm variant="managed" />
@@ -115,11 +119,13 @@ export default function AddSongPage() {
             <CardTitle>Teams, Cabaret, Other</CardTitle>
             <CardDescription>
               For Teams, Cabaret, Exhibition, and other special divisions. The file
-              should contain only your routine — no bow music or intro buffer.{" "}
-              <Link to="/how-it-works/submitting-music" className="text-primary underline underline-offset-2">
-                File requirements →
-              </Link>
+              should contain only your routine — no bow music or intro buffer.
             </CardDescription>
+            <div className="pt-2">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/how-it-works/submitting-music">File requirements</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <SpecialUploadForm />

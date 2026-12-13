@@ -44,12 +44,17 @@ describe("songSubmissionDefaults", () => {
     expect(songSubmissionDefaults(undefined, RUNS).division).toBe("");
   });
 
-  it("carries an Other song's typed division", () => {
+  it("never matches Other, so an Other song is asked for its division", () => {
     expect(songSubmissionDefaults({ division: "Other", other_division: "Couples" }, RUNS)).toEqual({
-      division: "Other",
-      otherDivision: "Couples",
+      division: "",
+      otherDivision: "",
       round: BOTH,
     });
+    expect(songSubmissionDefaults({ division: "Other", other_division: null }, RUNS).division).toBe("");
+  });
+
+  it("matches the event's division exactly, not by letter case", () => {
+    expect(songSubmissionDefaults({ division: "classic", other_division: null }, RUNS).division).toBe("");
   });
 });
 

@@ -92,7 +92,7 @@ describe("NavBar — signed out", () => {
     isAdmin = false;
     renderNav();
 
-    expect(screen.getAllByRole("link", { name: /floor trials/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /floor trials/i })).toBeNull();
     expect(screen.getAllByRole("link", { name: /^help$/i }).length).toBeGreaterThan(0);
     // Events is public — signed-out visitors get the listing from the nav.
     const eventsLinks = screen.getAllByRole("link", { name: /^events$/i });
@@ -109,12 +109,12 @@ describe("NavBar — signed out", () => {
 });
 
 describe("NavBar — signed in (regular user)", () => {
-  it("shows Floor Trials, Help, My Content, My Profile and the UserButton; no admin bars", () => {
+  it("shows Help, My Content, My Profile and the UserButton; no Floor Trials link and no admin bars", () => {
     signedIn = true;
     isAdmin = false;
     renderNav();
 
-    expect(screen.getAllByRole("link", { name: /floor trials/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /floor trials/i })).toBeNull();
     expect(screen.getAllByRole("link", { name: /^help$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /^my content$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /^check a song$/i }).length).toBeGreaterThan(0);
@@ -134,7 +134,7 @@ describe("NavBar — signed in (admin)", () => {
     const user = userEvent.setup();
     renderNav();
 
-    expect(screen.getAllByRole("link", { name: /floor trials/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /floor trials/i })).toBeNull();
     expect(screen.getAllByRole("link", { name: /^my content$/i }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("user-button")).toBeInTheDocument();
     const bar = screen.getByRole("navigation", { name: "Admin" });
@@ -360,7 +360,7 @@ describe("NavBar — mobile menu", () => {
   });
 
   it.each([
-    ["Floor Trials", "/floor-trials"],
+    ["Events", "/events"],
     ["My Content", "/my-content"],
     ["Help", "/how-it-works"],
     ["Contact", "/feedback"],
@@ -838,9 +838,9 @@ describe("NavBar — active route", () => {
   it("marks a public page in the desktop nav", () => {
     signedIn = false;
     isAdmin = false;
-    renderNav("/floor-trials");
+    renderNav("/events");
 
-    const link = screen.getByRole("link", { name: /^floor trials$/i });
+    const link = screen.getByRole("link", { name: /^events$/i });
     expect(link).toHaveAttribute("aria-current", "page");
     expect(link.className).toContain("text-primary");
   });

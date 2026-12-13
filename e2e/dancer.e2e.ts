@@ -208,7 +208,7 @@ test("a dancer uploads a song, enters it in the event from the upload dialog, an
     await page.goto(`/events/${eventId}`);
     await expect(page.getByRole("heading", { level: 1, name: EVENT_NAME })).toBeVisible();
     await expect(noSongNotice()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Submit a song →", exact: true })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Submit a song", exact: true })).toHaveAttribute(
       "href",
       `/event-submissions/${eventId}`
     );
@@ -286,7 +286,7 @@ test("a dancer uploads a song, enters it in the event from the upload dialog, an
     const entries = yourSongs.getByRole("list", { name: DIVISION, exact: true }).getByRole("listitem");
     await expect(entries).toHaveCount(1);
     await expect(entries).toContainText(ROUTINE);
-    await expect(yourSongs.getByRole("link", { name: "Add another song →", exact: true })).toHaveAttribute(
+    await expect(yourSongs.getByRole("link", { name: "Add another song", exact: true })).toHaveAttribute(
       "href",
       `/event-submissions/${eventId}`
     );

@@ -215,10 +215,10 @@ export default function HelpSubmittingMusicPage() {
           <p>
             Right after an upload, the <strong className="text-foreground">Song uploaded</strong> dialog
             lists every event open for submissions, the ones you&apos;re registered at first. Press{" "}
-            <strong className="text-foreground">Submit to</strong> an event to add the song there with its
-            own division; the dialog asks first only for what it can&apos;t fill in (a division the event
-            runs, a division typed in for Other, or the rounds for Classic at The Open), and says in place
-            whether it went in. Submit it to each event you&apos;re competing at, then close the dialog.
+            <strong className="text-foreground">Submit to</strong> an event to add the song there in its
+            own division when the event runs exactly that division. Otherwise, and always for a song in
+            Other, the dialog asks you to choose the event&apos;s division first (and the rounds for Classic
+            at The Open), then says in place whether it went in. Submit it to each event you&apos;re competing at, then close the dialog.
           </p>
           <p>
             If you skip this, check-in fails with: &ldquo;This song hasn&apos;t been submitted to this

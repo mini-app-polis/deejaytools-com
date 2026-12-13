@@ -296,14 +296,13 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
           <CardDescription>
             {roundsAllowed
               ? "Choose a song, division, and round below."
-              : "Choose a song and division below."}{" "}
-            <Link
-              to="/how-it-works/submitting-music#event-submission-required"
-              className="text-primary underline underline-offset-2"
-            >
-              About event submissions →
-            </Link>
+              : "Choose a song and division below."}
           </CardDescription>
+          <div className="pt-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/how-it-works/submitting-music#event-submission-required">About event submissions</Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {songs.length === 0 && (
