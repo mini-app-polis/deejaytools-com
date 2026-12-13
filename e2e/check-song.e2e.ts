@@ -1,13 +1,19 @@
 import { e2eConfig } from "./env";
-import { Api, expect, signIn, silentWav, test } from "./fixtures";
+import { Api, expect, signIn, silentWav, test, toneWav } from "./fixtures";
 
 /**
  * A dancer checks a song on Check a song: first a file, against the music
- * standard (a second of silence as an 8-bit 8 kHz WAV, which the standard
- * flags for its sample rate and bit depth), then a song given as a link (an
- * ISRC), which SH Labs alone checks. The page has no AI opt-out, only a
- * disclosure, with the day's limit as the API is configured. The results link to the published music standard. Neither is
- * added to the dancer's songs.
+ * standard (twelve seconds of tones as an 8-bit 8 kHz WAV, which the
+ * standard flags for its sample rate and bit depth), then a song given as a
+ * link (an ISRC). The page has no AI opt-out, only a disclosure, with the
+ * day's limit as the API is configured. The results link to the published
+ * music standard. Neither is added to the dancer's songs.
+ *
+ * The file check is the run's one real SH Labs check, and must succeed:
+ * every other upload in the suite opts out, and the link check's answer is
+ * stood in for. SH Labs' refusals and failures are covered by mocked tests
+ * (the API's SH Labs client tests, the site's AudioCheckResults tests), not
+ * by real calls.
  */
 let api: Api;
 
@@ -34,17 +40,18 @@ test("check a song by file and by link without saving it", async ({ page }) => {
     await page.getByLabel("Audio file").setInputFiles({
       name: "e2e-check.wav",
       mimeType: "audio/wav",
-      buffer: silentWav(8000),
+      buffer: toneWav(12),
     });
     await page.getByRole("button", { name: "Check song" }).click();
 
     const results = page.getByRole("region", { name: "Audio check" });
-    await expect(results).toBeVisible({ timeout: 60_000 });
+    await expect(results).toBeVisible({ timeout: 90_000 });
     await expect(page.getByRole("heading", { name: "e2e-check.wav" })).toBeVisible();
     await expect(results.getByText(/things? to check against the music standard\./)).toBeVisible();
     await expect(results.getByRole("listitem").filter({ hasText: "Sample rate" })).toContainText("Check");
     await expect(results.getByRole("listitem").filter({ hasText: "Bit depth" })).toContainText("Check");
-    await expect(page.getByLabel("AI detection")).toBeVisible();
+    // SH Labs answered with a result: a probability and a confidence.
+    await expect(page.getByLabel("AI detection")).toContainText(/AI probability \d+% · confidence \d+%/);
   });
 
   await test.step("the results link to the published music standard", async () => {
@@ -56,6 +63,19 @@ test("check a song by file and by link without saving it", async ({ page }) => {
   });
 
   await test.step("check a song by its ISRC", async () => {
+    // The API's answer is stood in for: the file check above is the run's
+    // one real SH Labs check.
+    await page.route(`${e2eConfig().apiUrl}/v1/audio-checks/link`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            headers: {
+              "Access-Control-Allow-Origin": route.request().headers()["origin"] ?? "*",
+              "Access-Control-Allow-Credentials": "true",
+            },
+            json: { data: LINK_CHECK, meta: { version: "v1", count: 1, total: 1 } },
+          })
+        : route.fallback()
+    );
     await page.getByRole("radio", { name: "Link" }).click();
     await page.getByLabel("Song link").fill("USRC17607839");
     await page.getByRole("button", { name: "Check song" }).click();
@@ -70,6 +90,39 @@ test("check a song by file and by link without saving it", async ({ page }) => {
     expect((await api.call<unknown[]>("GET", "/v1/songs")).length).toBe(before);
   });
 });
+
+/** A song given as a link, as the API answers it: SH Labs' result, and every rule unmeasured. */
+const LINK_CHECK = {
+  status: "checked",
+  checked_at: 1_765_000_000_000,
+  error: null,
+  standard_version: "2027.1",
+  format_id: null,
+  flagged: 0,
+  rules: [
+    { rule_id: "integrated_loudness", label: "Integrated loudness", status: "unmeasured", severity: "flag", check: "within", measured: null, value: -16, tolerance: 1, unit: "LUFS" },
+    { rule_id: "true_peak", label: "True peak", status: "unmeasured", severity: "flag", check: "at_most", measured: null, value: -1, tolerance: null, unit: "dBTP" },
+  ],
+  measurements: {},
+  ai: {
+    status: "checked",
+    response: {
+      result: {
+        prediction: "Human Made",
+        probability_ai_generated: 3.1,
+        confidence_score: 90,
+        spectral_probabilities: { human: 93, processed_ai: 5, pure_ai: 2 },
+        temporal_probabilities: { human: 80, processed_ai: 15, pure_ai: 5 },
+        most_likely_ai_type: null,
+      },
+      version: "v4.3",
+    },
+    error: null,
+  },
+  recheck_after: null,
+  waveform_peaks: null,
+  waveform_rms: null,
+};
 
 /**
  * The results of a loud MP3, with the API's answer stood in for: a real

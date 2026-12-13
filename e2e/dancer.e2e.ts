@@ -186,6 +186,8 @@ async function uploadOnAddSong(page: Page, routine: string, filename: string): P
   await page.getByRole("radiogroup", { name: "Division" }).getByRole("radio", { name: DIVISION, exact: true }).click();
   await page.getByLabel("Routine / Song name").fill(routine);
   await page.getByLabel("Audio file").setInputFiles({ name: filename, mimeType: "audio/wav", buffer: silentWav() });
+  // Not sent to SH Labs: the run's one real SH Labs check is on Check a song.
+  await page.getByLabel("Don't send this file to SH Labs").check();
   // Uploading enters the song in no event: the form says so, and a dialog
   // after the upload offers submitting it to each event.
   await expect(page.getByText(/Uploading doesn't enter the song in any event/)).toBeVisible();

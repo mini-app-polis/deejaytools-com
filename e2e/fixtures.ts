@@ -37,7 +37,8 @@ export class Api {
    * Upload `file` as a song in one chunk, with the form fields the Add Song
    * form sends (division, routine_name, partner_id, …). The site's own
    * upload code needs Vite, so this speaks the chunk protocol directly; the
-   * contract suite runs the real thing.
+   * contract suite runs the real thing. Opted out of SH Labs unless `fields`
+   * says otherwise: the run's one real SH Labs check is on Check a song.
    */
   async uploadSong(file: { name: string; mimeType: string; buffer: Buffer }, fields: Record<string, string>): Promise<void> {
     const form = new FormData();
@@ -47,7 +48,7 @@ export class Api {
     form.set("total_chunks", "1");
     form.set("original_filename", file.name);
     form.set("mime_type", file.mimeType);
-    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    for (const [key, value] of Object.entries({ ai_detection_opt_out: "true", ...fields })) form.set(key, value);
     const res = await fetch(`${this.apiUrl}/v1/songs/upload/chunk`, {
       method: "POST",
       headers: { Accept: "application/json", Authorization: `Bearer ${await this.session.token()}` },
@@ -146,7 +147,37 @@ export function dateIn(timezone: string, offsetDays: number): string {
  * be a real one; the contract suite's upload already covers MP3.
  */
 export function silentWav(samples = 800): Buffer {
-  const wav = Buffer.alloc(44 + samples, 0x80); // 0x80 is silence at 8 bits
+  return wav8k(Buffer.alloc(samples, 0x80)); // 0x80 is silence at 8 bits
+}
+
+/**
+ * A few tones over light noise as a WAV file in the same format as
+ * silentWav, `seconds` long: long enough and loud enough for SH Labs to
+ * analyse (it refuses audio under ten seconds, and silence). Deterministic,
+ * so every run sends the same file.
+ */
+export function toneWav(seconds = 12): Buffer {
+  const rate = 8000;
+  const data = Buffer.alloc(seconds * rate);
+  let seed = 1;
+  for (let i = 0; i < data.length; i++) {
+    seed = (seed * 1103515245 + 12345) % 2 ** 31;
+    const t = i / rate;
+    const v =
+      0.3 * Math.sin(2 * Math.PI * 220 * t) +
+      0.2 * Math.sin(2 * Math.PI * 330 * t) +
+      0.15 * Math.sin(2 * Math.PI * 440 * t * (1 + 0.01 * Math.sin(2 * Math.PI * 0.5 * t))) +
+      0.05 * (seed / 2 ** 31 - 0.5);
+    data[i] = Math.max(0, Math.min(255, Math.round(128 + 127 * v)));
+  }
+  return wav8k(data);
+}
+
+/** `data` (8 kHz, mono, unsigned 8-bit samples) behind a WAV header. */
+function wav8k(data: Buffer): Buffer {
+  const samples = data.length;
+  const wav = Buffer.alloc(44 + samples);
+  data.copy(wav, 44);
   wav.write("RIFF", 0, "ascii");
   wav.writeUInt32LE(36 + samples, 4);
   wav.write("WAVE", 8, "ascii");
