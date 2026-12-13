@@ -589,13 +589,15 @@ describe("EventSubmissionsPage — the event's own divisions", () => {
     });
   });
 
-  it("fills in an Other song's typed division", async () => {
+  it("never takes Other as a match: an Other song leaves the division to pick", async () => {
     mockApi([EVENT], [{ ...SONG, division: "Other", other_division: "Solo Jazz" }]);
     const user = userEvent.setup();
     renderAt("/event-submissions/ev1");
 
     await pickSong(user, /Solo Jazz - My Routine/);
-    expect(await screen.findByLabelText(/your division/i)).toHaveValue("Solo Jazz");
+    expect(screen.getByRole("combobox", { name: /division/i })).not.toHaveTextContent(/^Other$/);
+    expect(screen.queryByLabelText(/your division/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^submit$/i })).toBeDisabled();
   });
 });
 

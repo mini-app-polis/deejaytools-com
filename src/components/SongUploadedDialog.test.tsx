@@ -185,22 +185,17 @@ describe("SongUploadedDialog", () => {
     expect(apiPost).toHaveBeenCalledTimes(2);
   });
 
-  it("fills in an Other song's typed division and sends it without asking", async () => {
+  it("never takes Other as a match: asks for the division before sending", async () => {
     mockApi({ song: fx.song({ id: "song-9", division: "Other", other_division: "Pro Showcase" }) });
     const user = userEvent.setup();
     renderDialog();
 
-    await user.click(within(await row("Spring Classic")).getByRole("button", { name: "Submit to Spring Classic" }));
+    const spring = await row("Spring Classic");
+    await user.click(within(spring).getByRole("button", { name: "Submit to Spring Classic" }));
 
-    expect(await within(await row("Spring Classic")).findByRole("status")).toHaveTextContent(
-      "Submitted to Spring Classic in Pro Showcase."
-    );
-    expect(apiPost).toHaveBeenCalledWith("/v1/event-song-submissions", {
-      event_id: "ev-1",
-      song_id: "song-9",
-      division: "Other",
-      other_division: "Pro Showcase",
-    });
+    expect(apiPost).not.toHaveBeenCalled();
+    const divisions = within(spring).getByRole("radiogroup", { name: "Division" });
+    expect(within(divisions).getAllByRole("radio").every((r) => r.getAttribute("aria-checked") !== "true")).toBe(true);
   });
 
   it("asks for a division the event runs when it doesn't run the song's, then submits once", async () => {

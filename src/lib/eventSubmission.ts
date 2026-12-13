@@ -36,8 +36,8 @@ export type SubmissionChoice = {
 
 /**
  * A song's entry at an event before anyone changes it: the song's own
- * division when the event runs it (left to pick otherwise), its typed
- * division when that is Other, and both rounds.
+ * division only when it exactly matches one the event runs, and both rounds.
+ * Other is never a match, so an Other song is always asked for its division.
  */
 export function songSubmissionDefaults(
   song: Pick<ApiSong, "division" | "other_division"> | null | undefined,
@@ -45,8 +45,8 @@ export function songSubmissionDefaults(
 ): SubmissionChoice {
   const own = song?.division?.trim() ?? "";
   return {
-    division: eventDivisions.includes(own) ? own : "",
-    otherDivision: own === OTHER_DIVISION ? (song?.other_division ?? "") : "",
+    division: own !== OTHER_DIVISION && eventDivisions.includes(own) ? own : "",
+    otherDivision: "",
     round: "prelims_and_finals",
   };
 }

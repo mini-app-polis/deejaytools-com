@@ -41,11 +41,11 @@ const SUBMISSION_READS = [endpoints.eventSongSubmissions.list, endpoints.events.
  * just uploaded. Events the dancer is registered at (an exact match on a
  * registration list) come first, then the rest, soonest first in each.
  *
- * A submit sends the song as it is (its own division when the event runs
- * it) through the same endpoint and rules as the event's submission page.
- * Only what cannot be filled in from the song is asked first, in place: a
- * division the event runs, the division typed in for Other, and the rounds
- * for Classic at The Open. A submitted event says so in place; a refused one
+ * A submit sends the song as it is (its own division when it exactly
+ * matches one the event runs; Other never matches) through the same endpoint
+ * and rules as the event's submission page. Only what cannot be filled in
+ * from the song is asked first, in place: a division the event runs, the
+ * division typed in for Other, and the rounds for Classic at The Open. A submitted event says so in place; a refused one
  * says why.
  */
 export default function SubmitToEvents({
