@@ -26,10 +26,7 @@ import pkg from "../../package.json";
 
 type NavItem = { to: string; label: string };
 
-const PUBLIC_ITEMS: NavItem[] = [
-  { to: "/events", label: "Events" },
-  { to: "/floor-trials", label: "Floor Trials" },
-];
+const PUBLIC_ITEMS: NavItem[] = [{ to: "/events", label: "Events" }];
 
 const SIGNED_IN_ITEMS: NavItem[] = [
   { to: "/my-content", label: "My Content" },
