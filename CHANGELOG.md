@@ -1,3 +1,15 @@
+# [2.91.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.90.0...v2.91.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** patch vulnerable dependencies (semver) ([9c4f599](https://github.com/mini-app-polis/deejaytools-com/commit/9c4f599acfbae2fcd8e38e5d465f882d07c557aa))
+
+
+### Features
+
+* **registrations:** import plain-text lists of division headings and 'A and B' pairs ([e199d26](https://github.com/mini-app-polis/deejaytools-com/commit/e199d26e0faef823f3233baaf8fbba78da741254))
+
 # [2.90.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.89.0...v2.90.0) (2026-12-13)
 
 
