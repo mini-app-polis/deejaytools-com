@@ -111,6 +111,54 @@ describe("parseRegistrationPaste", () => {
     expect(parseRegistrationPaste(text).entries).toEqual([{ ...ALEX, division: "Classic (NASDE)" }]);
   });
 
+  // An organizer's plain-text list: division headings, then one pair a line.
+  const HEADING_LIST = [
+    "ROUTINE DIVISIONS",
+    "Rising Star",
+    "Rohit Venugopal and Rae Tardif",
+    "ProAm Routine",
+    "Jacob Guerin with Alli Reese",
+    "Leigh Yu with Lemery Rollinscott",
+    "Novice/Intermediate Routines",
+    "Craig Van Alsten and Jenny Samuelson",
+    "Thomas Crockett and Tina Lin",
+  ].join("\n");
+
+  it("reads a plain-text list of division headings and pairs", () => {
+    const { entries, skipped } = parseRegistrationPaste(HEADING_LIST);
+    expect(entries).toEqual([
+      { division: "Rising Star", dancer_1: "Rohit Venugopal", dancer_2: "Rae Tardif" },
+      { division: "ProAm Routine", dancer_1: "Jacob Guerin", dancer_2: "Alli Reese" },
+      { division: "ProAm Routine", dancer_1: "Leigh Yu", dancer_2: "Lemery Rollinscott" },
+      { division: "Novice/Intermediate Routines", dancer_1: "Craig Van Alsten", dancer_2: "Jenny Samuelson" },
+      { division: "Novice/Intermediate Routines", dancer_1: "Thomas Crockett", dancer_2: "Tina Lin" },
+    ]);
+    // "ROUTINE DIVISIONS" has no pairs under it.
+    expect(skipped).toBe(1);
+  });
+
+  it.each([
+    ["and", "Alex Example and Sam Sample"],
+    ["with", "Alex Example with Sam Sample"],
+    ["&", "Alex Example & Sam Sample"],
+    ["any case", "Alex Example AND Sam Sample"],
+  ])("splits a pair on %s", (_, pair) => {
+    expect(parseRegistrationPaste(`Classic\r\n${pair}\r\n`).entries).toEqual([ALEX]);
+  });
+
+  it("skips a heading with no pairs and a pair before the first heading", () => {
+    const text = ["Alex Example and Sam Sample", "Showcase", "Classic", "Alex Example and Sam Sample", "Teams"].join("\n");
+    expect(parseRegistrationPaste(text)).toEqual({ entries: [ALEX], skipped: 3 });
+  });
+
+  it("reads tab-separated rows as before, even with 'and' in a name", () => {
+    const text = [row("Division", "Leader", "Follower"), row("Classic", "Alex Example", "Sam and Sample")].join("\n");
+    expect(parseRegistrationPaste(text)).toEqual({
+      entries: [{ division: "Classic", dancer_1: "Alex Example", dancer_2: "Sam and Sample" }],
+      skipped: 1,
+    });
+  });
+
   it("follows a header row's columns and leaves dancer_2 out when blank", () => {
     const text = [row("Dancer 1", "Dancer 2", "Division"), row("Solo Person", "", "Showcase")].join("\n");
     expect(parseRegistrationPaste(text).entries).toEqual([{ division: "Showcase", dancer_1: "Solo Person" }]);
