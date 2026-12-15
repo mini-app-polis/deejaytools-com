@@ -215,7 +215,7 @@ const BUILD_TIMEOUT_MS = 60_000;
  * would wait for one, with this reason. Set it true once development builds
  * songs.
  */
-export const SONG_BUILDS = false;
+export const SONG_BUILDS = true;
 export const NO_SONG_BUILDS = "The development API has no worker to build songs yet (SONG_BUILDS).";
 
 /**

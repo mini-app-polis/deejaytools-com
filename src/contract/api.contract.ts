@@ -80,7 +80,7 @@ const NOT_EXERCISED: Record<string, string> = {
  * those tests reach are skipped with this reason. Set it true once
  * development builds songs.
  */
-const SONG_BUILDS = false;
+const SONG_BUILDS = true;
 const NO_SONG_BUILDS = "the development API has no worker to build songs yet (SONG_BUILDS)";
 
 /** The endpoints only the tests that need a built song reach. */
