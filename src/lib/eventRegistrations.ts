@@ -72,9 +72,11 @@ function headerColumns(cells: string[]): Columns | null {
  * entry above it in the same section: late additions are inserted that way.
  * A section heading starts a new section; a line without a first dancer is
  * skipped, so section headings and "Countries" rows drop out. Other columns
- * are ignored.
+ * are ignored. A paste with no tabs and no commas is a plain-text list of
+ * division headings and pairs (`parseHeadingList`).
  */
 export function parseRegistrationPaste(text: string): ParseResult {
+  if (!text.includes("\t") && !text.includes(",")) return parseHeadingList(text);
   const commas = !text.includes("\t");
   const lines = text
     .split(/\r?\n/)
@@ -116,6 +118,44 @@ export function parseRegistrationPaste(text: string): ParseResult {
     const dancer2 = columns.dancer2 >= 0 ? clean(cells[columns.dancer2]) : "";
     entries.push(dancer2 ? { division, dancer_1: dancer1, dancer_2: dancer2 } : { division, dancer_1: dancer1 });
   }
+  return { entries, skipped };
+}
+
+/** Where a pair line splits into its two dancers: " and ", " with " or " & ". */
+const PAIR_SEPARATOR = /\s+(?:and|with|&)\s+/i;
+
+/**
+ * Entries from a plain-text list, as organizers send them: a division
+ * heading line, then one line per pair, the dancers joined by "and", "with"
+ * or "&" ("Alex Example and Sam Sample"). A line that splits into two
+ * non-empty sides is a pair, the first named being dancer_1; any other line
+ * is a heading, and the latest heading is the division of the pairs below
+ * it. A heading with no pairs under it ("ROUTINE DIVISIONS") and a pair
+ * before the first heading are skipped.
+ */
+function parseHeadingList(text: string): ParseResult {
+  const entries: ParsedRegistration[] = [];
+  let skipped = 0;
+  let division = "";
+  let headingPairs = 0;
+  const clean = (part: string) => part.trim().replace(/\s+/g, " ");
+  for (const line of text.split(/\r?\n/).map(clean).filter(Boolean)) {
+    const sides = line.split(PAIR_SEPARATOR);
+    const pair = sides.length === 2 && sides.every(Boolean) ? sides : null;
+    if (!pair) {
+      if (division && headingPairs === 0) skipped++;
+      division = line;
+      headingPairs = 0;
+      continue;
+    }
+    if (!division) {
+      skipped++;
+      continue;
+    }
+    entries.push({ division, dancer_1: pair[0], dancer_2: pair[1] });
+    headingPairs++;
+  }
+  if (division && headingPairs === 0) skipped++;
   return { entries, skipped };
 }
 
