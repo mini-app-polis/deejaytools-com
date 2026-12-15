@@ -1,7 +1,19 @@
 import type { Page } from "@playwright/test";
 import { songLabel } from "../src/lib/songLabel";
 import { e2eConfig } from "./env";
-import { Api, dateIn, expect, RUN_ID, signIn, silentWav, test, waitForSongBuild, type Song } from "./fixtures";
+import {
+  Api,
+  dateIn,
+  expect,
+  NO_SONG_BUILDS,
+  RUN_ID,
+  signIn,
+  silentWav,
+  SONG_BUILDS,
+  test,
+  waitForSongBuild,
+  type Song,
+} from "./fixtures";
 
 /**
  * A dancer's floor trial day, through the screens they use, in four tests
@@ -126,6 +138,9 @@ async function submitBuiltSong(eventId: string): Promise<void> {
 }
 
 const submissionsOf = (eventId: string) => `/v1/event-song-submissions?event_id=${encodeURIComponent(eventId)}`;
+
+// Every test here starts from a built song (beforeAll).
+test.skip(!SONG_BUILDS, NO_SONG_BUILDS);
 
 test.beforeAll(async ({ browser }) => {
   api = await Api.start();

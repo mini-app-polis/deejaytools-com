@@ -208,12 +208,25 @@ export interface Song {
 const BUILD_TIMEOUT_MS = 60_000;
 
 /**
+ * Whether the API these suites run against builds songs. api-deejaytools
+ * hands every build to deejaytools-worker-cog, and development has no
+ * worker until infra's development function (deejaytools-worker-dev) is in
+ * place; until then a test that needs a built song is skipped where it
+ * would wait for one, with this reason. Set it true once development builds
+ * songs.
+ */
+export const SONG_BUILDS = true;
+export const NO_SONG_BUILDS = "The development API has no worker to build songs yet (SONG_BUILDS).";
+
+/**
  * Wait for the API to build the song uploaded with `routine` — tagged and on
  * Google Drive, with its processed filename — and return it. The API removes
  * the song again if the build fails, so a song that appears and then
- * vanishes means Drive refused it.
+ * vanishes means Drive refused it. Without SONG_BUILDS the test is skipped
+ * here.
  */
 export async function waitForSongBuild(api: Api, page: Page, routine: string): Promise<Song> {
+  base.skip(!SONG_BUILDS, NO_SONG_BUILDS);
   const deadline = Date.now() + BUILD_TIMEOUT_MS;
   let seen = false;
   for (;;) {

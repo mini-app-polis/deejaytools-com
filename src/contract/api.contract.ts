@@ -71,6 +71,41 @@ const NOT_EXERCISED: Record<string, string> = {
   "feedback.submit": "sends a real email",
 };
 
+/**
+ * Whether the API this suite runs against builds songs. api-deejaytools
+ * hands every song build and FX store to deejaytools-worker-cog, and
+ * development has no worker until infra's development function
+ * (deejaytools-worker-dev) is in place; until then a test that needs a
+ * built song is skipped where it would wait for one, and the endpoints only
+ * those tests reach are skipped with this reason. Set it true once
+ * development builds songs.
+ */
+const SONG_BUILDS = true;
+const NO_SONG_BUILDS = "the development API has no worker to build songs yet (SONG_BUILDS)";
+
+/** The endpoints only the tests that need a built song reach. */
+const NEEDS_SONG_BUILDS = [
+  "songs.get",
+  "audioChecks.recheck",
+  "fx.updateSong",
+  "events.fx",
+  "events.addFx",
+  "events.fxCategories",
+  "events.createFxCategory",
+  "events.renameFxCategory",
+  "events.removeFxCategory",
+  "events.uploadFxChunk",
+  "events.removeFx",
+  "eventSongSubmissions.create",
+  "eventSongSubmissions.remove",
+  "admin.moveEventSongSubmission",
+  "checkins.create",
+  "checkins.withdraw",
+];
+
+/** Skips the running test, with why. */
+type Skip = (note?: string) => never;
+
 /** Endpoints the unauthenticated probe cannot judge by status alone. */
 const PROBE_EXEMPT = new Set([
   // Validates the body before it checks the token, so an empty body is a 400.
@@ -199,14 +234,20 @@ async function waitForActive(sessionId: string, done: string[] = []): Promise<st
  * Upload a small MP3 as the admin with the app's own upload code, attached
  * to `partnerId` as the upload form attaches it, and wait until the API has
  * put it on Google Drive. `onListed` gets the song's id as soon as it is
- * listed, so cleanup can find it even if the wait fails.
+ * listed, so cleanup can find it even if the wait fails. Without
+ * SONG_BUILDS the test is skipped once the song is listed.
  *
  * The API commits the song row before it answers the last chunk, so the song
  * is listed from the first poll on. It deletes the song again if the Drive
  * upload fails — often before that first poll — so a song missing at any
  * point means Drive refused it.
  */
-async function uploadSong(routineName: string, partnerId: string, onListed: (id: string) => void): Promise<ApiSong> {
+async function uploadSong(
+  routineName: string,
+  partnerId: string,
+  onListed: (id: string) => void,
+  skip: Skip
+): Promise<ApiSong> {
   vi.stubEnv("VITE_API_URL", cfg.apiUrl);
   try {
     const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
@@ -230,6 +271,7 @@ async function uploadSong(routineName: string, partnerId: string, onListed: (id:
         );
       }
       onListed(song.id);
+      if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
       if (song.drive_file_id) return song;
       if (Date.now() > deadline) {
         throw new Error(`The song had no Google Drive file after ${DRIVE_UPLOAD_TIMEOUT_MS / 1000}s.`);
@@ -266,6 +308,7 @@ beforeAll(async () => {
   api = makeClient(cfg.apiUrl, session);
   ledger = new Ledger(api, bareJsonTransport(cfg.apiUrl));
   for (const [id, reason] of Object.entries(NOT_EXERCISED)) ledger.skip({ id }, reason);
+  if (!SONG_BUILDS) for (const id of NEEDS_SONG_BUILDS) ledger.skip({ id }, NO_SONG_BUILDS);
 
   // auth.sync goes through fetch in the app (it runs before the client is
   // usable), so it is validated with checkEndpoint, as the app does.
@@ -643,11 +686,16 @@ describe("contract", () => {
   // submission) moves its Drive files into that folder's _deprecated
   // subfolder, so each run leaves two tiny files there: the song and its
   // event copy.
-  it("song upload reaches Google Drive", async () => {
+  it("song upload reaches Google Drive", async ({ skip }) => {
     const partnerId = state.partnerId!;
-    const song = await uploadSong(`${RUN_PREFIX} ${Date.now()}`, partnerId, (id) => {
-      state.songId = id;
-    });
+    const song = await uploadSong(
+      `${RUN_PREFIX} ${Date.now()}`,
+      partnerId,
+      (id) => {
+        state.songId = id;
+      },
+      skip
+    );
     expect(song.processed_filename).toMatch(/\.mp3$/);
     expect(song.partner_id).toBe(partnerId);
   }, 90_000);
@@ -705,7 +753,8 @@ describe("contract", () => {
   // contract run. The scheduler may have checked it first: then the wait
   // applies, and the refusal says so. Either way a second re-check at once
   // is refused, and the song's reads say when it can be checked again.
-  it("audio check of an uploaded song, again", async () => {
+  it("audio check of an uploaded song, again", async ({ skip }) => {
+    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
     const songId = state.songId!;
     const { recheck_wait_hours } = await ledger.hit(endpoints.audioChecks.limits);
     const again = () => ledger.hit(endpoints.audioChecks.recheck, { params: { id: songId }, body: { ai_detection_opt_out: true } });
@@ -808,7 +857,7 @@ describe("contract", () => {
   // song uploaded in chunks with the app's own upload code and stored in
   // Drive in the background, added to the run's event and taken off again,
   // then the song and category removed (afterAll removes them if this fails).
-  it("FX music: the pool, its categories, and an event's FX", async () => {
+  it("FX music: the pool, its categories, and an event's FX", async ({ skip }) => {
     const eventId = state.eventId!;
     const category = await ledger.hit(endpoints.fx.createCategory, { body: { name: `${RUN_PREFIX} FX ${Date.now()}` } });
     state.fxCategoryId = category.id;
@@ -834,6 +883,7 @@ describe("contract", () => {
     let song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.category_id === category.id);
     expect(song).toBeDefined();
     state.fxSongId = song!.id;
+    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
     while (!song!.ready) {
       if (Date.now() > deadline) throw new Error("The FX song was not stored in Google Drive in time.");
       await sleep(5_000);
@@ -917,7 +967,8 @@ describe("contract", () => {
   // also works (the finished build re-queues the copy), but would make this
   // wait depend on the build. Removing the submission and the song then
   // queue both files for trashing, which the test also waits for.
-  it("a dancer submits the song, checks in, and withdraws", async () => {
+  it("a dancer submits the song, checks in, and withdraws", async ({ skip }) => {
+    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
     const sessionId = state.sessionId!;
     const songId = state.songId!;
     const song = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
@@ -1049,13 +1100,18 @@ describe("contract", () => {
   // before the queue test, which counts the session's entries; the
   // submission and song go in the cleanup, after their Drive copy has had
   // time to be made.
-  it("a linked partner sees the shared song, submission and check-in, and cannot withdraw them", async () => {
+  it("a linked partner sees the shared song, submission and check-in, and cannot withdraw them", async ({ skip }) => {
     const sessionId = state.sessionId!;
     const eventId = state.eventId!;
     const partnerId = state.linkedPartnerId!;
-    const song = await uploadSong(`${RUN_PREFIX} shared ${Date.now()}`, partnerId, (id) => {
-      state.sharedSongId = id;
-    });
+    const song = await uploadSong(
+      `${RUN_PREFIX} shared ${Date.now()}`,
+      partnerId,
+      (id) => {
+        state.sharedSongId = id;
+      },
+      skip
+    );
     expect(song).toMatchObject({ partner_id: partnerId, shared_with_me: false });
     const submission = await ledger.hit(endpoints.eventSongSubmissions.create, {
       body: { event_id: eventId, song_id: song.id },
@@ -1095,13 +1151,18 @@ describe("contract", () => {
   // error.details, and whether the caller may replace it: only the one who
   // submitted it. Its submitter replaces it with replace, in one request;
   // the linked partner, who did not submit it, is refused with or without.
-  it("a taken slot names its song, and only its submitter replaces it", async () => {
+  it("a taken slot names its song, and only its submitter replaces it", async ({ skip }) => {
     const eventId = state.eventId!;
     const partnerId = state.linkedPartnerId!;
     const held = state.sharedSubmissionId!;
-    const replacement = await uploadSong(`${RUN_PREFIX} replacement ${Date.now()}`, partnerId, (id) => {
-      state.replacementSongId = id;
-    });
+    const replacement = await uploadSong(
+      `${RUN_PREFIX} replacement ${Date.now()}`,
+      partnerId,
+      (id) => {
+        state.replacementSongId = id;
+      },
+      skip
+    );
     const createPath = endpoints.eventSongSubmissions.create.path();
     const body = { event_id: eventId, song_id: replacement.id };
     const slotTaken = async (request: Promise<unknown>) => {
