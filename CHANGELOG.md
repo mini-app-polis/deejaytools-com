@@ -1,3 +1,10 @@
+## [2.91.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.0...v2.91.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 17 updates ([420426f](https://github.com/mini-app-polis/deejaytools-com/commit/420426f1a9aaa3d6d00578c22bc5112d68e4d1ee))
+
 # [2.91.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.90.0...v2.91.0) (2026-12-15)
 
 
