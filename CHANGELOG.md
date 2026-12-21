@@ -1,3 +1,9 @@
+## [2.91.2](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.1...v2.91.2) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** bump the dependencies group with 2 updates ([6f85621](https://github.com/mini-app-polis/deejaytools-com/commit/6f85621277bce332770c330ffb1c0ee96b27e01f))
+
 ## [2.91.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.0...v2.91.1) (2026-12-20)
 
 
