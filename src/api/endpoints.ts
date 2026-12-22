@@ -43,6 +43,7 @@ import {
   ApiRegistrationPlanSchema,
   ApiRegistrationReminderSchema,
   ApiRegistrationSongsOnFileSchema,
+  ApiReminderEmailsSchema,
   ApiRunSchema,
   ApiSessionDetailSchema,
   ApiSessionListItemSchema,
@@ -69,6 +70,7 @@ import {
   addEventRegistrationBodySchema,
   patchEventRegistrationBodySchema,
   putEventRegistrationsBodySchema,
+  sendReminderEmailsBodySchema,
   addDjSongBodySchema,
   importDjSongsBodySchema,
   parseDjSongsBodySchema,
@@ -866,6 +868,17 @@ export const endpoints = {
       id: "admin.registrationSongsOnFile", method: "GET", access: "admin",
       path: (p) => `/v1/admin/events/${encodeURIComponent(p.eventId)}/registrations/songs-on-file`,
       response: z.array(ApiRegistrationSongsOnFileSchema),
+    }),
+    /** Email the confirmed entries' dancers to submit the song they likely have on file (admin only). */
+    sendReminderEmails: endpoint<
+      { eventId: string },
+      z.input<typeof sendReminderEmailsBodySchema>,
+      z.infer<typeof ApiReminderEmailsSchema>
+    >({
+      id: "admin.sendReminderEmails", method: "POST", access: "admin",
+      path: (p) => `/v1/admin/events/${encodeURIComponent(p.eventId)}/registrations/reminder-emails`,
+      request: sendReminderEmailsBodySchema,
+      response: ApiReminderEmailsSchema,
     }),
     importEventRegistrations: endpoint<
       { eventId: string },

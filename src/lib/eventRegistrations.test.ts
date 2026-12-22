@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ApiAdminEventSongSubmission, ApiEventRegistration, ApiSongOnFile } from "@/schemas";
+import type {
+  ApiAdminEventSongSubmission,
+  ApiEventRegistration,
+  ApiRegistrationSongsOnFile,
+  ApiSongOnFile,
+} from "@/schemas";
 import { TEST_DIVISIONS } from "@/test/divisions";
 import {
   divisionForRegistration,
@@ -11,6 +16,7 @@ import {
   reconcileRegistrations,
   PROAM_EITHER,
   registrationLines,
+  reminderRecipients,
   nameCloseness,
   unregisteredEntryCount,
 } from "./eventRegistrations";
@@ -27,6 +33,20 @@ const onFileSong = (over: Partial<ApiSongOnFile>): ApiSongOnFile => ({
   added_at: 1,
   same_division: true,
   submitted_this_season: [],
+  ...over,
+});
+
+/** An entry's songs on file, its best one's owner due a reminder. */
+const songsFor = (
+  registration_id: string,
+  candidates: ApiSongOnFile[],
+  over: Partial<ApiRegistrationSongsOnFile> = {}
+): ApiRegistrationSongsOnFile => ({
+  registration_id,
+  candidates,
+  recipient: { name: "Cara Smith", email: "cara@example.com" },
+  reminded_at: null,
+  reminder_due: true,
   ...over,
 });
 
@@ -399,9 +419,9 @@ describe("missingByDivision", () => {
     const song = onFileSong({});
     // "a" has music in: the API's stale answer for it is dropped.
     const onFile = likelyOnFile(rows, [
-      { registration_id: "a", candidates: [song] },
-      { registration_id: "c", candidates: [song] },
-      { registration_id: "g", candidates: [] },
+      songsFor("a", [song]),
+      songsFor("c", [song]),
+      songsFor("g", []),
     ]);
     expect([...onFile.keys()]).toEqual(["c"]);
     const counts = missingByDivision(rows, onFile);
@@ -419,11 +439,44 @@ describe("missingByDivision", () => {
     const { rows } = reconcileRegistrations(entries, [sub("Kara Smith & Dan Brown", "Classic")], TEST_DIVISIONS, false);
     const song = onFileSong({});
     const onFile = likelyOnFile(rows, [
-      { registration_id: "c", candidates: [song] },
-      { registration_id: "e", candidates: [song] },
+      songsFor("c", [song]),
+      songsFor("e", [song]),
     ]);
     // Cara is a possible match, Eve and Gina missing; Cara and Eve likely on file.
     expect(missingByDivision(rows, onFile).get("Classic")).toEqual({ missing: 1, possible: 1, onFile: 2 });
+  });
+});
+
+describe("reminderRecipients", () => {
+  const entries = [
+    entry({ id: "a", division: "Classic", dancer_1: "Ada Lovelace", dancer_2: "Bob Jones" }),
+    entry({ id: "c", division: "Classic", dancer_1: "Cara Smith", dancer_2: "Dan Brown" }),
+    entry({ id: "e", division: "Classic", dancer_1: "Eve Adams", dancer_2: "Fred Black" }),
+    entry({ id: "m", division: "Masters", dancer_1: "Cara Smith", dancer_2: "Dan Brown" }),
+  ];
+  const { rows } = reconcileRegistrations(entries, [sub("Ada Lovelace & Bob Jones", "Classic")], TEST_DIVISIONS, false);
+  const song = onFileSong({});
+
+  it("writes to each person once, about all their entries, and to nobody with music in", () => {
+    const people = reminderRecipients(rows, [
+      songsFor("a", [song], { recipient: { name: "Ada Lovelace", email: "ada@example.com" } }),
+      songsFor("c", [song]),
+      songsFor("e", [song], { recipient: { name: "", email: "eve@example.com" } }),
+      songsFor("m", [song]),
+    ]);
+    expect(people.map((p) => [p.email, p.entries.map((r) => r.entry.id)])).toEqual([
+      ["cara@example.com", ["c", "m"]],
+      ["eve@example.com", ["e"]],
+    ]);
+  });
+
+  it("leaves out an entry not due, or with nobody to email", () => {
+    expect(
+      reminderRecipients(rows, [
+        songsFor("c", [song], { reminded_at: 1, reminder_due: false }),
+        songsFor("e", [song], { recipient: null, reminder_due: false }),
+      ])
+    ).toEqual([]);
   });
 });
 

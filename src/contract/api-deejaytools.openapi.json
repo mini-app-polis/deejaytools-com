@@ -10205,6 +10205,127 @@
         }
       }
     },
+    "/v1/admin/events/{id}/registrations/reminder-emails": {
+      "post": {
+        "tags": [
+          "admin-event-registrations"
+        ],
+        "summary": "Email dancers who likely have a song on file to submit it",
+        "description": "Emails the owner of the best candidate song of each entry in registration_ids, one email a person, naming the event and their entries and linking to submitting a song. Only entries that GET /v1/admin/events/{id}/registrations/songs-on-file answers with reminder_due true are emailed about; any other id is ignored. All the emails are accepted or none is. Requires deejaytools.registrations.write (admin only).",
+        "operationId": "send_reminder_emails_v1_admin_events__id__registrations_reminder_emails_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderEmailsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email is not set up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Brevo did not take them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderEmailsBody"
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/registration-reminders": {
       "get": {
         "tags": [
@@ -17773,12 +17894,41 @@
             "type": "array",
             "title": "Candidates",
             "description": "Best first: strong before possible, then same division, then the event's season year, then submitted elsewhere this season. At most 5."
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReminderRecipient"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner of the best candidate, whom a reminder email goes to; null when their account has no email."
+          },
+          "reminded_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminded At",
+            "description": "When it was last emailed about, epoch ms; null: never."
+          },
+          "reminder_due": {
+            "type": "boolean",
+            "title": "Reminder Due",
+            "description": "Whether a reminder email can be sent now: there is a recipient, and none was sent in the last 24 hours."
           }
         },
         "type": "object",
         "required": [
           "registration_id",
-          "candidates"
+          "candidates",
+          "reminder_due"
         ],
         "title": "RegistrationSongsData",
         "description": "One entry with no music in, and the songs on file that look like its."
@@ -17805,6 +17955,67 @@
         ],
         "title": "RegistrationSongsResponse",
         "description": "The entries that likely have a song on file, in list order."
+      },
+      "ReminderEmailsData": {
+        "properties": {
+          "emailed": {
+            "type": "integer",
+            "title": "Emailed",
+            "description": "People emailed, one email each."
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries",
+            "description": "Entries those emails were about."
+          }
+        },
+        "type": "object",
+        "required": [
+          "emailed",
+          "entries"
+        ],
+        "title": "ReminderEmailsData",
+        "description": "What a send did."
+      },
+      "ReminderEmailsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReminderEmailsData",
+            "description": "The counts."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "ReminderEmailsResponse",
+        "description": "A send's counts."
+      },
+      "ReminderRecipient": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Their name; empty when none is on file."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Their account's email."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "ReminderRecipient",
+        "description": "Who a reminder about an entry is emailed to."
       },
       "RemovedData": {
         "properties": {
@@ -22664,6 +22875,26 @@
           "division"
         ],
         "title": "MoveSubmissionBody",
+        "type": "object"
+      },
+      "ReminderEmailsBody": {
+        "description": "Body of ``POST /v1/admin/events/{id}/registrations/reminder-emails``.",
+        "properties": {
+          "registration_ids": {
+            "description": "The entries to email about, as the admin confirmed them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Registration Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "registration_ids"
+        ],
+        "title": "ReminderEmailsBody",
         "type": "object"
       },
       "CreateCheckinBody": {

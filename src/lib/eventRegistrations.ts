@@ -489,6 +489,33 @@ export function likelyOnFile(
   return out;
 }
 
+/** One person a reminder email would go to, with the entries it is about. */
+export type ReminderRecipient = { name: string; email: string; entries: ReconciledRegistration[] };
+
+/**
+ * Who a send of reminder emails writes to: the owners of the songs on file
+ * of the entries likely on file (`likelyOnFile`), one each however many
+ * entries they have, in list order. An entry not due (emailed about in the
+ * last 24 hours, or nobody to email) is left out, as the API leaves it out.
+ */
+export function reminderRecipients(
+  rows: readonly ReconciledRegistration[],
+  songsOnFile: readonly ApiRegistrationSongsOnFile[]
+): ReminderRecipient[] {
+  const likely = likelyOnFile(rows, songsOnFile);
+  const byEntry = new Map(songsOnFile.map((r) => [r.registration_id, r]));
+  const people = new Map<string, ReminderRecipient>();
+  for (const row of rows) {
+    const found = likely.has(row.entry.id) ? byEntry.get(row.entry.id) : undefined;
+    if (!found?.recipient || !found.reminder_due) continue;
+    const { name, email } = found.recipient;
+    const person = people.get(email) ?? { name, email, entries: [] };
+    person.entries.push(row);
+    people.set(email, person);
+  }
+  return [...people.values()];
+}
+
 /** How many of a division's registered entries still have music to come. */
 export type MissingCount = {
   /**
