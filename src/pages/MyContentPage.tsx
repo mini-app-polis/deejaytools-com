@@ -1,5 +1,6 @@
 import type { ApiEventSongSubmission, ApiListedEventSongSubmission } from "@/schemas";
 import { ROUND_SPLIT_DIVISION, isOpenEvent } from "@/schemas";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { missingClassicRounds, roundDisplayLabel } from "@/lib/submissionRounds";
 import { ownSongLabel, songPieces } from "@/lib/songLabel";
 import { useEffect, useMemo, useState } from "react";
@@ -286,7 +287,7 @@ export default function MyContentPage() {
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div className="min-w-0">
                         <p className="font-medium">{event.name}</p>
-                        <p className="text-xs text-muted-foreground">{event.start_date}</p>
+                        <p className="text-xs text-muted-foreground">{formatEventDateRange(event.start_date, event.end_date)}</p>
                       </div>
                       {eventStatusBadge(event.status)}
                     </div>

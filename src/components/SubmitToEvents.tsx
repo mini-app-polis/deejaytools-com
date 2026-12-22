@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { useReplaceConfirm } from "@/hooks/useReplaceConfirm";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { ownSongLabel, songLabel } from "@/lib/songLabel";
 import {
   SUBMISSION_ROUND_OPTIONS,
@@ -220,7 +221,7 @@ function EventSubmitRow({ event, songId, song }: { event: ApiEvent; songId: stri
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <span className="font-medium">{event.name}</span>{" "}
-          <span className="text-muted-foreground">· {event.start_date}</span>
+          <span className="text-muted-foreground">· {formatEventDateRange(event.start_date, event.end_date)}</span>
         </span>
         {!asking && (
           <Button type="button" size="sm" disabled={loading || !!error || busy} onClick={start}>

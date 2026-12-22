@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { useEventSlugs } from "@/hooks/useEventSlugs";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { EVENT_ROLE_LABELS, eventPortalPath, isStaffOn, portalRolesOn } from "@/lib/eventRoles";
 import {
   likelyOnFile,
@@ -147,9 +148,7 @@ export default function EventDetailPage() {
               {event.name}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {event.start_date === event.end_date
-                ? event.start_date
-                : `${event.start_date} – ${event.end_date}`}
+              {formatEventDateRange(event.start_date, event.end_date)}
             </p>
           </div>
           <div className="flex items-center gap-2">

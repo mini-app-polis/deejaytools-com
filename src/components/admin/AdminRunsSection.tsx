@@ -4,6 +4,7 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
 import { formatTime } from "@/components/admin/adminShared";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -217,7 +218,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                       )}
                     >
                       <p className="font-medium text-sm line-clamp-2">{ev.name}</p>
-                      <p className="text-xs text-muted-foreground">{ev.start_date}</p>
+                      <p className="text-xs text-muted-foreground">{formatEventDateRange(ev.start_date, ev.end_date)}</p>
                     </button>
                   );
                 })}

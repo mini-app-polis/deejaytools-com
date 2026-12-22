@@ -42,6 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatEventDateRange } from "@/lib/eventDates";
 import {
   SUBMISSION_ROUND_OPTIONS,
   choiceDivisionLabel,
@@ -288,7 +289,7 @@ function EventSubmissionForm({ eventId }: { eventId: string }) {
   return (
     <div className="space-y-6">
       {replaceDialog}
-      <PageHeader title={event.name} subtitle={event.start_date} />
+      <PageHeader title={event.name} subtitle={formatEventDateRange(event.start_date, event.end_date)} />
 
       <Card>
         <CardHeader>

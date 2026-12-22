@@ -9,6 +9,7 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointMutation, useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
 import { CLICKABLE_ROW_CLASS, ROW_LINK_CLASS } from "@/lib/clickable";
+import { formatEventDate } from "@/lib/eventDates";
 import { eventPagePath, eventSlugs } from "@/lib/eventSlug";
 import { toastFirstError } from "@/lib/formErrors";
 import { seasonYearFromDateString } from "@/lib/seasonYear";
@@ -224,10 +225,10 @@ export default function AdminEventsSection({ open }: { open: boolean }) {
         </Link>
       </TableCell>
       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-        {ev.start_date}
+        {formatEventDate(ev.start_date)}
       </TableCell>
       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-        {ev.end_date}
+        {formatEventDate(ev.end_date)}
       </TableCell>
       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
         {ev.season_year}
