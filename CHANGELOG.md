@@ -1,3 +1,9 @@
+# [2.93.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.92.0...v2.93.0) (2026-12-22)
+
+### Features
+
+* **events:** show event dates in one friendly format everywhere ([0aac893](https://github.com/mini-app-polis/deejaytools-com/commit/0aac893b40a55b29cbf88875d4cc05de43b11e6f))
+
 # [2.92.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.2...v2.92.0) (2026-12-22)
 
 ### Features
