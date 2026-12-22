@@ -1,3 +1,9 @@
+# [2.92.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.2...v2.92.0) (2026-12-22)
+
+### Features
+
+* **registrations:** send reminders to dancers likely on file ([c32f2d0](https://github.com/mini-app-polis/deejaytools-com/commit/c32f2d00526c78cac0dae119c2ad2e3bc3fed462))
+
 ## [2.91.2](https://github.com/mini-app-polis/deejaytools-com/compare/v2.91.1...v2.91.2) (2026-12-21)
 
 ### Bug Fixes
