@@ -28,9 +28,11 @@ import {
   reconcileRegistrations,
   registrationLines,
   registrationName,
+  reminderRecipients,
   sameLabel,
   type ReconciledRegistration,
   type RegistrationStatus,
+  type ReminderRecipient,
 } from "@/lib/eventRegistrations";
 import { REGISTRATION_EDITOR_ROLES } from "@/lib/eventRoles";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
@@ -109,7 +111,8 @@ function submissionLine(s: ApiAdminEventSongSubmission, roundsSplit: boolean): s
  * `showSongsOnFile` (the admin page only, never a staff portal or an admin
  * viewing as a staff role) marks entries with no music in that look like
  * they have a song in deejaytools already, with the candidate songs: a song
- * someone has not submitted is theirs, not the event's.
+ * someone has not submitted is theirs, not the event's. There the admin can
+ * also email those dancers to submit it, once they have seen who gets one.
  */
 export default function RegistrationsPanel({
   event,
@@ -145,9 +148,18 @@ export default function RegistrationsPanel({
     () => likelyOnFile(reconciled?.rows ?? [], showSongsOnFile ? (songsOnFileQuery.data ?? []) : []),
     [reconciled, showSongsOnFile, songsOnFileQuery.data]
   );
+  const reminders = useMemo(
+    () => reminderRecipients(reconciled?.rows ?? [], showSongsOnFile ? (songsOnFileQuery.data ?? []) : []),
+    [reconciled, showSongsOnFile, songsOnFileQuery.data]
+  );
+  const remindedAt = useMemo(
+    () => new Map((songsOnFileQuery.data ?? []).map((r) => [r.registration_id, r.reminded_at])),
+    [songsOnFileQuery.data]
+  );
 
   const [filter, setFilter] = useState<Filter>("attention");
   const [importing, setImporting] = useState(false);
+  const [reminding, setReminding] = useState(false);
   const [editing, setEditing] = useState<ReconciledRegistration | null>(null);
 
   const counts = useMemo(() => {
@@ -271,6 +283,11 @@ export default function RegistrationsPanel({
             <Button variant="outline" size="sm" disabled={visible.length === 0} onClick={() => void copyVisible()}>
               Copy shown
             </Button>
+            {songsOnFile.size > 0 && event.status !== "completed" && (
+              <Button variant="outline" size="sm" disabled={reminders.length === 0} onClick={() => setReminding(true)}>
+                {reminders.length > 0 ? `Send reminders (${reminders.length})` : "No reminders to send"}
+              </Button>
+            )}
           </div>
 
           {(filter === "attention" || filter === "all") && reconciled.unregistered.length > 0 && (
@@ -306,6 +323,7 @@ export default function RegistrationsPanel({
                 </h3>
                 {g.rows.map((r) => {
                   const onFile = songsOnFile.get(r.entry.id) ?? [];
+                  const reminded = onFile.length > 0 ? remindedAt.get(r.entry.id) : null;
                   return (
                   <div
                     key={r.entry.id}
@@ -330,6 +348,11 @@ export default function RegistrationsPanel({
                             <li key={s.song_id}>{songOnFileLine(s)}</li>
                           ))}
                         </ul>
+                      )}
+                      {reminded && (
+                        <p className="text-xs text-muted-foreground">
+                          Reminder emailed {new Date(reminded).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                        </p>
                       )}
                       {r.matches.map((s) => (
                         <p key={s.id} className="text-muted-foreground break-all">
@@ -384,6 +407,7 @@ export default function RegistrationsPanel({
           onClose={() => setImporting(false)}
         />
       )}
+      {reminding && <RemindersDialog event={event} recipients={reminders} onClose={() => setReminding(false)} />}
       {editing && submissions && (
         <EditDialog
           eventId={event.id}
@@ -394,6 +418,70 @@ export default function RegistrationsPanel({
         />
       )}
     </div>
+  );
+}
+
+/** Who the reminder emails go to, for the admin to confirm before any is sent. */
+function RemindersDialog({
+  event,
+  recipients,
+  onClose,
+}: {
+  event: ApiEvent;
+  recipients: readonly ReminderRecipient[];
+  onClose: () => void;
+}) {
+  const send = useEndpointMutation(endpoints.admin.sendReminderEmails, {
+    invalidates: [endpoints.admin.registrationSongsOnFile],
+  });
+  const n = recipients.length;
+
+  const submit = async () => {
+    try {
+      const { emailed } = await send.mutateAsync({
+        params: { eventId: event.id },
+        body: { registration_ids: recipients.flatMap((p) => p.entries.map((r) => r.entry.id)) },
+      });
+      toast.success(emailed === 0 ? "Nobody was due a reminder" : `Emailed ${emailed} dancer${emailed === 1 ? "" : "s"}`);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send the reminders");
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Send reminders · {event.name}</DialogTitle>
+          <DialogDescription>
+            Each person below gets one email saying no song has been submitted for their entries, with a link to submit
+            one. Anyone reminded in the last 24 hours is left out.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="max-h-[50vh] space-y-2 overflow-y-auto text-sm" aria-label="Recipients">
+          {recipients.map((p) => (
+            <li key={p.email} className="rounded-lg bg-white/[0.06] px-4 py-3">
+              <span className="font-medium">{p.name || p.email}</span>{" "}
+              {p.name && <span className="text-muted-foreground break-all">{p.email}</span>}
+              {p.entries.map((r) => (
+                <span key={r.entry.id} className="block text-xs text-muted-foreground">
+                  {registrationText(r.entry)}
+                </span>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={n === 0 || send.isPending} onClick={() => void submit()}>
+            {send.isPending ? "Sending…" : `Send ${n} email${n === 1 ? "" : "s"}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -2125,9 +2125,9 @@ describe("AdminPage — Registrations section", () => {
         fx.adminEventSongSubmission({ id: "s1", event_id: "open", division: "Classic", partnership_label: "Ada Lovelace & Bob Jones" }),
       ],
       "/v1/admin/events/open/registrations/songs-on-file": [
-        { registration_id: "r2", candidates: [onFile({}), onFile({ song_id: "song-2", match: "possible", song_label: "Cy Dee & Eve Ef Classic", submitted_this_season: [] })] },
+        { registration_id: "r2", candidates: [onFile({}), onFile({ song_id: "song-2", match: "possible", song_label: "Cy Dee & Eve Ef Classic", submitted_this_season: [] })], recipient: null, reminded_at: null, reminder_due: false },
         // Ada & Bob have music in: a stale answer for them is not shown.
-        { registration_id: "r1", candidates: [onFile({ song_id: "song-3", song_label: "Ada Old Song" })] },
+        { registration_id: "r1", candidates: [onFile({ song_id: "song-3", song_label: "Ada Old Song" })], recipient: null, reminded_at: null, reminder_due: false },
       ],
     });
     renderPage("/admin/registrations");
@@ -2154,7 +2154,7 @@ describe("AdminPage — Registrations section", () => {
         reg({ id: "r2", position: 1, dancer_1: "Cy Dee", dancer_2: "Eve Eff" }),
       ],
       "/v1/events/open/song-submissions": [],
-      "/v1/admin/events/open/registrations/songs-on-file": [{ registration_id: "r2", candidates: [onFile] }],
+      "/v1/admin/events/open/registrations/songs-on-file": [{ registration_id: "r2", candidates: [onFile], recipient: null, reminded_at: null, reminder_due: false }],
     });
     renderPage("/admin/registrations");
 
@@ -2163,6 +2163,79 @@ describe("AdminPage — Registrations section", () => {
     await userEvent.setup().click(await screen.findByRole("radio", { name: "Likely on file (1)" }));
     expect(screen.getByText("Cy Dee & Eve Eff")).toBeInTheDocument();
     expect(screen.queryByText("Gina White & Hank Green")).not.toBeInTheDocument();
+  });
+
+  describe("reminder emails", () => {
+    const SONGS_ON_FILE = "/v1/admin/events/open/registrations/songs-on-file";
+    const candidates = [{
+      song_id: "song-1", match: "strong", song_label: "Cy Dee & Eve Eff Classic 2026", partnership_label: "Cy Dee & Eve Eff",
+      division: "Classic", season_year: "2026", added_at: 1, same_division: true, submitted_this_season: [],
+    }];
+    const cy = { name: "Cy Dee", email: "cy@example.com" };
+    const mockList = (onFile: Record<string, unknown>[], event = OPEN) =>
+      routeGets({
+        "/v1/events": [event],
+        "/v1/divisions": divisions,
+        "/v1/events/open/registrations": [
+          reg({ id: "r1", dancer_1: "Gina White", dancer_2: "Hank Green" }),
+          reg({ id: "r2", position: 1, dancer_1: "Cy Dee", dancer_2: "Eve Eff" }),
+          reg({ id: "r3", position: 2, division: "Masters", dancer_1: "Cy Dee", dancer_2: "Eve Eff" }),
+        ],
+        "/v1/events/open/song-submissions": [],
+        [SONGS_ON_FILE]: onFile,
+      });
+
+    it("shows who gets one, sends only once confirmed, then shows when", async () => {
+      const user = userEvent.setup();
+      const due = { candidates, recipient: cy, reminded_at: null, reminder_due: true };
+      mockList([{ registration_id: "r2", ...due }, { registration_id: "r3", ...due }]);
+      renderPage("/admin/registrations");
+
+      await user.click(await screen.findByRole("button", { name: "Send reminders (1)" }));
+      const dialog = await screen.findByRole("dialog", { name: "Send reminders · The Open 2026" });
+      const [person, ...others] = within(dialog).getAllByRole("listitem");
+      expect(others).toEqual([]);
+      expect(person).toHaveTextContent("cy@example.com");
+      expect(person).toHaveTextContent("Cy Dee & Eve Eff (Classic (NASDE))");
+      expect(person).toHaveTextContent("Cy Dee & Eve Eff (Masters)");
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(apiPost).not.toHaveBeenCalled();
+
+      apiPost.mockResolvedValue({ emailed: 1, entries: 2 });
+      const sent = { ...due, reminded_at: Date.UTC(2026, 10, 1, 18), reminder_due: false };
+      await user.click(screen.getByRole("button", { name: "Send reminders (1)" }));
+      mockList([{ registration_id: "r2", ...sent }, { registration_id: "r3", ...sent }]);
+      await user.click(await screen.findByRole("button", { name: "Send 1 email" }));
+      await waitFor(() =>
+        expect(apiPost).toHaveBeenCalledWith("/v1/admin/events/open/registrations/reminder-emails", {
+          registration_ids: ["r2", "r3"],
+        })
+      );
+      expect(await screen.findAllByText(/^Reminder emailed .*2026/)).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "No reminders to send" })).toBeDisabled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("keeps the dialog open when they could not be sent", async () => {
+      const user = userEvent.setup();
+      mockList([{ registration_id: "r2", candidates, recipient: cy, reminded_at: null, reminder_due: true }]);
+      renderPage("/admin/registrations");
+      await user.click(await screen.findByRole("button", { name: "Send reminders (1)" }));
+      apiPost.mockRejectedValue(new Error("The emails could not be sent. Nobody was emailed."));
+      await user.click(await screen.findByRole("button", { name: "Send 1 email" }));
+      await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1));
+      expect(await screen.findByRole("button", { name: "Send 1 email" })).toBeEnabled();
+    });
+
+    it("offers none for an event that is over", async () => {
+      mockList(
+        [{ registration_id: "r2", candidates, recipient: cy, reminded_at: null, reminder_due: true }],
+        fx.event({ ...OPEN, status: "completed" })
+      );
+      renderPage("/admin/registrations");
+      expect(await screen.findByText("Likely has music on file")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /reminders/i })).not.toBeInTheDocument();
+    });
   });
 
   it("imports a pasted list for the event", async () => {

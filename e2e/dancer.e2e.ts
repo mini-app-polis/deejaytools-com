@@ -16,8 +16,8 @@ import {
 } from "./fixtures";
 
 /**
- * A dancer's floor trial day, through the screens they use, in four tests
- * that each set up their own events:
+ * A dancer's floor trial day, through the screens they use, in tests that
+ * each set up their own events:
  *
  * - upload a song on Add Song (the event's page asking for one until then),
  *   wait for its audio check, enter it in the event with one click from the
@@ -33,7 +33,9 @@ import {
  *   again, see their place in line there and on the public queue, then
  *   withdraw from My Content and see the entry gone;
  * - check the song's audio again from My Content, reach the event's
- *   submission page from there, and take the song back out.
+ *   submission page from there, and take the song back out;
+ * - as the admin the test user also is, email the dancer to submit a song
+ *   likely on file: the run's one real send of a reminder.
  *
  * Only what an organizer would have done beforehand is set up through the
  * API as the test user (an admin): the events, their sessions, and a partner
@@ -686,4 +688,32 @@ test("a dancer checks a song's audio again on My Content, opens the event's subm
     const left = await api.call<unknown[]>("GET", submissionsOf(eventId));
     expect(left).toEqual([]);
   });
+});
+
+test("an admin emails a dancer whose song is likely on file to submit it", async ({ page }) => {
+  // The dancer is the test user, so the one email goes to the suite's own address.
+  const { email, firstName, lastName } = api.session.user;
+  const name = `${OPEN_PREFIX} Reminders ${RUN_ID}`;
+  const eventId = await createOpenEvent(name);
+  await api.call("PUT", `/v1/admin/events/${eventId}/registrations`, {
+    entries: [
+      { division: DIVISION, dancer_1: `${firstName} ${lastName}`, dancer_2: `${PARTNER_FIRST} ${PARTNER_LAST}` },
+      { division: DIVISION, dancer_1: "Nothing Onfile", dancer_2: "Nobody Either" },
+    ],
+  });
+  await signIn(page, email);
+  await page.goto("/admin/registrations");
+  await page.getByRole("combobox", { name: "Event", exact: true }).click();
+  await page.getByRole("option", { name }).click();
+  await expect(page.getByText("Likely has music on file")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Send reminders (1)", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Send reminders/ });
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await expect(dialog.getByRole("listitem")).toContainText(email);
+  await dialog.getByRole("button", { name: "Send 1 email", exact: true }).click();
+
+  await expect(page.getByText("Emailed 1 dancer", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Reminder emailed /)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "No reminders to send", exact: true })).toBeDisabled();
 });

@@ -699,9 +699,9 @@ describe("EventDetailPage — missing music counts", () => {
       }
       if (path === SONGS_ON_FILE) {
         return Promise.resolve([
-          { registration_id: "Classic:Pat Long", candidates: [songOnFile("Pat Long & Sam Short")] },
+          { registration_id: "Classic:Pat Long", candidates: [songOnFile("Pat Long & Sam Short")], recipient: null, reminded_at: null, reminder_due: false },
           // Alex & Jo have music in: a stale answer for them is not shown.
-          { registration_id: "Classic:Alex Kim", candidates: [songOnFile("Alex Kim & Jo Ruiz")] },
+          { registration_id: "Classic:Alex Kim", candidates: [songOnFile("Alex Kim & Jo Ruiz")], recipient: null, reminded_at: null, reminder_due: false },
         ]);
       }
       return Promise.resolve([]);

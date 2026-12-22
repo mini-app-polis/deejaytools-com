@@ -1295,6 +1295,14 @@ describe("contract", () => {
     // Songs on file for entries with no music in: read only, whatever it finds.
     const onFile = await ledger.hit(endpoints.admin.registrationSongsOnFile, { params: { eventId } });
     expect(onFile.every((r) => r.candidates.length > 0)).toBe(true);
+    // Reminder emails about an entry marked handled: never due, so nobody is
+    // written to. The one real send is the end-to-end suite's.
+    expect(
+      await ledger.hit(endpoints.admin.sendReminderEmails, {
+        params: { eventId },
+        body: { registration_ids: [imported[0].id] },
+      })
+    ).toEqual({ emailed: 0, entries: 0 });
     // The admin's own reminders, whatever they find, then "Not me" on an
     // entry (it goes with the entry when the suite's event is deleted).
     const reminders = await ledger.hit(endpoints.registrationReminders.list);

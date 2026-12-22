@@ -1017,8 +1017,22 @@ export type ApiSongOnFile = z.infer<typeof ApiSongOnFileSchema>;
 export const ApiRegistrationSongsOnFileSchema = z.object({
   registration_id: z.string(),
   candidates: z.array(ApiSongOnFileSchema),
+  /** Whom a reminder email goes to: the best candidate's owner; null when their account has no email. */
+  recipient: z.object({ name: z.string(), email: z.string() }).nullable(),
+  /** When it was last emailed about, epoch ms; null: never. */
+  reminded_at: z.number().nullable(),
+  /** Whether a reminder can be sent now: a recipient, and none sent in the last 24 hours. */
+  reminder_due: z.boolean(),
 });
 export type ApiRegistrationSongsOnFile = z.infer<typeof ApiRegistrationSongsOnFileSchema>;
+
+/** POST /v1/admin/events/:id/registrations/reminder-emails: the entries the admin confirmed. */
+export const sendReminderEmailsBodySchema = z.object({
+  registration_ids: z.array(z.string().trim().min(1).max(64)).min(1).max(1000),
+});
+
+/** What a send did: people emailed, one email each, and the entries it was about. */
+export const ApiReminderEmailsSchema = z.object({ emailed: z.number(), entries: z.number() });
 
 /**
  * GET /v1/registration-reminders: one of the caller's own entries on an
