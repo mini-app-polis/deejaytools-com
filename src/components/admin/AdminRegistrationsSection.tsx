@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
-import { defaultEventId } from "@/lib/eventDates";
+import { defaultEventId, formatEventDateRange } from "@/lib/eventDates";
 import type { ApiEvent } from "@/schemas";
 
 const NO_EVENTS: readonly ApiEvent[] = [];
@@ -42,7 +42,7 @@ export default function AdminRegistrationsSection({ open }: { open: boolean }) {
               .sort((a, b) => b.start_date.localeCompare(a.start_date))
               .map((e) => (
                 <SelectItem key={e.id} value={e.id}>
-                  {e.name} · {e.start_date}
+                  {e.name} · {formatEventDateRange(e.start_date, e.end_date)}
                 </SelectItem>
               ))}
           </SelectContent>

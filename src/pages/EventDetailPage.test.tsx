@@ -173,7 +173,7 @@ describe("EventDetailPage", () => {
     });
     renderPage();
 
-    await waitFor(() => expect(screen.getByText("2026-06-15")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Jun 15, 2026")).toBeInTheDocument());
     expect(screen.queryByText(/–/)).not.toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe("EventDetailPage", () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByText("2026-06-01 – 2026-06-05")).toBeInTheDocument()
+      expect(screen.getByText("Jun 1–5, 2026")).toBeInTheDocument()
     );
   });
 
@@ -1056,7 +1056,7 @@ describe("EventDetailPage — layout", () => {
     expect(bar.className).toContain("sticky");
     expect(bar.style.top).toBe("var(--app-header-height, 3.5rem)");
     expect(within(bar).getByRole("heading", { level: 1, name: "Swing Fling" })).toBeInTheDocument();
-    expect(within(bar).getByText("2026-06-01 – 2026-06-05")).toBeInTheDocument();
+    expect(within(bar).getByText("Jun 1–5, 2026")).toBeInTheDocument();
     expect(within(bar).getByText("active")).toBeInTheDocument();
   });
 

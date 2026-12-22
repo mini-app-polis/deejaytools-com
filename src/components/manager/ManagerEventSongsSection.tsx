@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { cn } from "@/lib/utils";
 
@@ -129,7 +130,7 @@ export default function ManagerEventSongsSection({ open }: { open: boolean }) {
                       )}
                     >
                       <p className="font-medium text-sm line-clamp-2">{ev.name}</p>
-                      <p className="text-xs text-muted-foreground">{ev.start_date}</p>
+                      <p className="text-xs text-muted-foreground">{formatEventDateRange(ev.start_date, ev.end_date)}</p>
                     </button>
                   );
                 })}

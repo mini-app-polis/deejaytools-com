@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { formatEventDateRange } from "@/lib/eventDates";
 import { isOpenForSubmissions } from "@/lib/eventSubmission";
 import {
   Select,
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 const NO_ROWS: readonly never[] = [];
 
 function eventOptionLabel(e: ApiEvent): string {
-  return `${e.name} · ${e.start_date}`;
+  return `${e.name} · ${formatEventDateRange(e.start_date, e.end_date)}`;
 }
 
 /**

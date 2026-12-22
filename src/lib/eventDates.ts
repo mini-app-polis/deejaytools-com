@@ -11,8 +11,8 @@ import type { ApiEvent } from "@/schemas";
  * transition can push the value onto a neighbouring day.
  */
 
-const MONTH_DAY = { month: "long", day: "numeric" } as const;
-const MONTH_DAY_YEAR = { month: "long", day: "numeric", year: "numeric" } as const;
+const MONTH_DAY = { month: "short", day: "numeric" } as const;
+const MONTH_DAY_YEAR = { month: "short", day: "numeric", year: "numeric" } as const;
 const DAY_ONLY = { day: "numeric" } as const;
 
 /** Parse "YYYY-MM-DD" to local noon on that calendar day. Null if malformed. */
@@ -25,12 +25,12 @@ export function parseCalendarDate(value: string): Date | null {
 }
 
 /**
- * Human date range for an event card.
+ * An event's dates, as every page shows them and as the API's emails say them.
  *
- *   one day          → "June 15, 2026"
- *   within a month   → "July 1 – 5, 2026"
- *   within a year    → "August 24 – October 2, 2026"
- *   across years     → "December 30, 2026 – January 2, 2027"
+ *   one day          → "Jun 15, 2026"
+ *   within a month   → "Jul 1–5, 2026"
+ *   within a year    → "Aug 24 – Oct 2, 2026"
+ *   across years     → "Dec 30, 2026 – Jan 2, 2027"
  *
  * Falls back to the raw strings if either date is malformed — the API contract
  * is YYYY-MM-DD, but a listing should degrade to something readable rather
@@ -55,12 +55,17 @@ export function formatEventDateRange(startDate: string, endDate: string): string
   }
 
   // Same year: the year is stated once, at the end. Within one month the month
-  // is stated once too ("July 1 – 5" rather than "July 1 – July 5").
+  // is stated once too ("Jul 1–5" rather than "Jul 1 – Jul 5").
   const endPart =
     start.getMonth() === end.getMonth()
-      ? end.toLocaleDateString(undefined, DAY_ONLY)
-      : end.toLocaleDateString(undefined, MONTH_DAY);
-  return `${start.toLocaleDateString(undefined, MONTH_DAY)} – ${endPart}, ${start.getFullYear()}`;
+      ? `–${end.toLocaleDateString(undefined, DAY_ONLY)}`
+      : ` – ${end.toLocaleDateString(undefined, MONTH_DAY)}`;
+  return `${start.toLocaleDateString(undefined, MONTH_DAY)}${endPart}, ${start.getFullYear()}`;
+}
+
+/** One of an event's dates on its own: "Jun 15, 2026". */
+export function formatEventDate(date: string): string {
+  return formatEventDateRange(date, date);
 }
 
 /** The event to open on: the soonest one not yet over, else the latest; "" when there are none. */
