@@ -851,6 +851,67 @@ export const createTeamBodySchema = z.object({
   identifier: teamIdentifierSchema,
 });
 
+// ---------------------------------------------------------------------------
+// Developer access (api-deejaytools ADR-0021): a platform someone else runs,
+// reading event information with keys its owner makes on their account.
+// ---------------------------------------------------------------------------
+
+/** The longest web address a platform may give. */
+export const PLATFORM_URL_MAX = 500;
+
+/** What an account asked for, and where that stands. */
+export const ApiDeveloperAccessSchema = z.object({
+  platform_name: z.string(),
+  platform_url: z.string(),
+  purpose: z.string(),
+  status: z.enum(["requested", "approved", "declined", "withdrawn"]),
+  requested_at: z.number(),
+  decided_at: z.number().nullable(),
+});
+export type ApiDeveloperAccess = z.infer<typeof ApiDeveloperAccessSchema>;
+
+/** The same, as an admin sees it: whose it is, and whether its keys are used. */
+export const ApiAdminDeveloperAccessSchema = ApiDeveloperAccessSchema.extend({
+  user_id: z.string(),
+  email: z.string(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  key_count: z.number(),
+  last_used_at: z.number().nullable(),
+});
+export type ApiAdminDeveloperAccess = z.infer<typeof ApiAdminDeveloperAccessSchema>;
+
+/** A developer key as its account sees it: never the key itself. `last_used_at` is to the hour. */
+export const ApiDeveloperKeySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  created_at: z.number(),
+  last_used_at: z.number().nullable(),
+});
+export type ApiDeveloperKey = z.infer<typeof ApiDeveloperKeySchema>;
+
+/** The answer that makes a key, the only one with the key in it. */
+export const ApiNewDeveloperKeySchema = ApiDeveloperKeySchema.extend({ key: z.string() });
+
+function isWebAddress(value: string): boolean {
+  if (!/^https?:\/\/[^\s<>"`\\@]+$/i.test(value)) return false;
+  return URL.canParse(value);
+}
+
+export const requestDeveloperAccessBodySchema = z.object({
+  platform_name: z.string().trim().min(1, "Give your platform's name").max(TEXT_MAX.name),
+  platform_url: z
+    .string()
+    .trim()
+    .max(PLATFORM_URL_MAX)
+    .refine(isWebAddress, "Give a web address starting with https:// or http://"),
+  purpose: z.string().trim().min(1, "Say what it is for").max(TEXT_MAX.note),
+});
+
+export const createDeveloperKeyBodySchema = z.object({
+  label: z.string().trim().min(1, "Give the key a name").max(TEXT_MAX.name),
+});
+
 export const ApiManagedPartnershipSchema = z.object({
   id: z.string(),
   user_id: z.string(),

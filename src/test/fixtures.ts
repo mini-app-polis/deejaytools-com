@@ -1,10 +1,13 @@
 import type { z } from "zod";
 import {
+  ApiAdminDeveloperAccessSchema,
   ApiAdminEventSongSubmissionSchema,
   ApiAdminSongSchema,
   ApiAdminUserSchema,
   ApiAuthMeSchema,
   ApiCheckinCreatedSchema,
+  ApiDeveloperAccessSchema,
+  ApiDeveloperKeySchema,
   ApiEventDivisionEntitiesSchema,
   ApiEventPersonSchema,
   ApiEventPurchaseSchema,
@@ -102,6 +105,18 @@ export const fx = {
     id: "user_1", email: "user@example.com", first_name: null, last_name: null,
     role: "user", created_at: T, song_count: 0, partner_count: 0,
     event_count: 0, managed_partnership_count: 0, team_count: 0, staff_roles: [],
+  }),
+  developerAccess: factory(ApiDeveloperAccessSchema, {
+    platform_name: "Dance Calendar", platform_url: "https://calendar.example", purpose: "Show event dates.",
+    status: "requested", requested_at: T, decided_at: null,
+  }),
+  adminDeveloperAccess: factory(ApiAdminDeveloperAccessSchema, {
+    platform_name: "Dance Calendar", platform_url: "https://calendar.example", purpose: "Show event dates.",
+    status: "requested", requested_at: T, decided_at: null, user_id: "user_1", email: "user@example.com",
+    first_name: null, last_name: null, key_count: 0, last_used_at: null,
+  }),
+  developerKey: factory(ApiDeveloperKeySchema, {
+    id: "0123456789abcdef", label: "Server", created_at: T, last_used_at: null,
   }),
   adminSong: factory(ApiAdminSongSchema, {
     id: "song-1", song_label: "Song", display_name: null, division: null,

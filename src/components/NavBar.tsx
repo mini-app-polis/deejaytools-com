@@ -59,8 +59,8 @@ const managerPage = (s: (typeof MANAGER_SECTIONS)[number]): NavItem => ({
 
 // The Admin bar's topics, the Event staff bar's with an admin's pages: every
 // admin and manager page in Floor Trials, but the site-wide ones (Users,
-// Songs) in a topic of their own.
-const SITE_ADMIN_SECTIONS = ["users", "songs"] as const;
+// Songs, Developers) in a topic of their own.
+const SITE_ADMIN_SECTIONS = ["users", "songs", "developers"] as const;
 const ADMIN_TOPICS: NavTopic[] = [
   {
     key: "floor-trials",

@@ -12831,10 +12831,1243 @@
           }
         }
       }
+    },
+    "/v1/platform/events": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "List events, for a platform",
+        "description": "Every event, newest start date first. Requires a developer key with deejaytools.platform.read.",
+        "operationId": "platform_events_v1_platform_events_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformEventListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid developer key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The platform's access is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the platform's rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/platform/events/{id}": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Get an event, for a platform",
+        "description": "One event. Requires a developer key with deejaytools.platform.read.",
+        "operationId": "platform_event_v1_platform_events__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformEventResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid developer key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The platform's access is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the platform's rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/platform/events/{id}/divisions": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "An event's divisions, for a platform",
+        "description": "The divisions the event runs, by group. Requires a developer key with deejaytools.platform.read.",
+        "operationId": "platform_event_divisions_v1_platform_events__id__divisions_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformDivisionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid developer key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The platform's access is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the platform's rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/platform/events/{id}/sessions": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "An event's floor-trial sessions, for a platform",
+        "description": "The event's floor-trial sessions, first to start first, each with the divisions that can check in to it. Requires a developer key with deejaytools.platform.read.",
+        "operationId": "platform_event_sessions_v1_platform_events__id__sessions_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event id.",
+              "title": "Id"
+            },
+            "description": "Event id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSessionListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid developer key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The platform's access is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the platform's rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/developer-access": {
+      "get": {
+        "tags": [
+          "developer-access"
+        ],
+        "summary": "The caller's developer access",
+        "description": "What the caller asked for and where it stands, or null if they never asked. Requires deejaytools.profile.write.",
+        "operationId": "own_access_v1_developer_access_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "developer-access"
+        ],
+        "summary": "Ask for developer access",
+        "description": "Asks the owner of deejaytools to let the caller's platform in, and tells them on Discord. Again after a request was declined or access withdrawn. Requires deejaytools.profile.write.",
+        "operationId": "ask_v1_developer_access_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request is waiting, or access is on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/developer-access/keys": {
+      "get": {
+        "tags": [
+          "developer-access"
+        ],
+        "summary": "List the caller's developer keys",
+        "description": "The caller's keys, newest first, never the keys themselves. Requires deejaytools.keys.write.",
+        "operationId": "list_keys_v1_developer_access_keys_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "developer-access"
+        ],
+        "summary": "Make a developer key",
+        "description": "Makes a key for the caller's platform, at most two at once. The key is in this answer only. Requires deejaytools.keys.write.",
+        "operationId": "make_key_v1_developer_access_keys_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKeyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller has two keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/developer-access/keys/{id}": {
+      "delete": {
+        "tags": [
+          "developer-access"
+        ],
+        "summary": "Remove a developer key",
+        "description": "Ends one of the caller's keys at once. Requires deejaytools.keys.write.",
+        "operationId": "remove_key_v1_developer_access_keys__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The key id.",
+              "title": "Id"
+            },
+            "description": "The key id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such key of the caller's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/developer-access": {
+      "get": {
+        "tags": [
+          "admin-developer-access"
+        ],
+        "summary": "List developer access",
+        "description": "Every account that has asked for developer access, waiting requests first, then newest request first. Requires deejaytools.users.read.",
+        "operationId": "list_access_v1_admin_developer_access_get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccessListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/developer-access/{user_id}/approve": {
+      "post": {
+        "tags": [
+          "admin-developer-access"
+        ],
+        "summary": "Approve a request for developer access",
+        "description": "Lets the person make keys and their platform read event information, in one transaction. Requires deejaytools.users.write.",
+        "operationId": "approve_v1_admin_developer_access__user_id__approve_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The account's users.id.",
+              "title": "User Id"
+            },
+            "description": "The account's users.id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account never asked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state this decides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/developer-access/{user_id}/decline": {
+      "post": {
+        "tags": [
+          "admin-developer-access"
+        ],
+        "summary": "Decline a request for developer access",
+        "description": "The person may ask again. Requires deejaytools.users.write.",
+        "operationId": "decline_v1_admin_developer_access__user_id__decline_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The account's users.id.",
+              "title": "User Id"
+            },
+            "description": "The account's users.id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account never asked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state this decides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/developer-access/{user_id}/withdraw": {
+      "post": {
+        "tags": [
+          "admin-developer-access"
+        ],
+        "summary": "Withdraw developer access",
+        "description": "Deletes every key of the account, takes the person's developer role and suspends the platform, in one transaction. The rest of the account is left as it is. Requires deejaytools.users.write.",
+        "operationId": "withdraw_v1_admin_developer_access__user_id__withdraw_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The account's users.id.",
+              "title": "User Id"
+            },
+            "description": "The account's users.id."
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account never asked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in the state this decides.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is refused (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccessData": {
+        "properties": {
+          "platform_name": {
+            "type": "string",
+            "title": "Platform Name",
+            "description": "The platform's name."
+          },
+          "platform_url": {
+            "type": "string",
+            "title": "Platform Url",
+            "description": "Its web address."
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose",
+            "description": "What it is for."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "declined",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "description": "requested, approved, declined or withdrawn."
+          },
+          "requested_at": {
+            "type": "integer",
+            "title": "Requested At",
+            "description": "Last asked, epoch ms."
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At",
+            "description": "Last decided, epoch ms; null while a request waits."
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform_name",
+          "platform_url",
+          "purpose",
+          "status",
+          "requested_at",
+          "decided_at"
+        ],
+        "title": "AccessData",
+        "description": "What an account asked for, and where that stands."
+      },
+      "AccessResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AccessData",
+            "description": "The caller's developer access."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AccessResponse",
+        "description": "The caller's developer access."
+      },
       "ActionResponse": {
         "properties": {
           "data": {
@@ -12857,6 +14090,163 @@
         ],
         "title": "ActionResponse",
         "description": "Action confirmation: {'promoted'|'completed'|'rotated'|'moved'|'withdrawn': true}."
+      },
+      "AdminAccessData": {
+        "properties": {
+          "platform_name": {
+            "type": "string",
+            "title": "Platform Name",
+            "description": "The platform's name."
+          },
+          "platform_url": {
+            "type": "string",
+            "title": "Platform Url",
+            "description": "Its web address."
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose",
+            "description": "What it is for."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "declined",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "description": "requested, approved, declined or withdrawn."
+          },
+          "requested_at": {
+            "type": "integer",
+            "title": "Requested At",
+            "description": "Last asked, epoch ms."
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At",
+            "description": "Last decided, epoch ms; null while a request waits."
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id",
+            "description": "The account's users.id."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "The account's email address."
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name",
+            "description": "First name."
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name",
+            "description": "Last name."
+          },
+          "key_count": {
+            "type": "integer",
+            "title": "Key Count",
+            "description": "Live keys."
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "When any live key was last used, epoch ms; null: never."
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform_name",
+          "platform_url",
+          "purpose",
+          "status",
+          "requested_at",
+          "decided_at",
+          "user_id",
+          "email",
+          "first_name",
+          "last_name",
+          "key_count",
+          "last_used_at"
+        ],
+        "title": "AdminAccessData",
+        "description": "An account's developer access, as an admin sees it."
+      },
+      "AdminAccessListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAccessData"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The accounts."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminAccessListResponse",
+        "description": "Every account that has asked, waiting requests first."
+      },
+      "AdminAccessResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAccessData",
+            "description": "The account's access."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "AdminAccessResponse",
+        "description": "One account's developer access."
       },
       "AdminSongData": {
         "properties": {
@@ -15665,6 +17055,69 @@
         "title": "InjectedResponse",
         "description": "Injection created."
       },
+      "KeyData": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The key id, the part that is not secret."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the account calls it."
+          },
+          "created_at": {
+            "type": "integer",
+            "title": "Created At",
+            "description": "Made, epoch ms."
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "Last used, epoch ms, to the hour; null: never."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "KeyData",
+        "description": "A key as its account sees it. Never the key itself."
+      },
+      "KeyListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/KeyData"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The keys."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "KeyListResponse",
+        "description": "The caller's keys, newest first."
+      },
       "LeadingPairData": {
         "properties": {
           "id": {
@@ -16402,6 +17855,71 @@
         "title": "MySongResponse",
         "description": "One entry."
       },
+      "NewKeyData": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The key id, the part that is not secret."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the account calls it."
+          },
+          "created_at": {
+            "type": "integer",
+            "title": "Created At",
+            "description": "Made, epoch ms."
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "Last used, epoch ms, to the hour; null: never."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The key. In this answer only: it cannot be read again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "created_at",
+          "last_used_at",
+          "key"
+        ],
+        "title": "NewKeyData",
+        "description": "A key just made, with the key itself."
+      },
+      "NewKeyResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NewKeyData",
+            "description": "The key."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "NewKeyResponse",
+        "description": "The key just made."
+      },
       "OfferData": {
         "properties": {
           "available": {
@@ -16480,6 +17998,32 @@
         ],
         "title": "OtherMatch",
         "description": "Another person's entry that may be the same song: only its text."
+      },
+      "OwnAccessResponse": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's developer access; null if they never asked."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "OwnAccessResponse",
+        "description": "The caller's developer access, if they have asked for it."
       },
       "OwnMatch": {
         "properties": {
@@ -17139,6 +18683,242 @@
         ],
         "title": "PlanSong",
         "description": "A song in an import plan."
+      },
+      "PlatformDivisions": {
+        "properties": {
+          "groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "Division names in display groups, in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "PlatformDivisions",
+        "description": "The divisions an event runs, as platforms read them."
+      },
+      "PlatformDivisionsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlatformDivisions",
+            "description": "The event's divisions."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PlatformDivisionsResponse",
+        "description": "An event's divisions."
+      },
+      "PlatformEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Event id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Event name."
+          },
+          "start_date": {
+            "type": "string",
+            "title": "Start Date",
+            "description": "First day, YYYY-MM-DD, local."
+          },
+          "end_date": {
+            "type": "string",
+            "title": "End Date",
+            "description": "Last day, YYYY-MM-DD, local."
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "IANA timezone of the dates."
+          },
+          "season_year": {
+            "type": "string",
+            "title": "Season Year",
+            "description": "Competitive season."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series",
+            "description": "The run of events this is an edition of; null: none."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "upcoming, active or completed, today."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "timezone",
+          "season_year",
+          "series",
+          "status"
+        ],
+        "title": "PlatformEvent",
+        "description": "An event, as platforms read it."
+      },
+      "PlatformEventListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformEvent"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The events."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PlatformEventListResponse",
+        "description": "Every event, newest start date first."
+      },
+      "PlatformEventResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlatformEvent",
+            "description": "The event."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PlatformEventResponse",
+        "description": "One event."
+      },
+      "PlatformSession": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Session id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Session name."
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Display date; null: none given."
+          },
+          "checkin_opens_at": {
+            "type": "integer",
+            "title": "Checkin Opens At",
+            "description": "Check-in opens, epoch ms."
+          },
+          "floor_trial_starts_at": {
+            "type": "integer",
+            "title": "Floor Trial Starts At",
+            "description": "Starts, epoch ms."
+          },
+          "floor_trial_ends_at": {
+            "type": "integer",
+            "title": "Floor Trial Ends At",
+            "description": "Ends, epoch ms."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "scheduled, checkin_open, in_progress, completed or cancelled, now."
+          },
+          "divisions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Divisions",
+            "description": "Names of the divisions that can check in to it, in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "date",
+          "checkin_opens_at",
+          "floor_trial_starts_at",
+          "floor_trial_ends_at",
+          "status",
+          "divisions"
+        ],
+        "title": "PlatformSession",
+        "description": "A floor-trial session, as platforms read it."
+      },
+      "PlatformSessionListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformSession"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "The sessions."
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Semantic value for meta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PlatformSessionListResponse",
+        "description": "An event's sessions, first to start first."
       },
       "PurchaseData": {
         "properties": {
@@ -23075,6 +24855,48 @@
           "followerLastName"
         ],
         "title": "InjectBody",
+        "type": "object"
+      },
+      "AccessBody": {
+        "description": "Body of ``POST /v1/developer-access``.",
+        "properties": {
+          "platform_name": {
+            "description": "The platform's name, 1 to 100 characters after trimming.",
+            "title": "Platform Name",
+            "type": "string"
+          },
+          "platform_url": {
+            "description": "Its web address, http or https, up to 500 characters.",
+            "title": "Platform Url",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What it is for, 1 to 1000 characters after trimming.",
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform_name",
+          "platform_url",
+          "purpose"
+        ],
+        "title": "AccessBody",
+        "type": "object"
+      },
+      "KeyBody": {
+        "description": "Body of ``POST /v1/developer-access/keys``.",
+        "properties": {
+          "label": {
+            "description": "What the account calls the key, 1 to 100 characters after trimming.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "KeyBody",
         "type": "object"
       }
     }

@@ -17,6 +17,7 @@ export const ADMIN_SECTIONS = [
   "songs",
   "registrations",
   "users",
+  "developers",
   "runs",
   "test-checkin",
 ] as const;
@@ -29,6 +30,7 @@ export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   songs: "Songs",
   registrations: "Registrations",
   users: "Users",
+  developers: "Developers",
   runs: "Run History",
   "test-checkin": "Test Checkin",
 };

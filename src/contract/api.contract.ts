@@ -69,6 +69,8 @@ const DRIVE_JOB_TIMEOUT_MS = 95_000;
  */
 const NOT_EXERCISED: Record<string, string> = {
   "feedback.submit": "sends a real email",
+  "admin.declineDeveloperAccess":
+    "needs a second request in the run, so a second Discord message to the owner; it answers as approve does",
 };
 
 /**
@@ -651,6 +653,34 @@ describe("contract", () => {
     await ledger.hit(endpoints.partners.associations, { params: { id: partner.id } });
   });
 
+  // One request, so one Discord message on development. The admin asks for
+  // itself and is approved, makes and removes a key, and loses access again.
+  it("developer access", async () => {
+    const userId = adminId;
+    const before = await ledger.hit(endpoints.developerAccess.get);
+    // What a run that died left behind.
+    if (before?.status === "requested") await call(api, endpoints.admin.declineDeveloperAccess, { params: { userId } });
+    if (before?.status === "approved") await call(api, endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
+
+    const body = { platform_name: `${RUN_PREFIX} Platform`, platform_url: "https://example.com", purpose: "Contract suite" };
+    const asked = await ledger.hit(endpoints.developerAccess.request, { body });
+    expect(asked).toMatchObject({ ...body, status: "requested", decided_at: null });
+    await expectForbidden(call(api, endpoints.developerAccess.keys));
+    expect((await ledger.hit(endpoints.admin.developerAccess)).find((a) => a.user_id === userId)?.status).toBe("requested");
+
+    expect((await ledger.hit(endpoints.admin.approveDeveloperAccess, { params: { userId } })).status).toBe("approved");
+    try {
+      const { key, ...made } = await ledger.hit(endpoints.developerAccess.createKey, { body: { label: "Contract" } });
+      expect(key.startsWith("djt_")).toBe(true);
+      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([made]);
+      await ledger.hit(endpoints.developerAccess.removeKey, { params: { id: made.id } });
+      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([]);
+    } finally {
+      const ended = await ledger.hit(endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
+      expect(ended).toMatchObject({ status: "withdrawn", key_count: 0 });
+    }
+  });
+
   it("teams", async () => {
     const team = await ledger.hit(endpoints.teams.create, { body: { identifier: `Contract Team ${Date.now()}` } });
     state.teamId = team.id;
@@ -1200,6 +1230,7 @@ describe("contract", () => {
     const as = dancer!.client;
     await expectForbidden(call(as, endpoints.admin.users));
     await expectForbidden(call(as, endpoints.admin.songs));
+    await expectForbidden(call(as, endpoints.admin.developerAccess));
     await expectForbidden(call(as, endpoints.events.songSubmissions, { params: { id: state.eventId! } }));
     await expectForbidden(call(as, endpoints.events.registrations, { params: { id: state.eventId! } }));
     await expectForbidden(call(as, endpoints.events.staff, { params: { id: state.eventId! } }));
