@@ -46,10 +46,10 @@ function MakeKeyDialog({ onClose }: { onClose: () => void }) {
     try {
       const made = await call(api, endpoints.developerAccess.createKey, { body });
       setKey(made.key);
+      void queries.invalidateQueries({ queryKey: queryKey(endpoints.developerAccess.keys) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't make the key");
     }
-    void queries.invalidateQueries({ queryKey: queryKey(endpoints.developerAccess.keys) });
   });
 
   const copy = async () => {
