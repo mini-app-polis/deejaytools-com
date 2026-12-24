@@ -1,3 +1,13 @@
+# [2.94.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.93.0...v2.94.0) (2026-12-24)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#319](https://github.com/mini-app-polis/deejaytools-com/issues/319) ([5f6bedd](https://github.com/mini-app-polis/deejaytools-com/commit/5f6bedd0ba8c1893bf5ffd81ddd0bb497ae02b42))
+
+### Features
+
+* **developers:** ask for developer access, manage keys, and approve platforms ([feabe24](https://github.com/mini-app-polis/deejaytools-com/commit/feabe248bffd27fd784cdccc8ba95965fa3426af))
+
 # [2.93.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.92.0...v2.93.0) (2026-12-22)
 
 ### Features
