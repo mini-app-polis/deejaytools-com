@@ -34,6 +34,7 @@ describe("the pages the site stands by", () => {
       ["Terms of sale", "/terms"],
       ["Refunds", "/refunds"],
       ["Privacy", "/privacy"],
+      ["Developers", "/developers"],
       ["Contact", "/feedback"],
     ]);
   });

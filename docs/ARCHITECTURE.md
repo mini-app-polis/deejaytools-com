@@ -71,6 +71,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `help/TroubleshootingPage.tsx` | `/how-it-works/troubleshooting` |
 | `FeedbackPage.tsx` | `/feedback` |
 | `AddEventPage.tsx` | `/add-event` — buying an event |
+| `DevelopersPage.tsx` | `/developers` — for people who run a platform of their own: getting a developer key, sending it, what it reads |
 | `legal/TermsPage.tsx`, `legal/RefundsPage.tsx`, `legal/PrivacyPage.tsx` | `/terms`, `/refunds`, `/privacy` |
 | `MyContentPage.tsx` | `/my-content` |
 | `MyProfilePage.tsx` | `/my-profile` |
@@ -104,7 +105,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `QueryError.tsx` | What a page shows, with a retry, where a query's data would be when it fails (§3) |
 | `MaintenancePage.tsx` | Replaces the whole app when the build has `VITE_MAINTENANCE=1` |
 | `EventRoleGuard.tsx` | Requires a staff role, or one that covers it (`lib/eventRoles.ts`), on the event in `:eventId` |
-| `admin/` | Admin dashboard sections that `AdminPage` renders, each owning its state, forms and queries (`AdminEventsSection` with its `AdminEventManagersDialog`, `AdminSessionsSection` with its `AdminSessionDialog`, `AdminRunsSection`, `AdminSongsSection`, `AdminRegistrationsSection`, `AdminTestCheckinSection`, `AdminUsersSection`), and `adminShared.tsx` for the status badges and time formatting the sections share |
+| `admin/` | Admin dashboard sections that `AdminPage` renders, each owning its state, forms and queries (`AdminEventsSection` with its `AdminEventManagersDialog`, `AdminSessionsSection` with its `AdminSessionDialog`, `AdminRunsSection`, `AdminSongsSection`, `AdminRegistrationsSection`, `AdminTestCheckinSection`, `AdminUsersSection`, `AdminDevelopersSection`), and `adminShared.tsx` for the status badges and time formatting the sections share |
 | `staff/` | Per-event staff portals: `StaffPortal` (shell + section tabs, and admins' "View as" switcher), `EventNextSteps` (what a new event still needs, above the manage portal's tabs until it has chosen its divisions and has sessions and staff), `portalSections.tsx` (which sections each portal has) and one component per section |
 | `registrations/` | `RegistrationsPanel`: one event's registration list against its submissions (import, add, remove, link, handled, scratched), for the admin Registrations section and every staff portal's Registrations tab |
 | `djSongs/` | Music Reporting (api-deejaytools ADR-0016): `DjSongsSection`, **My DJ songs**, the songs the caller plans to play at an event, a list per contest, by round and heat (`ContestPicker`: a contest type and a division, each from the usual ones or Other with a name, and an optional round and heat number; the first two together are the API's `division`, such as "Novice JnJ"): import from DJ software (a file or a paste, read by `POST /v1/events/:id/dj-songs/parse`, reviewed and fixed row by row, title and artist swappable for the whole list, unread lines listed, `ImportRowsTable`). Each row has its own contest, round and heat, so one import covers several: taken from headings in the pasted list ("Novice JnJ", "Heat 2", or with a division of the event's own, "JJ Finals - Masters"), else from where the person already has that song, else picked, for every ticked song at once or on one and filled down (which leaves a round or heat a heading gave). Then the shared plan view, before the songs are applied as the whole list of every round among them: a contest's other rounds stay, and the review says which rounds are replaced (`replacedLists`); songs edited, removed or added by hand; each song shows other DJs' matching songs as text and a match level only, never who or which division, and the person's own songs planned twice, with where. A song with either has a border, as do the matches on All DJ songs: red for a likely or certain match, yellow for a possible one (`MATCH_STYLES`). **Check a song** at the top says whether a title, with or without its artist, is already on a list at the event, before it is added (`GET /v1/events/:id/dj-songs/check`), in the same terms. A round someone else has songs for too is pointed out on the list, in the import's plan and in the form that adds a song (`GET /v1/events/:id/dj-songs/round-shared`), never who, and stops nothing. An admin has a row above it to pick one of the event's DJs or event managers and keep that person's list for them instead. `AllDjSongsSection`, **All DJ songs**, for event managers: every DJ's songs, filtered by DJ and contest, the songs more than one DJ has, the songs one DJ has planned twice, possible matches included, with who and which contest, and the rounds more than one DJ has songs for, with who. Both staff pages leave past events out unless **Show past events** is ticked. `lib/djSongs.ts` holds their plain helpers |
@@ -122,6 +123,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `dancer/YourEventSongs.tsx` | The event page's **Your songs**: the same list (one fetch, shared with the notice), grouped by each submission's effective division in the event's order (`submissionsByDivision` in `lib/eventSubmission.ts`, with `useEventDivisions`), Other's typed division and any round other than both shown, a partner's shared song marked as theirs, and **Add another song** to `/event-submissions/:eventId`. Read only; signed in with at least one submission only |
 | `SessionFormDialog.tsx` | The one create / edit session dialog (shared Radix dialog), for the admin Sessions page (`AdminSessionDialog`, with the event picker) and the staff portal's Sessions section (event fixed); saving refreshes `sessions.list`, `sessions.get` and `events.get` |
 | `SessionStatusControl.tsx` | A session's status select with an explicit Apply, and a confirm before cancelling; admin Sessions page and staff portal |
+| `DeveloperAccessSection.tsx`, `DeveloperKeys.tsx` | My Profile: asking for developer access, and an approved account's keys. A key just made is held in the dialog's state only and goes through `call()`, not a mutation, so the query client never keeps it |
 | `PartnersSection.tsx`, `TeamsSection.tsx`, `ManagedPartnershipsSection.tsx` | Profile / partnership UI |
 | `help/HelpLayout.tsx` | Shared shell for help sub-pages (hash scroll, prev/next) |
 | `help/HelpSection.tsx` | Section + subheading primitives with `scroll-mt-24` anchors |
@@ -152,6 +154,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 | `chunkedSongUpload.ts` | Chunked POST to `/v1/songs/upload/chunk` (or the FX pool's `/v1/fx/songs/upload/chunk`, or an event's own FX upload with `params`) with per-chunk timeouts, retries and resume |
 | `clickable.ts` | Shared Tailwind class strings for clickable cards, table rows and the link in a clickable row |
 | `env.ts` | `isProdHost()` — true on `deejaytools.com` / `www.deejaytools.com` |
+| `developerAccess.ts` | Developer access: the key limit, the request limit, status labels, and how a key's last use reads |
 | `eventDates.ts` | Parses and formats an event's calendar dates as local dates |
 | `eventRoles.ts` | Per-event staff role ranking, labels and portal paths |
 | `fxMusic.ts` | FX pool helpers: sizes, grouping by category and sub-category ("Walk-on › Judge"), the category tree and its choices, pool songs not yet on an event |
@@ -185,7 +188,7 @@ One default-export component per route. Pages orchestrate fetching, local state,
 
 ### Bundle chunks
 
-`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager, per-event staff, Add your event and legal pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
+`build.rolldownOptions.output.codeSplitting.groups` in `vite.config.ts` splits the libraries out of the main chunk: `react` (React, React DOM, React Router), `clerk` (Clerk and its `swr`), `sentry`, and `vendor` for every other `node_modules` package. The main `index` chunk is then the app's own code. The admin, manager, per-event staff, Add your event, developer and legal pages are lazy routes in `App.tsx` with chunks of their own; every other page is in the main chunk. The goal is that no chunk the public pages load passes Vite's 500 kB warning — when one does, the build prints the warning; add a group or make a route lazy rather than raising `chunkSizeWarningLimit`.
 
 Measure with a Clerk publishable key set (any `pk_test_…`, as CI does): without one `main.tsx` throws before rendering, the bundler drops the app as unreachable, and the reported sizes are not the real bundle's.
 
@@ -301,6 +304,7 @@ Defined in `pages/App.tsx`. Pattern: public landing **outside** `Layout`; everyt
 | `/how-it-works/troubleshooting` | — | `TroubleshootingPage` | Public error-message lookup |
 | `/feedback` | — | `FeedbackPage` | Public contact form |
 | `/terms`, `/refunds`, `/privacy` | — | `TermsPage`, `RefundsPage`, `PrivacyPage` | Public; linked from the footer, and the first two from the Add your event form |
+| `/developers` | — | `DevelopersPage` | Public; linked from the footer and My Profile |
 | `/add-event` | — | `AddEventPage` | Public; asks for sign-in before its form. Stripe returns buyers here (below) |
 | `/my-content` | `RequireAuth` | `MyContentPage` | |
 | `/my-profile` | `RequireAuth` | `MyProfilePage` | |

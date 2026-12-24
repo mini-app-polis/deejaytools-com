@@ -31,7 +31,7 @@ import SongsPage from "./SongsPage";
 import FeedbackPage from "./FeedbackPage";
 import MyEventsPage from "./MyEventsPage";
 
-// Admin, manager, per-event staff, organizer and legal pages are split into their own chunks:
+// Admin, manager, per-event staff, organizer, developer and legal pages are split into their own chunks:
 // most visitors are dancers who never open them, so they stay out of the
 // main bundle and download on first visit to the route. lazyPage, not
 // React.lazy, so a chunk gone after a deploy reloads into the new build
@@ -48,6 +48,7 @@ const AddEventPage = lazyPage(() => import("./AddEventPage"));
 const TermsPage = lazyPage(() => import("./legal/TermsPage"));
 const RefundsPage = lazyPage(() => import("./legal/RefundsPage"));
 const PrivacyPage = lazyPage(() => import("./legal/PrivacyPage"));
+const DevelopersPage = lazyPage(() => import("./DevelopersPage"));
 const FxPoolPage = lazyPage(() => import("./FxPoolPage"));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -104,6 +105,15 @@ export default function App() {
             element={
               <Lazy>
                 <PrivacyPage />
+              </Lazy>
+            }
+          />
+          {/* How another platform reads event information with a developer key. */}
+          <Route
+            path="developers"
+            element={
+              <Lazy>
+                <DevelopersPage />
               </Lazy>
             }
           />

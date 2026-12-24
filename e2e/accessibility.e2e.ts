@@ -181,6 +181,7 @@ test("the main pages pass an automated accessibility scan", async ({ page }) => 
     ["/terms", h1],
     ["/refunds", h1],
     ["/privacy", h1],
+    ["/developers", h1],
     ["/events", h1],
     [`/events/${eventId}`, h1],
     ["/floor-trials", h1],

@@ -7,7 +7,7 @@ import LegalPage, { LegalLink, LegalList, LegalSection } from "@/components/Lega
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="December 8, 2026">
+    <LegalPage title="Privacy" updated="December 23, 2026">
       <p>
         DeejayTools.com is run by Kaiano Levine. This page says what it keeps about you, who can see it, and how to have
         it removed. We don&apos;t sell your information, and there is no advertising.
@@ -35,6 +35,10 @@ export default function PrivacyPage() {
           <li>
             <strong>If you buy an event:</strong> its details, what you paid and Stripe&apos;s reference for the payment.
             Never your card number.
+          </li>
+          <li>
+            <strong>If you ask for developer access:</strong> your platform&apos;s name, address and purpose, and each
+            key&apos;s name and when it was last used. Never the key itself.
           </li>
           <li>
             <strong>Messages you send us:</strong> what you wrote, the name and email address you gave and, if you were

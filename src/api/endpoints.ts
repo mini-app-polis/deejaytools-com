@@ -3,12 +3,15 @@ import {
   ApiEventDivisionsSchema,
   putEventDivisionsBodySchema,
   ApiAppendedRegistrationsSchema,
+  ApiAdminDeveloperAccessSchema,
   ApiAdminEventSongSubmissionSchema,
   ApiAdminSongSchema,
   ApiAdminUserSchema,
   ApiAuthMeSchema,
   ApiAuthUserSchema,
   ApiCheckinCreatedSchema,
+  ApiDeveloperAccessSchema,
+  ApiDeveloperKeySchema,
   ApiDivisionsSchema,
   ApiEventDivisionEntitiesSchema,
   ApiEventDriveFolderSchema,
@@ -29,6 +32,7 @@ import {
   ApiLeadingPairSchema,
   ApiManagedPartnershipSchema,
   ApiMyCheckinSchema,
+  ApiNewDeveloperKeySchema,
   ApiPairRefSchema,
   ApiPartnerAssociationsSchema,
   ApiPartnerSchema,
@@ -63,6 +67,7 @@ import {
   ApiVersionSchema,
   ApiWaitingEntrySchema,
   createCheckinBodySchema,
+  createDeveloperKeyBodySchema,
   createEventSongSubmissionBodySchema,
   createManagedPartnershipBodySchema,
   createTeamBodySchema,
@@ -70,6 +75,7 @@ import {
   addEventRegistrationBodySchema,
   patchEventRegistrationBodySchema,
   putEventRegistrationsBodySchema,
+  requestDeveloperAccessBodySchema,
   sendReminderEmailsBodySchema,
   addDjSongBodySchema,
   importDjSongsBodySchema,
@@ -724,6 +730,32 @@ export const endpoints = {
     }),
   },
 
+  /** The caller's own developer access and keys. The key routes refuse an account that is not approved. */
+  developerAccess: {
+    /** null: they never asked. */
+    get: endpoint<void, void, z.infer<typeof ApiDeveloperAccessSchema> | null>({
+      id: "developerAccess.get", method: "GET", access: "user",
+      path: () => "/v1/developer-access", response: ApiDeveloperAccessSchema.nullable(),
+    }),
+    request: endpoint<void, z.input<typeof requestDeveloperAccessBodySchema>, z.infer<typeof ApiDeveloperAccessSchema>>({
+      id: "developerAccess.request", method: "POST", access: "user",
+      path: () => "/v1/developer-access", request: requestDeveloperAccessBodySchema, response: ApiDeveloperAccessSchema,
+    }),
+    keys: endpoint<void, void, z.infer<typeof ApiDeveloperKeySchema>[]>({
+      id: "developerAccess.keys", method: "GET", access: "user",
+      path: () => "/v1/developer-access/keys", response: z.array(ApiDeveloperKeySchema),
+    }),
+    /** The one answer with a key in it. Call it with `call()`, not a mutation, whose result the query client keeps. */
+    createKey: endpoint<void, z.input<typeof createDeveloperKeyBodySchema>, z.infer<typeof ApiNewDeveloperKeySchema>>({
+      id: "developerAccess.createKey", method: "POST", access: "user",
+      path: () => "/v1/developer-access/keys", request: createDeveloperKeyBodySchema, response: ApiNewDeveloperKeySchema,
+    }),
+    removeKey: endpoint<{ id: string }, void, void>({
+      id: "developerAccess.removeKey", method: "DELETE", access: "user",
+      path: (p) => `/v1/developer-access/keys/${id(p)}`, response: null,
+    }),
+  },
+
   managedPartnerships: {
     list: endpoint<void, void, z.infer<typeof ApiManagedPartnershipSchema>[]>({
       id: "managedPartnerships.list", method: "GET", access: "user",
@@ -899,6 +931,27 @@ export const endpoints = {
       path: (p) => `/v1/admin/event-registrations/${id(p)}`,
       request: patchEventRegistrationBodySchema,
       response: ApiEventRegistrationSchema,
+    }),
+    /** Every account that asked for developer access, waiting requests first. */
+    developerAccess: endpoint<void, void, z.infer<typeof ApiAdminDeveloperAccessSchema>[]>({
+      id: "admin.developerAccess", method: "GET", access: "admin",
+      path: () => "/v1/admin/developer-access", response: z.array(ApiAdminDeveloperAccessSchema),
+    }),
+    approveDeveloperAccess: endpoint<{ userId: string }, void, z.infer<typeof ApiAdminDeveloperAccessSchema>>({
+      id: "admin.approveDeveloperAccess", method: "POST", access: "admin",
+      path: (p) => `/v1/admin/developer-access/${encodeURIComponent(p.userId)}/approve`,
+      response: ApiAdminDeveloperAccessSchema,
+    }),
+    declineDeveloperAccess: endpoint<{ userId: string }, void, z.infer<typeof ApiAdminDeveloperAccessSchema>>({
+      id: "admin.declineDeveloperAccess", method: "POST", access: "admin",
+      path: (p) => `/v1/admin/developer-access/${encodeURIComponent(p.userId)}/decline`,
+      response: ApiAdminDeveloperAccessSchema,
+    }),
+    /** Ends every key of the account at once. */
+    withdrawDeveloperAccess: endpoint<{ userId: string }, void, z.infer<typeof ApiAdminDeveloperAccessSchema>>({
+      id: "admin.withdrawDeveloperAccess", method: "POST", access: "admin",
+      path: (p) => `/v1/admin/developer-access/${encodeURIComponent(p.userId)}/withdraw`,
+      response: ApiAdminDeveloperAccessSchema,
     }),
     injectCheckin: endpoint<void, Body, z.infer<typeof ApiTestInjectionCreatedSchema>>({
       id: "admin.injectCheckin", method: "POST", access: "admin",

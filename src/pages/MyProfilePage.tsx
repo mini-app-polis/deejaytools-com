@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import DeveloperAccessSection from "@/components/DeveloperAccessSection";
 import PartnersSection from "@/components/PartnersSection";
 import TeamsSection from "@/components/TeamsSection";
 import ManagedPartnershipsSection from "@/components/ManagedPartnershipsSection";
@@ -121,6 +122,7 @@ export default function MyProfilePage() {
       <PartnersSection />
       <TeamsSection />
       <ManagedPartnershipsSection />
+      <DeveloperAccessSection />
     </div>
   );
 }

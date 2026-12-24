@@ -4,6 +4,7 @@ const LINKS = [
   { to: "/terms", label: "Terms of sale" },
   { to: "/refunds", label: "Refunds" },
   { to: "/privacy", label: "Privacy" },
+  { to: "/developers", label: "Developers" },
   { to: "/feedback", label: "Contact" },
 ] as const;
 

@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import AdminDevelopersSection from "@/components/admin/AdminDevelopersSection";
 import AdminEventsSection from "@/components/admin/AdminEventsSection";
 import AdminRegistrationsSection from "@/components/admin/AdminRegistrationsSection";
 import AdminRunsSection from "@/components/admin/AdminRunsSection";
@@ -43,6 +44,7 @@ export default function AdminPage() {
         <AdminRegistrationsSection open={section === "registrations"} />
         <AdminTestCheckinSection open={section === "test-checkin"} />
         <AdminUsersSection open={section === "users"} />
+        <AdminDevelopersSection open={section === "developers"} />
       </Tabs>
     </div>
   );
