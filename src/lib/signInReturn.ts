@@ -8,6 +8,7 @@ import type { Location } from "react-router-dom";
  */
 export type SignInReturnState = { signInReturn: string };
 
+/** The history state for a redirect to `/` from `location`, the page asked for. */
 export function signInReturnState({ pathname, search, hash }: Location): SignInReturnState {
   return { signInReturn: `${pathname}${search}${hash}` };
 }
