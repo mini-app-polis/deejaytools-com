@@ -25,32 +25,47 @@ import type { E2eTarget } from "./env";
 const CLERK_API = "https://api.clerk.com/v1";
 
 /**
- * The sets of test users. CI runs the desktop and phone projects as separate
- * jobs at the same time, each as its own set (E2E_USER_SET), so the two never
- * write as the same users; every sweep is limited to what its own users made.
- * Unset, the desktop set.
+ * The sets of test users. CI runs the suite as several jobs at the same time,
+ * each as its own set (E2E_USER_SET), so no two write as the same users; every
+ * sweep is limited to what its own users made. `pages`, `dancers` and `events`
+ * are the desktop groups (playwright.config.ts) and `phone` the phone project;
+ * `desktop`, the default, is for the whole suite in one go.
  */
-const USER_SETS = {
+const USER_SETS: Record<string, UserSet> = {
   desktop: {
     admin: { email: "e2e-suite-admin+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Admin" },
     dancer: { email: "e2e-suite-dancer+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Dancer" },
     staff: { email: "e2e-suite-staff+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Suite Staff" },
   },
-  phone: {
-    admin: { email: "e2e-suite-phone-admin+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Admin" },
-    dancer: { email: "e2e-suite-phone-dancer+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Dancer" },
-    staff: { email: "e2e-suite-phone-staff+clerk_test@deejaytools.com", firstName: "E2E", lastName: "Phone Staff" },
-  },
-} as const;
+  phone: users("phone", "Phone"),
+  pages: users("pages", "Pages"),
+  dancers: users("dancers", "Dancers"),
+  events: users("events", "Events"),
+};
 
-type UserSet = (typeof USER_SETS)[keyof typeof USER_SETS];
+interface TestUser {
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+type UserSet = Record<"admin" | "dancer" | "staff", TestUser>;
+
+/** A set's three users, named after it. */
+function users(set: string, label: string): UserSet {
+  const user = (role: string, title: string): TestUser => ({
+    email: `e2e-suite-${set}-${role}+clerk_test@deejaytools.com`,
+    firstName: "E2E",
+    lastName: `${label} ${title}`,
+  });
+  return { admin: user("admin", "Admin"), dancer: user("dancer", "Dancer"), staff: user("staff", "Staff") };
+}
 
 /** The set E2E_USER_SET names; unset means desktop, anything else is refused. */
 export function userSet(name = process.env.E2E_USER_SET?.trim() || "desktop"): UserSet {
   if (!(name in USER_SETS)) {
     throw new Error(`E2E_USER_SET must be one of ${Object.keys(USER_SETS).join(", ")}; got ${name}.`);
   }
-  return USER_SETS[name as keyof typeof USER_SETS];
+  return USER_SETS[name];
 }
 
 /** The linked partner row in the admin's address book. */
@@ -73,7 +88,7 @@ async function clerk<T>(secretKey: string, method: string, path: string, body?: 
 }
 
 /** The Clerk user with `email`, created when there is none. */
-async function clerkUser(secretKey: string, user: UserSet[keyof UserSet]): Promise<string> {
+async function clerkUser(secretKey: string, user: TestUser): Promise<string> {
   const found = await clerk<{ id: string }[]>(
     secretKey,
     "GET",
@@ -117,7 +132,7 @@ async function asUser<T>(
 }
 
 /** Sync a user with the API, as the app does on sign-in: their users row. */
-async function sync(target: E2eTarget, userId: string, user: UserSet[keyof UserSet]): Promise<void> {
+async function sync(target: E2eTarget, userId: string, user: TestUser): Promise<void> {
   await asUser(target, userId, (call) =>
     call("POST", "/v1/auth/sync", { email: user.email, firstName: user.firstName, lastName: user.lastName })
   );
