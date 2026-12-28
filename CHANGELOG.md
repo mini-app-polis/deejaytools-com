@@ -1,3 +1,9 @@
+## [2.95.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.95.0...v2.95.1) (2026-12-28)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#327](https://github.com/mini-app-polis/deejaytools-com/issues/327) ([0fdd722](https://github.com/mini-app-polis/deejaytools-com/commit/0fdd7220ab2cc11ac6cd555057b353c6f90734f7))
+
 # [2.95.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.94.1...v2.95.0) (2026-12-28)
 
 ### Bug Fixes
