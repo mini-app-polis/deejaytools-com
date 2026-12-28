@@ -1,3 +1,13 @@
+# [2.95.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.94.1...v2.95.0) (2026-12-28)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#323](https://github.com/mini-app-polis/deejaytools-com/issues/323) ([941d8d2](https://github.com/mini-app-polis/deejaytools-com/commit/941d8d2a2aa0980d20eddcb57d04f458240d6dc5))
+
+### Features
+
+* **links:** keep the selected event and filters in the URL on every page ([0fe784a](https://github.com/mini-app-polis/deejaytools-com/commit/0fe784ab1dbfd0e001f19b542b4e5aa5f7a2ea44))
+
 ## [2.94.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.94.0...v2.94.1) (2026-12-28)
 
 ### Bug Fixes
