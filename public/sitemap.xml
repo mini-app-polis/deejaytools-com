@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The pages anyone can open (src/pages/App.tsx), by hand; src/test/indexHtml.test.ts checks each is a route. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://deejaytools.com/</loc></url>
+  <url><loc>https://deejaytools.com/events</loc></url>
+  <url><loc>https://deejaytools.com/floor-trials</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/floor-trials</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/submitting-music</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/music-standard</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/checking-in</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/the-queue</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/partners</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/on-the-floor</loc></url>
+  <url><loc>https://deejaytools.com/how-it-works/troubleshooting</loc></url>
+  <url><loc>https://deejaytools.com/feedback</loc></url>
+  <url><loc>https://deejaytools.com/terms</loc></url>
+  <url><loc>https://deejaytools.com/refunds</loc></url>
+  <url><loc>https://deejaytools.com/privacy</loc></url>
+</urlset>
