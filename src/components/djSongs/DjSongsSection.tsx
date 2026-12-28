@@ -90,7 +90,7 @@ export default function DjSongsSection({ event }: { event: ApiEvent }) {
       )}
       {finding ? (
         <Skeleton className="h-40 w-full" />
-      ) : (
+      ) : isAdmin && picked !== "" && staff.error && !staff.data ? null : (
         // Another person's list starts afresh: nothing read or typed for one is kept for the next.
         <SongList key={keeper?.id ?? ""} list={{ id: event.id, onBehalfOf: keeper?.id }} name={keeper?.name} />
       )}
