@@ -17,6 +17,9 @@
  * and any leftovers from a run that died are swept at the start. See
  * `harness.ts` for the guards that keep it off production.
  *
+ * The event, its session and a partner are made first; the tests then run in
+ * groups side by side, each group in order (see `group`).
+ *
  * Run: pnpm test:contract  (needs CONTRACT_API_URL, CONTRACT_CLERK_SECRET_KEY,
  * CONTRACT_USER_ID; the test user must be an admin in that environment).
  *
@@ -124,9 +127,8 @@ let api: Client;
 let ledger: Ledger;
 /** The admin test user's id. */
 let adminId: string;
-/** The plain user linked to `state.linkedPartnerId`, and their id. */
+/** The plain user linked to `state.linkedPartnerId`. */
 let dancer: SignedIn | undefined;
-let dancerId: string;
 /** The plain user granted staff roles, and their id. */
 let staff: SignedIn | undefined;
 let staffId: string;
@@ -250,38 +252,33 @@ async function uploadSong(
   onListed: (id: string) => void,
   skip: Skip
 ): Promise<ApiSong> {
-  vi.stubEnv("VITE_API_URL", cfg.apiUrl);
-  try {
-    const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
-    // An empty ID3v2 header passes the API's MP3 check; the rest stands in
-    // for audio frames.
-    const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
-    await uploadSongInChunks({
-      file: new File([bytes], "contract-suite.mp3", { type: "audio/mpeg" }),
-      getToken: () => session.token(),
-      buildFormFields: () => ({ division: DIVISION, routine_name: routineName, partner_id: partnerId }),
-      retryDelayMs: 0,
-    });
-    ledger.mark(endpoints.songs.uploadChunk);
+  const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+  // An empty ID3v2 header passes the API's MP3 check; the rest stands in
+  // for audio frames.
+  const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
+  await uploadSongInChunks({
+    file: new File([bytes], "contract-suite.mp3", { type: "audio/mpeg" }),
+    getToken: () => session.token(),
+    buildFormFields: () => ({ division: DIVISION, routine_name: routineName, partner_id: partnerId }),
+    retryDelayMs: 0,
+  });
+  ledger.mark(endpoints.songs.uploadChunk);
 
-    const deadline = Date.now() + DRIVE_UPLOAD_TIMEOUT_MS;
-    for (;;) {
-      const song = (await ledger.hit(endpoints.songs.list)).find((s) => s.routine_name === routineName);
-      if (!song) {
-        throw new Error(
-          "The API removed the uploaded song: its Google Drive upload failed. See song_background_upload_failed in the dev API logs."
-        );
-      }
-      onListed(song.id);
-      if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
-      if (song.drive_file_id) return song;
-      if (Date.now() > deadline) {
-        throw new Error(`The song had no Google Drive file after ${DRIVE_UPLOAD_TIMEOUT_MS / 1000}s.`);
-      }
-      await sleep(2_000);
+  const deadline = Date.now() + DRIVE_UPLOAD_TIMEOUT_MS;
+  for (;;) {
+    const song = (await ledger.hit(endpoints.songs.list)).find((s) => s.routine_name === routineName);
+    if (!song) {
+      throw new Error(
+        "The API removed the uploaded song: its Google Drive upload failed. See song_background_upload_failed in the dev API logs."
+      );
     }
-  } finally {
-    vi.unstubAllEnvs();
+    onListed(song.id);
+    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
+    if (song.drive_file_id) return song;
+    if (Date.now() > deadline) {
+      throw new Error(`The song had no Google Drive file after ${DRIVE_UPLOAD_TIMEOUT_MS / 1000}s.`);
+    }
+    await sleep(2_000);
   }
 }
 
@@ -302,6 +299,9 @@ async function expectForbidden(request: Promise<unknown>): Promise<void> {
 
 beforeAll(async () => {
   strictContracts();
+  // The app's upload code reads it when it is first imported. Set once, not
+  // by each test: the groups run at the same time in one environment.
+  vi.stubEnv("VITE_API_URL", cfg.apiUrl);
   // The development API and its database sleep when idle: wait them awake
   // before the first call, so a wake is not taken for a failure.
   await waitUntilReady(cfg.apiUrl);
@@ -372,17 +372,16 @@ beforeAll(async () => {
   for (const u of [dancerMe, staffMe]) {
     if (u.role !== "user") throw new Error(`Test user ${u.email} must be a plain user, not ${u.role}.`);
   }
-  dancerId = dancerMe.id;
   staffId = staffMe.id;
 
   // No endpoint sets a partner's link, so the link is a row made once by
   // hand, and kept: found here, never created or deleted.
   const linked = (await api.get<{ id: string; linked_user_id: string | null }[]>(endpoints.partners.list.path())).find(
-    (p) => p.linked_user_id === dancerId
+    (p) => p.linked_user_id === dancerMe.id
   );
   if (!linked) {
     throw new Error(
-      `No partner in ${me.email}'s address book is linked to ${dancerMe.email} (${dancerId}). ` +
+      `No partner in ${me.email}'s address book is linked to ${dancerMe.email} (${dancerMe.id}). ` +
         'Create it once in the dev database: see "Linked partner for the test suites" in docs/DEPLOYMENT.md.'
     );
   }
@@ -483,49 +482,23 @@ afterAll(async () => {
   if (failures.length) throw new Error(failures.join("\n"));
 }, 120_000);
 
-describe("access", () => {
-  it("rejects every non-public endpoint without a token, with the error envelope", async () => {
-    const anon = makeClient(cfg.apiUrl, null);
-    const params = {
-      id: "contract-probe",
-      sessionId: "contract-probe",
-      eventId: "contract-probe",
-      userId: "contract-probe",
-      role: "coordinator",
-    };
-    const wrong: string[] = [];
-    for (const ep of allEndpoints()) {
-      if (PROBE_EXEMPT.has(ep.id)) continue;
-      const res = await anon.raw(ep.method, ep.path(params), ep.method === "GET" ? undefined : {});
-      if (ep.access === "public") {
-        if (res.status === 401 || res.status === 403) wrong.push(`${ep.id}: public but ${res.status}`);
-        continue;
-      }
-      if (res.status !== 401) {
-        wrong.push(`${ep.id}: expected 401, got ${res.status}`);
-        continue;
-      }
-      const body = (await res.json().catch(() => null)) as { error?: { code?: unknown; message?: unknown } } | null;
-      if (typeof body?.error?.code !== "string" || typeof body?.error?.message !== "string") {
-        wrong.push(`${ep.id}: 401 without the {error:{code,message}} envelope`);
-      }
-    }
-    expect(wrong).toEqual([]);
-  }, 60_000);
-});
+/**
+ * Tests that run in order, while the other groups run beside them. All of
+ * them use the event, session and partner made first, so a test that counts
+ * something (the entries in the session, the event's staff, the admin's
+ * songs) goes in the group of the tests that change it.
+ */
+const group = (name: string, tests: () => void) =>
+  describe.concurrent(name, () => {
+    describe("in order", { concurrent: false }, tests);
+  });
 
-describe("contract", () => {
+// Runs before the groups.
+describe("the event the suite works in", () => {
   it("meta", async () => {
     // Outside the envelope: a {data} wrapper would fail the schema here.
     const { version } = await ledger.hit(endpoints.meta.version);
     expect(version).not.toBe("");
-  });
-
-  it("profile", async () => {
-    const me = await ledger.hit(endpoints.auth.me);
-    await ledger.hit(endpoints.auth.updateMe, {
-      body: { firstName: me.first_name || "Contract", lastName: me.last_name || "User" },
-    });
   });
 
   it("divisions", async () => {
@@ -652,62 +625,11 @@ describe("contract", () => {
     expect(leading.some((p) => p.id === pair.id)).toBe(true);
     await ledger.hit(endpoints.partners.associations, { params: { id: partner.id } });
   });
+});
 
-  // One request, so one Discord message on development. The admin asks for
-  // itself and is approved, makes and removes a key, and loses access again.
-  it("developer access", async () => {
-    const userId = adminId;
-    const before = await ledger.hit(endpoints.developerAccess.get);
-    // What a run that died left behind.
-    if (before?.status === "requested") await call(api, endpoints.admin.declineDeveloperAccess, { params: { userId } });
-    if (before?.status === "approved") await call(api, endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
-
-    const body = { platform_name: `${RUN_PREFIX} Platform`, platform_url: "https://example.com", purpose: "Contract suite" };
-    const asked = await ledger.hit(endpoints.developerAccess.request, { body });
-    expect(asked).toMatchObject({ ...body, status: "requested", decided_at: null });
-    await expectForbidden(call(api, endpoints.developerAccess.keys));
-    expect((await ledger.hit(endpoints.admin.developerAccess)).find((a) => a.user_id === userId)?.status).toBe("requested");
-
-    expect((await ledger.hit(endpoints.admin.approveDeveloperAccess, { params: { userId } })).status).toBe("approved");
-    try {
-      const { key, ...made } = await ledger.hit(endpoints.developerAccess.createKey, { body: { label: "Contract" } });
-      expect(key.startsWith("djt_")).toBe(true);
-      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([made]);
-      await ledger.hit(endpoints.developerAccess.removeKey, { params: { id: made.id } });
-      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([]);
-    } finally {
-      const ended = await ledger.hit(endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
-      expect(ended).toMatchObject({ status: "withdrawn", key_count: 0 });
-    }
-  });
-
-  it("teams", async () => {
-    const team = await ledger.hit(endpoints.teams.create, { body: { identifier: `Contract Team ${Date.now()}` } });
-    state.teamId = team.id;
-    await ledger.hit(endpoints.teams.update, { params: { id: team.id }, body: { identifier: `Contract Team ${Date.now()} B` } });
-    await ledger.hit(endpoints.teams.list);
-    await ledger.hit(endpoints.teams.remove, { params: { id: team.id } });
-    state.teamId = undefined;
-  });
-
-  it("managed partnerships", async () => {
-    const body = {
-      leader_first_name: "Contract",
-      leader_last_name: "Leader",
-      follower_first_name: "Contract",
-      follower_last_name: "Follower",
-    };
-    const mp = await ledger.hit(endpoints.managedPartnerships.create, { body });
-    state.managedPartnershipId = mp.id;
-    await ledger.hit(endpoints.managedPartnerships.update, {
-      params: { id: mp.id },
-      body: { ...body, follower_last_name: "Follows" },
-    });
-    await ledger.hit(endpoints.managedPartnerships.list);
-    await ledger.hit(endpoints.managedPartnerships.remove, { params: { id: mp.id } });
-    state.managedPartnershipId = undefined;
-  });
-
+// The admin's songs, and the only check-ins in the session: a test here
+// counts both.
+group("songs, check-ins and the queue", () => {
   // The real round trip to Google Drive: the app's own upload code sends a
   // small MP3, and the API tags it and uploads it to the dev Drive folder in
   // the background. The song is attached to the partner from "partners and
@@ -728,7 +650,7 @@ describe("contract", () => {
     );
     expect(song.processed_filename).toMatch(/\.mp3$/);
     expect(song.partner_id).toBe(partnerId);
-  }, 90_000);
+  });
 
   // Every song needs a partner: one still on a song is not deleted.
   it("a partner on a song is not deleted", async () => {
@@ -744,38 +666,24 @@ describe("contract", () => {
   // Every song is for a partner or a managed partnership: an upload naming
   // neither is refused on its final chunk, and no song is made.
   it("song upload without a partner is refused", async () => {
-    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
-    try {
-      const { uploadSongInChunks, UploadRefused } = await import("@/lib/chunkedSongUpload");
-      const routineName = `${RUN_PREFIX} no partner ${Date.now()}`;
-      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
-      const refused = await uploadSongInChunks({
-        file: new File([bytes], "contract-suite.mp3", { type: "audio/mpeg" }),
-        getToken: () => session.token(),
-        buildFormFields: () => ({ division: DIVISION, routine_name: routineName }),
-        retryDelayMs: 0,
-      }).then(
-        () => null,
-        (err: unknown) => err
-      );
-      expect(refused).toBeInstanceOf(UploadRefused);
-      expect((refused as InstanceType<typeof UploadRefused>).message).toBe(
-        "A song needs a partner or a managed partnership"
-      );
-      const songs = await ledger.hit(endpoints.songs.list);
-      expect(songs.some((s) => s.routine_name === routineName)).toBe(false);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  // The audio check limits are public and as the API is configured
-  // (api-deejaytools ADR-0019): the web app shows them, never a number of
-  // its own.
-  it("audio check limits, public", async () => {
-    const limits = await ledger.hit(endpoints.audioChecks.limits);
-    expect(Number.isInteger(limits.checks_per_day) && limits.checks_per_day > 0).toBe(true);
-    expect(Number.isInteger(limits.recheck_wait_hours) && limits.recheck_wait_hours > 0).toBe(true);
+    const { uploadSongInChunks, UploadRefused } = await import("@/lib/chunkedSongUpload");
+    const routineName = `${RUN_PREFIX} no partner ${Date.now()}`;
+    const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
+    const refused = await uploadSongInChunks({
+      file: new File([bytes], "contract-suite.mp3", { type: "audio/mpeg" }),
+      getToken: () => session.token(),
+      buildFormFields: () => ({ division: DIVISION, routine_name: routineName }),
+      retryDelayMs: 0,
+    }).then(
+      () => null,
+      (err: unknown) => err
+    );
+    expect(refused).toBeInstanceOf(UploadRefused);
+    expect((refused as InstanceType<typeof UploadRefused>).message).toBe(
+      "A song needs a partner or a managed partnership"
+    );
+    const songs = await ledger.hit(endpoints.songs.list);
+    expect(songs.some((s) => s.routine_name === routineName)).toBe(false);
   });
 
   // The uploaded song checked again by its owner (api-deejaytools
@@ -811,7 +719,7 @@ describe("contract", () => {
     expect((refused as ApiStatusError).code).toMatch(/^(RECHECK_TOO_SOON|CHECK_IN_PROGRESS)$/);
     const listed = (await ledger.hit(endpoints.songs.list)).find((s) => s.id === songId);
     expect(listed?.audio_check?.recheck_after).toBe(recheckAfter);
-  }, 90_000);
+  });
 
   // A file checked against the music standard without being saved
   // (api-deejaytools ADR-0019), with the app's own upload code: a second of
@@ -837,148 +745,25 @@ describe("contract", () => {
     ascii(36, "data");
     view.setUint32(40, samples, true);
 
-    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
-    try {
-      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
-      const answer = await uploadSongInChunks({
-        file: new File([wav], "contract-suite.wav", { type: "audio/wav" }),
-        getToken: () => session.token(),
-        buildFormFields: () => ({ ai_detection_opt_out: "true" }),
-        endpoint: endpoints.audioChecks.check,
-        retryDelayMs: 0,
-      });
-      ledger.mark(endpoints.audioChecks.check);
-      const check = ApiAudioCheckSchema.parse(answer);
-      expect(check).toMatchObject({ status: "checked", format_id: "wav" });
-      const flagged = check.rules.filter((r) => r.status === "flag").map((r) => r.rule_id);
-      expect(flagged).toEqual(expect.arrayContaining(["sample_rate_lossless", "bit_depth"]));
-      expect(check.ai?.status).toBe("opted_out");
-      // A file checked without being saved has no waveform.
-      expect(check.waveform_peaks).toBeNull();
-      expect(check.waveform_rms ?? null).toBeNull();
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+    const answer = await uploadSongInChunks({
+      file: new File([wav], "contract-suite.wav", { type: "audio/wav" }),
+      getToken: () => session.token(),
+      buildFormFields: () => ({ ai_detection_opt_out: "true" }),
+      endpoint: endpoints.audioChecks.check,
+      retryDelayMs: 0,
+    });
+    ledger.mark(endpoints.audioChecks.check);
+    const check = ApiAudioCheckSchema.parse(answer);
+    expect(check).toMatchObject({ status: "checked", format_id: "wav" });
+    const flagged = check.rules.filter((r) => r.status === "flag").map((r) => r.rule_id);
+    expect(flagged).toEqual(expect.arrayContaining(["sample_rate_lossless", "bit_depth"]));
+    expect(check.ai?.status).toBe("opted_out");
+    // A file checked without being saved has no waveform.
+    expect(check.waveform_peaks).toBeNull();
+    expect(check.waveform_rms ?? null).toBeNull();
     expect((await ledger.hit(endpoints.songs.list)).length).toBe(before);
-  }, 60_000);
-
-  // The music standard is public (api-deejaytools ADR-0019): the web app's
-  // Music standard page is built from it.
-  it("the music standard, public", async () => {
-    const standard = await ledger.hit(endpoints.audioChecks.standard);
-    expect(standard.version).not.toBe("");
-    expect(standard.formats.map((f) => f.id)).toContain("wav");
-    const loudness = standard.rules.find((r) => r.id === "integrated_loudness");
-    expect(loudness).toMatchObject({ check: "within", unit: "LUFS" });
   });
-
-  // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
-  // an ISRC, never fetched by the API, and answered with every standard rule
-  // unmeasured. Whatever SH Labs answers, the AI result has a status.
-  it("audio check of a link, by SH Labs only", async () => {
-    const check = await ledger.hit(endpoints.audioChecks.checkLink, { body: { link: "USRC17607839" } });
-    expect(check.status).toBe("checked");
-    expect(check.rules.length).toBeGreaterThan(0);
-    expect(new Set(check.rules.map((r) => r.status))).toEqual(new Set(["unmeasured"]));
-    expect(check.ai?.status).toMatch(/^(checked|error|not_configured)$/);
-  }, 60_000);
-
-  // FX music (api-deejaytools ADR-0015), as an admin: a category, a pool
-  // song uploaded in chunks with the app's own upload code and stored in
-  // Drive in the background, added to the run's event and taken off again,
-  // then the song and category removed (afterAll removes them if this fails).
-  it("FX music: the pool, its categories, and an event's FX", async ({ skip }) => {
-    const eventId = state.eventId!;
-    const category = await ledger.hit(endpoints.fx.createCategory, { body: { name: `${RUN_PREFIX} FX ${Date.now()}` } });
-    state.fxCategoryId = category.id;
-    await ledger.hit(endpoints.fx.renameCategory, { params: { id: category.id }, body: { name: `${category.name} B` } });
-    expect((await ledger.hit(endpoints.fx.categories)).some((c) => c.id === category.id)).toBe(true);
-
-    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
-    try {
-      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
-      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
-      await uploadSongInChunks({
-        file: new File([bytes], "contract-fx.mp3", { type: "audio/mpeg" }),
-        getToken: () => session.token(),
-        endpoint: endpoints.fx.uploadChunk,
-        buildFormFields: () => ({ title: `${RUN_PREFIX} horn`, category_id: category.id }),
-        retryDelayMs: 0,
-      });
-      ledger.mark(endpoints.fx.uploadChunk);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-    const deadline = Date.now() + DRIVE_JOB_TIMEOUT_MS;
-    let song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.category_id === category.id);
-    expect(song).toBeDefined();
-    state.fxSongId = song!.id;
-    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
-    while (!song!.ready) {
-      if (Date.now() > deadline) throw new Error("The FX song was not stored in Google Drive in time.");
-      await sleep(5_000);
-      song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.id === state.fxSongId);
-    }
-    await ledger.hit(endpoints.fx.updateSong, { params: { id: song!.id }, body: { title: `${RUN_PREFIX} big horn` } });
-
-    const added = await ledger.hit(endpoints.events.addFx, { params: { id: eventId }, body: { fx_song_id: song!.id } });
-    expect(added).toMatchObject({ event_id: eventId, fx_song_id: song!.id, in_pool: true });
-    expect((await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).some((f) => f.id === added.id)).toBe(true);
-    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: added.id } });
-
-    // A song uploaded for the event only: on the event at once, never in the
-    // pool, and removed with its place on the event.
-    vi.stubEnv("VITE_API_URL", cfg.apiUrl);
-    try {
-      const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
-      const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x66)]);
-      await uploadSongInChunks({
-        file: new File([bytes], "contract-event-fx.mp3", { type: "audio/mpeg" }),
-        getToken: () => session.token(),
-        endpoint: endpoints.events.uploadFxChunk,
-        params: { id: eventId },
-        buildFormFields: () => ({ title: `${RUN_PREFIX} walk-on`, category_id: category.id }),
-        retryDelayMs: 0,
-      });
-      ledger.mark(endpoints.events.uploadFxChunk);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-    const own = (await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).find(
-      (f) => f.title === `${RUN_PREFIX} walk-on`
-    );
-    expect(own).toMatchObject({ event_only: true, in_pool: false });
-    expect((await ledger.hit(endpoints.fx.songs)).some((s) => s.id === own!.fx_song_id)).toBe(false);
-    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: own!.id } });
-
-    // A shared sub-category, and the event's own category with one of its own.
-    const sub = await ledger.hit(endpoints.fx.createCategory, {
-      body: { name: `${RUN_PREFIX} judge`, parent_id: category.id },
-    });
-    expect(sub).toMatchObject({ parent_id: category.id, event_id: null });
-    await ledger.hit(endpoints.fx.removeCategory, { params: { id: sub.id } });
-    const jingle = await ledger.hit(endpoints.events.createFxCategory, {
-      params: { id: eventId },
-      body: { name: `${RUN_PREFIX} jingle` },
-    });
-    const option = await ledger.hit(endpoints.events.createFxCategory, {
-      params: { id: eventId },
-      body: { name: "Short", parent_id: jingle.id },
-    });
-    await ledger.hit(endpoints.events.renameFxCategory, {
-      params: { id: eventId, categoryId: option.id },
-      body: { name: "Shorter" },
-    });
-    const ownCategories = await ledger.hit(endpoints.events.fxCategories, { params: { id: eventId } });
-    expect(ownCategories.map((c) => c.id)).toEqual(expect.arrayContaining([jingle.id, option.id]));
-    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: option.id } });
-    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: jingle.id } });
-
-    await ledger.hit(endpoints.fx.removeSong, { params: { id: song!.id } });
-    state.fxSongId = undefined;
-    await ledger.hit(endpoints.fx.removeCategory, { params: { id: category.id } });
-    state.fxCategoryId = undefined;
-  }, 150_000);
 
   // The dancer's side of floor trial day, end to end: enter the uploaded
   // song in the event, check in with it, find it in the queue, withdraw,
@@ -1175,7 +960,7 @@ describe("contract", () => {
     await ledger.hit(endpoints.checkins.withdraw, { params: { id: checkin.id } });
     state.sharedCheckinId = undefined;
     expect((await call(as, endpoints.checkins.mine)).some((c) => c.id === checkin.id)).toBe(false);
-  }, 120_000);
+  });
 
   // A taken slot (ENTITY_SLOT_TAKEN) names the submission holding it in
   // error.details, and whether the caller may replace it: only the one who
@@ -1224,8 +1009,61 @@ describe("contract", () => {
     const listed = await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId } });
     expect(listed.some((x) => x.id === held)).toBe(false);
     expect(listed.find((x) => x.id === replaced.id)?.song_id).toBe(replacement.id);
-  }, 120_000);
+  });
 
+  it("queue", async () => {
+    const sessionId = state.sessionId!;
+    for (const n of [1, 2, 3]) {
+      await ledger.hit(endpoints.admin.injectCheckin, {
+        body: {
+          sessionId,
+          divisionName: DIVISION,
+          leaderFirstName: "Contract",
+          leaderLastName: `Leader${n}`,
+          followerFirstName: "Contract",
+          followerLastName: `Follower${n}`,
+          notes: RUN_PREFIX,
+        },
+      });
+    }
+    const injected = await ledger.hit(endpoints.admin.testCheckins);
+    expect(injected.filter((t) => t.session_id === sessionId)).toHaveLength(3);
+
+    await ledger.hit(endpoints.queue.priority, { params: { sessionId } });
+    await ledger.hit(endpoints.queue.nonPriority, { params: { sessionId } });
+    const waiting = await ledger.hit(endpoints.queue.waiting, { params: { sessionId } });
+    expect(waiting).toHaveLength(3);
+
+    const sameQueue = waiting.filter((w) => w.subQueue === waiting[0].subQueue);
+    expect(sameQueue.length).toBeGreaterThanOrEqual(2);
+    await ledger.hit(endpoints.queue.moveDown, { body: { queueEntryId: sameQueue[0].queueEntryId } });
+    await ledger.hit(endpoints.queue.withdraw, { body: { queueEntryId: sameQueue[sameQueue.length - 1].queueEntryId } });
+
+    // Open one slot in each queue; the scheduler fills them.
+    await ledger.hit(endpoints.sessions.update, {
+      params: { id: sessionId },
+      body: { active_priority_max: 1, active_non_priority_max: 1 },
+    });
+    const first = await waitForActive(sessionId);
+    // Check-in notes are for the event's staff: the staff route has them,
+    // the public one leaves them out.
+    const staffActive = await ledger.hit(endpoints.queue.activeStaff, { params: { sessionId } });
+    expect(staffActive.find((e) => e.queueEntryId === first)?.notes).toBe(RUN_PREFIX);
+    const publicActive = await ledger.hit(endpoints.queue.active, { params: { sessionId } });
+    expect(publicActive.every((e) => e.notes === null)).toBe(true);
+    await ledger.hit(endpoints.queue.complete, { body: { queueEntryId: first } });
+    const second = await waitForActive(sessionId, [first]);
+    await ledger.hit(endpoints.queue.incomplete, { body: { queueEntryId: second } });
+
+    const runs = await ledger.hit(endpoints.runs.list, { params: { query: `session_id=${encodeURIComponent(sessionId)}` } });
+    expect(runs.length).toBeGreaterThan(0);
+    await ledger.hit(endpoints.runs.list);
+  }, 240_000);
+});
+
+// The event's staff roles and its registration list: a test here counts
+// both.
+group("event staff and registrations", () => {
   it("a plain user is refused admin and event-staff routes", async () => {
     const as = dancer!.client;
     await expectForbidden(call(as, endpoints.admin.users));
@@ -1234,61 +1072,6 @@ describe("contract", () => {
     await expectForbidden(call(as, endpoints.events.songSubmissions, { params: { id: state.eventId! } }));
     await expectForbidden(call(as, endpoints.events.registrations, { params: { id: state.eventId! } }));
     await expectForbidden(call(as, endpoints.events.staff, { params: { id: state.eventId! } }));
-  });
-
-  // Up to Stripe's page, and never past it: no payment, so no event. Without
-  // Stripe's test keys on the dev API buying is off, which it must say itself.
-  it("event purchases", async () => {
-    const offer = await ledger.hit(endpoints.eventPurchases.offer);
-    // The same details on every run: an unpaid purchase is picked up again
-    // rather than piling up.
-    const body = {
-      name: `${RUN_PREFIX} purchase`,
-      start_date: "2035-06-01",
-      end_date: "2035-06-03",
-      timezone: "America/Chicago",
-    };
-    const as = dancer!.client;
-    if (!offer.available) {
-      expect(offer).toEqual({ available: false, amount: null, currency: null });
-      await expect(call(as, endpoints.eventPurchases.start, { body })).rejects.toMatchObject({ status: 409 });
-      ledger.skip(endpoints.eventPurchases.start, "Stripe is not set up on the dev API");
-      ledger.skip(endpoints.eventPurchases.get, "Stripe is not set up on the dev API");
-    } else {
-      const started = await call(as, endpoints.eventPurchases.start, { body });
-      expect(started).toMatchObject({ ...body, status: "pending", amount: offer.amount, event_id: null });
-      expect(new URL(started.checkout_url!).hostname).toBe("checkout.stripe.com");
-      expect((await call(as, endpoints.eventPurchases.start, { body })).id).toBe(started.id);
-      expect(await call(as, endpoints.eventPurchases.get, { params: { id: started.id } })).toEqual(started);
-      // Nobody else's, an admin's included.
-      await expect(call(api, endpoints.eventPurchases.get, { params: { id: started.id } })).rejects.toMatchObject({
-        status: 404,
-      });
-      ledger.mark(endpoints.eventPurchases.start);
-      ledger.mark(endpoints.eventPurchases.get);
-    }
-    expect(await ledger.hit(endpoints.eventPurchases.list)).toEqual([]);
-  });
-
-  it("the user's own lists", async () => {
-    await ledger.hit(endpoints.songs.list);
-    await ledger.hit(endpoints.checkins.mine);
-    await ledger.hit(endpoints.eventSongSubmissions.list);
-    await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId: state.eventId! } });
-  });
-
-  it("admin reads", async () => {
-    const me = await ledger.hit(endpoints.auth.me);
-    const users = await ledger.hit(endpoints.admin.users, { params: { q: me.email ?? undefined } });
-    expect(users.some((u) => u.id === me.id)).toBe(true);
-    await ledger.hit(endpoints.admin.users);
-    // Re-asserting the caller's own admin role is the one role change that
-    // cannot lock anyone out.
-    await ledger.hit(endpoints.admin.setUserRole, { params: { id: me.id }, body: { role: "admin" } });
-    await ledger.hit(endpoints.admin.userPartners, { params: { id: me.id } });
-    await ledger.hit(endpoints.admin.userEventSongSubmissions, { params: { id: me.id, eventId: state.eventId! } });
-    await ledger.hit(endpoints.admin.songs);
-    await ledger.hit(endpoints.admin.eventSongSubmissions, { params: { eventId: state.eventId! } });
   });
 
   // An event's registration list: imported, marked, re-imported with the
@@ -1485,8 +1268,10 @@ describe("contract", () => {
       expect(list.filter((s) => s.user_id === staffId).map((s) => s.role).sort()).toEqual(["coordinator", "event-manager"]);
       await expectForbidden(call(as, endpoints.events.staff, { params: { id: other.id } }));
       // An event manager moves the dates (yesterday to tomorrow) only so far; a refusal changes nothing.
-      // They add another event manager, and only an admin removes one.
-      const second = { params: { id: eventId, userId: dancerId, role: "event-manager" as const } };
+      // They add another event manager, and only an admin removes one. The
+      // admin is the other one: the dancer has to stay a plain user for the
+      // tests running beside this one.
+      const second = { params: { id: eventId, userId: adminId, role: "event-manager" as const } };
       await call(as, endpoints.events.grantStaff, second);
       await expectForbidden(call(as, endpoints.events.revokeStaff, second));
       await call(api, endpoints.events.revokeStaff, second);
@@ -1729,55 +1514,271 @@ describe("contract", () => {
     }
     expect((await call(as, endpoints.auth.me)).event_roles.some((r) => r.event_id === eventId)).toBe(false);
   });
+});
 
-  it("queue", async () => {
-    const sessionId = state.sessionId!;
-    for (const n of [1, 2, 3]) {
-      await ledger.hit(endpoints.admin.injectCheckin, {
-        body: {
-          sessionId,
-          divisionName: DIVISION,
-          leaderFirstName: "Contract",
-          leaderLastName: `Leader${n}`,
-          followerFirstName: "Contract",
-          followerLastName: `Follower${n}`,
-          notes: RUN_PREFIX,
-        },
-      });
+// Tests that count nothing another group changes.
+group("everything else", () => {
+  it("rejects every non-public endpoint without a token, with the error envelope", async () => {
+    const anon = makeClient(cfg.apiUrl, null);
+    const params = {
+      id: "contract-probe",
+      sessionId: "contract-probe",
+      eventId: "contract-probe",
+      userId: "contract-probe",
+      role: "coordinator",
+    };
+    const wrong: string[] = [];
+    for (const ep of allEndpoints()) {
+      if (PROBE_EXEMPT.has(ep.id)) continue;
+      const res = await anon.raw(ep.method, ep.path(params), ep.method === "GET" ? undefined : {});
+      if (ep.access === "public") {
+        if (res.status === 401 || res.status === 403) wrong.push(`${ep.id}: public but ${res.status}`);
+        continue;
+      }
+      if (res.status !== 401) {
+        wrong.push(`${ep.id}: expected 401, got ${res.status}`);
+        continue;
+      }
+      const body = (await res.json().catch(() => null)) as { error?: { code?: unknown; message?: unknown } } | null;
+      if (typeof body?.error?.code !== "string" || typeof body?.error?.message !== "string") {
+        wrong.push(`${ep.id}: 401 without the {error:{code,message}} envelope`);
+      }
     }
-    const injected = await ledger.hit(endpoints.admin.testCheckins);
-    expect(injected.filter((t) => t.session_id === sessionId)).toHaveLength(3);
+    expect(wrong).toEqual([]);
+  });
 
-    await ledger.hit(endpoints.queue.priority, { params: { sessionId } });
-    await ledger.hit(endpoints.queue.nonPriority, { params: { sessionId } });
-    const waiting = await ledger.hit(endpoints.queue.waiting, { params: { sessionId } });
-    expect(waiting).toHaveLength(3);
-
-    const sameQueue = waiting.filter((w) => w.subQueue === waiting[0].subQueue);
-    expect(sameQueue.length).toBeGreaterThanOrEqual(2);
-    await ledger.hit(endpoints.queue.moveDown, { body: { queueEntryId: sameQueue[0].queueEntryId } });
-    await ledger.hit(endpoints.queue.withdraw, { body: { queueEntryId: sameQueue[sameQueue.length - 1].queueEntryId } });
-
-    // Open one slot in each queue; the scheduler fills them.
-    await ledger.hit(endpoints.sessions.update, {
-      params: { id: sessionId },
-      body: { active_priority_max: 1, active_non_priority_max: 1 },
+  it("profile", async () => {
+    const me = await ledger.hit(endpoints.auth.me);
+    await ledger.hit(endpoints.auth.updateMe, {
+      body: { firstName: me.first_name || "Contract", lastName: me.last_name || "User" },
     });
-    const first = await waitForActive(sessionId);
-    // Check-in notes are for the event's staff: the staff route has them,
-    // the public one leaves them out.
-    const staffActive = await ledger.hit(endpoints.queue.activeStaff, { params: { sessionId } });
-    expect(staffActive.find((e) => e.queueEntryId === first)?.notes).toBe(RUN_PREFIX);
-    const publicActive = await ledger.hit(endpoints.queue.active, { params: { sessionId } });
-    expect(publicActive.every((e) => e.notes === null)).toBe(true);
-    await ledger.hit(endpoints.queue.complete, { body: { queueEntryId: first } });
-    const second = await waitForActive(sessionId, [first]);
-    await ledger.hit(endpoints.queue.incomplete, { body: { queueEntryId: second } });
+  });
 
-    const runs = await ledger.hit(endpoints.runs.list, { params: { query: `session_id=${encodeURIComponent(sessionId)}` } });
-    expect(runs.length).toBeGreaterThan(0);
-    await ledger.hit(endpoints.runs.list);
+  // One request, so one Discord message on development. The admin asks for
+  // itself and is approved, makes and removes a key, and loses access again.
+  it("developer access", async () => {
+    const userId = adminId;
+    const before = await ledger.hit(endpoints.developerAccess.get);
+    // What a run that died left behind.
+    if (before?.status === "requested") await call(api, endpoints.admin.declineDeveloperAccess, { params: { userId } });
+    if (before?.status === "approved") await call(api, endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
+
+    const body = { platform_name: `${RUN_PREFIX} Platform`, platform_url: "https://example.com", purpose: "Contract suite" };
+    const asked = await ledger.hit(endpoints.developerAccess.request, { body });
+    expect(asked).toMatchObject({ ...body, status: "requested", decided_at: null });
+    await expectForbidden(call(api, endpoints.developerAccess.keys));
+    expect((await ledger.hit(endpoints.admin.developerAccess)).find((a) => a.user_id === userId)?.status).toBe("requested");
+
+    expect((await ledger.hit(endpoints.admin.approveDeveloperAccess, { params: { userId } })).status).toBe("approved");
+    try {
+      const { key, ...made } = await ledger.hit(endpoints.developerAccess.createKey, { body: { label: "Contract" } });
+      expect(key.startsWith("djt_")).toBe(true);
+      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([made]);
+      await ledger.hit(endpoints.developerAccess.removeKey, { params: { id: made.id } });
+      expect(await ledger.hit(endpoints.developerAccess.keys)).toEqual([]);
+    } finally {
+      const ended = await ledger.hit(endpoints.admin.withdrawDeveloperAccess, { params: { userId } });
+      expect(ended).toMatchObject({ status: "withdrawn", key_count: 0 });
+    }
+  });
+
+  it("teams", async () => {
+    const team = await ledger.hit(endpoints.teams.create, { body: { identifier: `Contract Team ${Date.now()}` } });
+    state.teamId = team.id;
+    await ledger.hit(endpoints.teams.update, { params: { id: team.id }, body: { identifier: `Contract Team ${Date.now()} B` } });
+    await ledger.hit(endpoints.teams.list);
+    await ledger.hit(endpoints.teams.remove, { params: { id: team.id } });
+    state.teamId = undefined;
+  });
+
+  it("managed partnerships", async () => {
+    const body = {
+      leader_first_name: "Contract",
+      leader_last_name: "Leader",
+      follower_first_name: "Contract",
+      follower_last_name: "Follower",
+    };
+    const mp = await ledger.hit(endpoints.managedPartnerships.create, { body });
+    state.managedPartnershipId = mp.id;
+    await ledger.hit(endpoints.managedPartnerships.update, {
+      params: { id: mp.id },
+      body: { ...body, follower_last_name: "Follows" },
+    });
+    await ledger.hit(endpoints.managedPartnerships.list);
+    await ledger.hit(endpoints.managedPartnerships.remove, { params: { id: mp.id } });
+    state.managedPartnershipId = undefined;
+  });
+
+  // The audio check limits are public and as the API is configured
+  // (api-deejaytools ADR-0019): the web app shows them, never a number of
+  // its own.
+  it("audio check limits, public", async () => {
+    const limits = await ledger.hit(endpoints.audioChecks.limits);
+    expect(Number.isInteger(limits.checks_per_day) && limits.checks_per_day > 0).toBe(true);
+    expect(Number.isInteger(limits.recheck_wait_hours) && limits.recheck_wait_hours > 0).toBe(true);
+  });
+
+  // The music standard is public (api-deejaytools ADR-0019): the web app's
+  // Music standard page is built from it.
+  it("the music standard, public", async () => {
+    const standard = await ledger.hit(endpoints.audioChecks.standard);
+    expect(standard.version).not.toBe("");
+    expect(standard.formats.map((f) => f.id)).toContain("wav");
+    const loudness = standard.rules.find((r) => r.id === "integrated_loudness");
+    expect(loudness).toMatchObject({ check: "within", unit: "LUFS" });
+  });
+
+  // A song given as a link (api-deejaytools ADR-0019): sent to SH Labs as
+  // an ISRC, never fetched by the API, and answered with every standard rule
+  // unmeasured. Whatever SH Labs answers, the AI result has a status.
+  it("audio check of a link, by SH Labs only", async () => {
+    const check = await ledger.hit(endpoints.audioChecks.checkLink, { body: { link: "USRC17607839" } });
+    expect(check.status).toBe("checked");
+    expect(check.rules.length).toBeGreaterThan(0);
+    expect(new Set(check.rules.map((r) => r.status))).toEqual(new Set(["unmeasured"]));
+    expect(check.ai?.status).toMatch(/^(checked|error|not_configured)$/);
+  });
+
+  // FX music (api-deejaytools ADR-0015), as an admin: a category, a pool
+  // song uploaded in chunks with the app's own upload code and stored in
+  // Drive in the background, added to the run's event and taken off again,
+  // then the song and category removed (afterAll removes them if this fails).
+  it("FX music: the pool, its categories, and an event's FX", async ({ skip }) => {
+    const eventId = state.eventId!;
+    const category = await ledger.hit(endpoints.fx.createCategory, { body: { name: `${RUN_PREFIX} FX ${Date.now()}` } });
+    state.fxCategoryId = category.id;
+    await ledger.hit(endpoints.fx.renameCategory, { params: { id: category.id }, body: { name: `${category.name} B` } });
+    expect((await ledger.hit(endpoints.fx.categories)).some((c) => c.id === category.id)).toBe(true);
+
+    const { uploadSongInChunks } = await import("@/lib/chunkedSongUpload");
+    const bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x55)]);
+    await uploadSongInChunks({
+      file: new File([bytes], "contract-fx.mp3", { type: "audio/mpeg" }),
+      getToken: () => session.token(),
+      endpoint: endpoints.fx.uploadChunk,
+      buildFormFields: () => ({ title: `${RUN_PREFIX} horn`, category_id: category.id }),
+      retryDelayMs: 0,
+    });
+    ledger.mark(endpoints.fx.uploadChunk);
+    const deadline = Date.now() + DRIVE_JOB_TIMEOUT_MS;
+    let song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.category_id === category.id);
+    expect(song).toBeDefined();
+    state.fxSongId = song!.id;
+    if (!SONG_BUILDS) skip(NO_SONG_BUILDS);
+    while (!song!.ready) {
+      if (Date.now() > deadline) throw new Error("The FX song was not stored in Google Drive in time.");
+      await sleep(5_000);
+      song = (await ledger.hit(endpoints.fx.songs)).find((s) => s.id === state.fxSongId);
+    }
+    await ledger.hit(endpoints.fx.updateSong, { params: { id: song!.id }, body: { title: `${RUN_PREFIX} big horn` } });
+
+    const added = await ledger.hit(endpoints.events.addFx, { params: { id: eventId }, body: { fx_song_id: song!.id } });
+    expect(added).toMatchObject({ event_id: eventId, fx_song_id: song!.id, in_pool: true });
+    expect((await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).some((f) => f.id === added.id)).toBe(true);
+    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: added.id } });
+
+    // A song uploaded for the event only: on the event at once, never in the
+    // pool, and removed with its place on the event.
+    const eventBytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, ...new Uint8Array(4096).fill(0x66)]);
+    await uploadSongInChunks({
+      file: new File([eventBytes], "contract-event-fx.mp3", { type: "audio/mpeg" }),
+      getToken: () => session.token(),
+      endpoint: endpoints.events.uploadFxChunk,
+      params: { id: eventId },
+      buildFormFields: () => ({ title: `${RUN_PREFIX} walk-on`, category_id: category.id }),
+      retryDelayMs: 0,
+    });
+    ledger.mark(endpoints.events.uploadFxChunk);
+    const own = (await ledger.hit(endpoints.events.fx, { params: { id: eventId } })).find(
+      (f) => f.title === `${RUN_PREFIX} walk-on`
+    );
+    expect(own).toMatchObject({ event_only: true, in_pool: false });
+    expect((await ledger.hit(endpoints.fx.songs)).some((s) => s.id === own!.fx_song_id)).toBe(false);
+    await ledger.hit(endpoints.events.removeFx, { params: { id: eventId, eventFxId: own!.id } });
+
+    // A shared sub-category, and the event's own category with one of its own.
+    const sub = await ledger.hit(endpoints.fx.createCategory, {
+      body: { name: `${RUN_PREFIX} judge`, parent_id: category.id },
+    });
+    expect(sub).toMatchObject({ parent_id: category.id, event_id: null });
+    await ledger.hit(endpoints.fx.removeCategory, { params: { id: sub.id } });
+    const jingle = await ledger.hit(endpoints.events.createFxCategory, {
+      params: { id: eventId },
+      body: { name: `${RUN_PREFIX} jingle` },
+    });
+    const option = await ledger.hit(endpoints.events.createFxCategory, {
+      params: { id: eventId },
+      body: { name: "Short", parent_id: jingle.id },
+    });
+    await ledger.hit(endpoints.events.renameFxCategory, {
+      params: { id: eventId, categoryId: option.id },
+      body: { name: "Shorter" },
+    });
+    const ownCategories = await ledger.hit(endpoints.events.fxCategories, { params: { id: eventId } });
+    expect(ownCategories.map((c) => c.id)).toEqual(expect.arrayContaining([jingle.id, option.id]));
+    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: option.id } });
+    await ledger.hit(endpoints.events.removeFxCategory, { params: { id: eventId, categoryId: jingle.id } });
+
+    await ledger.hit(endpoints.fx.removeSong, { params: { id: song!.id } });
+    state.fxSongId = undefined;
+    await ledger.hit(endpoints.fx.removeCategory, { params: { id: category.id } });
+    state.fxCategoryId = undefined;
   }, 240_000);
+
+  // Up to Stripe's page, and never past it: no payment, so no event. Without
+  // Stripe's test keys on the dev API buying is off, which it must say itself.
+  it("event purchases", async () => {
+    const offer = await ledger.hit(endpoints.eventPurchases.offer);
+    // The same details on every run: an unpaid purchase is picked up again
+    // rather than piling up.
+    const body = {
+      name: `${RUN_PREFIX} purchase`,
+      start_date: "2035-06-01",
+      end_date: "2035-06-03",
+      timezone: "America/Chicago",
+    };
+    const as = dancer!.client;
+    if (!offer.available) {
+      expect(offer).toEqual({ available: false, amount: null, currency: null });
+      await expect(call(as, endpoints.eventPurchases.start, { body })).rejects.toMatchObject({ status: 409 });
+      ledger.skip(endpoints.eventPurchases.start, "Stripe is not set up on the dev API");
+      ledger.skip(endpoints.eventPurchases.get, "Stripe is not set up on the dev API");
+    } else {
+      const started = await call(as, endpoints.eventPurchases.start, { body });
+      expect(started).toMatchObject({ ...body, status: "pending", amount: offer.amount, event_id: null });
+      expect(new URL(started.checkout_url!).hostname).toBe("checkout.stripe.com");
+      expect((await call(as, endpoints.eventPurchases.start, { body })).id).toBe(started.id);
+      expect(await call(as, endpoints.eventPurchases.get, { params: { id: started.id } })).toEqual(started);
+      // Nobody else's, an admin's included.
+      await expect(call(api, endpoints.eventPurchases.get, { params: { id: started.id } })).rejects.toMatchObject({
+        status: 404,
+      });
+      ledger.mark(endpoints.eventPurchases.start);
+      ledger.mark(endpoints.eventPurchases.get);
+    }
+    expect(await ledger.hit(endpoints.eventPurchases.list)).toEqual([]);
+  });
+
+  it("the user's own lists", async () => {
+    await ledger.hit(endpoints.songs.list);
+    await ledger.hit(endpoints.checkins.mine);
+    await ledger.hit(endpoints.eventSongSubmissions.list);
+    await ledger.hit(endpoints.eventSongSubmissions.list, { params: { eventId: state.eventId! } });
+  });
+
+  it("admin reads", async () => {
+    const me = await ledger.hit(endpoints.auth.me);
+    const users = await ledger.hit(endpoints.admin.users, { params: { q: me.email ?? undefined } });
+    expect(users.some((u) => u.id === me.id)).toBe(true);
+    await ledger.hit(endpoints.admin.users);
+    // Re-asserting the caller's own admin role is the one role change that
+    // cannot lock anyone out.
+    await ledger.hit(endpoints.admin.setUserRole, { params: { id: me.id }, body: { role: "admin" } });
+    await ledger.hit(endpoints.admin.userPartners, { params: { id: me.id } });
+    await ledger.hit(endpoints.admin.userEventSongSubmissions, { params: { id: me.id, eventId: state.eventId! } });
+    await ledger.hit(endpoints.admin.songs);
+    await ledger.hit(endpoints.admin.eventSongSubmissions, { params: { eventId: state.eventId! } });
+  });
 
   it("rejects what the contract says it must", async () => {
     // A 404 must come back as the error envelope, not a bare body.
