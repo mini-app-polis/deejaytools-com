@@ -9,9 +9,10 @@ name: live-suites
 #             against the dev site, signed in through Clerk's development
 #             instance as its own test users, never the contract suite's.
 #             Its global setup finds or makes them (e2e/provision.ts), so
-#             they need no configuration. The desktop and phone projects
-#             run as two jobs side by side, each as its own set of test
-#             users (E2E_USER_SET).
+#             they need no configuration. The desktop project, in three
+#             groups of files (playwright.config.ts), and the phone project
+#             run as jobs side by side, each as its own set of test users
+#             (E2E_USER_SET).
 #
 # `suites` picks one of them, or both. Both write to the development API,
 # and only ever with a development Clerk key (src/contract/harness.ts and
@@ -112,24 +113,26 @@ jobs:
 
   e2e:
     if: inputs.suites == 'e2e' || inputs.suites == 'both'
-    # The desktop project (chromium) and the phone project (mobile, the
-    # @phone tests) as two jobs side by side, each as its own set of test
-    # users, so neither writes as the other's. As the contract job, each in a
-    # concurrency group of its own: a run of one waits for the last run of
-    # the same one.
+    # The desktop project (chromium), in three groups of files, and the phone
+    # project (mobile, the @phone tests) as jobs side by side. The set picks
+    # the group (playwright.config.ts) and the test users, so none writes as
+    # another's. As the contract job, each in a concurrency group of its own:
+    # a run of one waits for the last run of the same one.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - set: desktop
+          - set: pages
             project: chromium
-            group: e2e-dev-api
+          - set: dancers
+            project: chromium
+          - set: events
+            project: chromium
           - set: phone
             project: mobile
-            group: e2e-phone-dev-api
     name: e2e (${{ matrix.set }})
     concurrency:
-      group: ${{ matrix.group }}
+      group: e2e-${{ matrix.set }}-dev-api
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # Up to 15 minutes waiting for the API deploy, then the suite.
