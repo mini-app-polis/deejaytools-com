@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiGet = vi.fn();
@@ -45,12 +45,19 @@ import { renderWithQueryClient } from "@/test/render";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
 import { CHOSEN_EVENT_DIVISIONS, LOADED_EVENT_DIVISIONS } from "@/test/divisions";
 
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
+const where = () => screen.getByTestId("where").textContent;
+
 function renderPage(path: string = "/manager/active-sessions") {
   return renderWithQueryClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/manager/:section" element={<ManagerPage />} />
       </Routes>
+      <Where />
     </MemoryRouter>
   );
 }
@@ -1251,5 +1258,20 @@ describe("ManagerPage — retrying failed loads in the other sections", () => {
     subs.recover();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("radio", { name: "Our Classic" })).toBeInTheDocument();
+  });
+});
+
+describe("ManagerPage — selections in the URL", () => {
+  const PAST = fx.event({ id: "old", name: "Old Swing", status: "completed", start_date: "2025-03-01", end_date: "2025-03-02" });
+
+  it("opens Event Songs on a past event a link names, and keeps a pick in the URL", async () => {
+    apiGet.mockReset();
+    apiGet.mockImplementation((path: string) => Promise.resolve(path === "/v1/events" ? [PAST] : []));
+    const user = userEvent.setup();
+    renderPage("/manager/event-songs?event=old-swing-2025");
+    const card = await screen.findByRole("button", { name: /old swing/i });
+    await waitFor(() => expect(apiGet.mock.calls.some(([p]) => String(p).includes("event_id=old"))).toBe(true));
+    await user.click(card);
+    await waitFor(() => expect(where()).toBe("/manager/event-songs"));
   });
 });

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import SongUploadForm from "@/components/SongUploadForm";
 import SpecialUploadForm from "@/components/SpecialUploadForm";
@@ -10,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 
 type PageMode = "upload_self" | "upload_managed" | "upload_special";
 
@@ -38,8 +38,12 @@ function ModeCard({ active, title, description, onClick }: ModeCardProps) {
   );
 }
 
+const CHOICES = ["for"] as const;
+
 export default function AddSongPage() {
-  const [mode, setMode] = useState<PageMode>("upload_self");
+  // In the URL, so instructions can link the right form: ?for=managed, ?for=special.
+  const [{ for: asked }, choose] = useUrlSelections(CHOICES);
+  const mode: PageMode = asked === "managed" ? "upload_managed" : asked === "special" ? "upload_special" : "upload_self";
 
   return (
     <div className="space-y-6">
@@ -55,19 +59,19 @@ export default function AddSongPage() {
           active={mode === "upload_self"}
           title="Upload for myself"
           description="You're one of the dancers."
-          onClick={() => setMode("upload_self")}
+          onClick={() => choose({ for: "" })}
         />
         <ModeCard
           active={mode === "upload_managed"}
           title="Upload for a managed partnership"
           description="Upload on behalf of a partnership you manage."
-          onClick={() => setMode("upload_managed")}
+          onClick={() => choose({ for: "managed" })}
         />
         <ModeCard
           active={mode === "upload_special"}
           title="Teams, Cabaret, Other"
           description="Teams, Cabaret, Exhibition & other special divisions."
-          onClick={() => setMode("upload_special")}
+          onClick={() => choose({ for: "special" })}
         />
       </div>
 

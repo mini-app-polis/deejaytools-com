@@ -1,8 +1,9 @@
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import AuthMeError from "@/components/AuthMeError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { holdsEventRole } from "@/lib/eventRoles";
+import { signInReturnState } from "@/lib/signInReturn";
 import type { EventStaffRole } from "@/schemas";
 
 /**
@@ -23,6 +24,7 @@ export default function EventRoleGuard({
   children: React.ReactNode;
 }) {
   const { eventId } = useParams<{ eventId: string }>();
+  const location = useLocation();
   const { me, loading, isAdmin, eventRoles, error, reload } = useAuthMe();
 
   if (loading) {
@@ -39,7 +41,8 @@ export default function EventRoleGuard({
   }
 
   if (!me || !eventId || !(isAdmin || holdsEventRole(eventRoles, eventId, role))) {
-    return <Navigate to="/" replace />;
+    // Signed out: signing in from there opens the page asked for.
+    return <Navigate to="/" replace state={me ? undefined : signInReturnState(location)} />;
   }
 
   return <>{children}</>;

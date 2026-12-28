@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { FX_EDITOR_ROLES } from "@/lib/eventRoles";
 import { toastFirstError } from "@/lib/formErrors";
 import { categoryChoices, formatSize, groupByCategory } from "@/lib/fxMusic";
@@ -50,6 +51,8 @@ export default function FxPoolPage() {
   return <FxPool canAdd={canAdd} isAdmin={isAdmin} />;
 }
 
+const FILTERS = ["category"] as const;
+
 function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
   const categoriesQuery = useEndpointQuery(endpoints.fx.categories);
   const songsQuery = useEndpointQuery(endpoints.fx.songs, {
@@ -58,7 +61,8 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
   });
   const categories = categoriesQuery.data ?? null;
   const songs = songsQuery.data ?? null;
-  const [filter, setFilter] = useState("");
+  const [{ category }, setFilters] = useUrlSelections(FILTERS);
+  const filter = categories?.some((c) => c.id === category) ? category : "";
   // A top-level category takes in its sub-categories' songs.
   const filterIds = new Set([filter, ...(categories ?? []).filter((c) => c.parent_id === filter).map((c) => c.id)]);
   const shown = songs && filter ? songs.filter((s) => s.category_id !== null && filterIds.has(s.category_id)) : songs;
@@ -83,7 +87,7 @@ function FxPool({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolean }) {
               aria-label="Filter by category"
               className={`${FX_SELECT_CLASS} max-w-56`}
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => setFilters({ category: e.target.value })}
             >
               <option value="">All categories</option>
               {categoryChoices(categories).map((c) => (

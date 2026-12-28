@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
@@ -7,11 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { MATCH_LEVEL_LABELS, MATCH_STYLES, ROUND_LABELS, contestText, divisionsOf, djsOf, listText, matchRows, sharedRounds, songText, type MatchRow } from "@/lib/djSongs";
 import { cn } from "@/lib/utils";
 import type { ApiEvent, ApiEventDjSongs } from "@/schemas";
 
 const ALL = "__all__";
+const FILTERS = ["dj", "contest"] as const;
 
 type Entry = ApiEventDjSongs["entries"][number];
 
@@ -25,11 +27,12 @@ type Entry = ApiEventDjSongs["entries"][number];
  */
 export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
   const query = useEndpointQuery(endpoints.events.allDjSongs, { params: { id: event.id } });
-  const [dj, setDj] = useState(ALL);
-  const [division, setDivision] = useState(ALL);
+  const [filters, setFilters] = useUrlSelections(FILTERS);
   const data = query.data;
   const djs = useMemo(() => (data ? djsOf(data) : []), [data]);
   const divisions = useMemo(() => (data ? divisionsOf(data.entries) : []), [data]);
+  const dj = djs.some((d) => d.id === filters.dj) ? filters.dj : ALL;
+  const division = divisions.includes(filters.contest) ? filters.contest : ALL;
 
   if (query.error && !data) {
     return <QueryError what="the DJ songs" error={query.error} onRetry={() => void query.refetch()} />;
@@ -48,7 +51,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
       <div className="flex flex-wrap gap-4">
         <div className="w-60 space-y-1">
           <Label htmlFor="all-dj-songs-dj">DJ</Label>
-          <Select value={dj} onValueChange={setDj}>
+          <Select value={dj} onValueChange={(v) => setFilters({ dj: v === ALL ? "" : v })}>
             <SelectTrigger id="all-dj-songs-dj">
               <SelectValue />
             </SelectTrigger>
@@ -64,7 +67,7 @@ export default function AllDjSongsSection({ event }: { event: ApiEvent }) {
         </div>
         <div className="w-60 space-y-1">
           <Label htmlFor="all-dj-songs-division">Contest</Label>
-          <Select value={division} onValueChange={setDivision}>
+          <Select value={division} onValueChange={(v) => setFilters({ contest: v === ALL ? "" : v })}>
             <SelectTrigger id="all-dj-songs-division">
               <SelectValue />
             </SelectTrigger>

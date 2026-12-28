@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
@@ -28,6 +29,14 @@ import { OTHER } from "@/lib/djSongs";
 import { renderWithQueryClient } from "@/test/render";
 
 const EVENT = fx.event({ id: "ev-1", name: "Spring Swing" });
+
+function renderSection(query = "") {
+  return renderWithQueryClient(
+    <MemoryRouter initialEntries={[`/here${query}`]}>
+      <DjSongsSection event={EVENT} />
+    </MemoryRouter>
+  );
+}
 
 function song(over: Record<string, unknown>) {
   return {
@@ -89,7 +98,7 @@ async function readList(parsed: unknown = PARSED) {
     if (path === "/v1/events/ev-1/dj-songs/import/preview") return Promise.resolve(PLAN);
     return Promise.reject(new Error(path));
   });
-  renderWithQueryClient(<DjSongsSection event={EVENT} />);
+  renderSection();
   await screen.findByText("Neon Harbor - Juno Park");
   fireEvent.change(screen.getByLabelText("Or paste the songs"), { target: { value: "anything" } });
   fireEvent.click(screen.getByRole("button", { name: "Read songs" }));
@@ -113,7 +122,7 @@ beforeEach(() => {
 
 describe("DjSongsSection", () => {
   it("lists the caller's songs by division with other DJs' matches as text only", async () => {
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Neon Harbor - Juno Park")).toBeInTheDocument();
     expect(screen.getByText(/Another DJ: same song/)).toBeInTheDocument();
     expect(screen.getByText("Same song: neon harbor - JUNO PARK")).toBeInTheDocument();
@@ -127,7 +136,7 @@ describe("DjSongsSection", () => {
       song({ id: "b", division: "Advanced JnJ", level: "Advanced", heat: 2, own_matches: [twin({ id: "a", division: "Novice JnJ" })] }),
       song({ id: "c", title: "Fade", own_matches: [] }),
     ]);
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Also in Advanced JnJ, heat 2")).toBeInTheDocument();
     expect(screen.getByText("Also in Novice JnJ")).toBeInTheDocument();
     expect(screen.getAllByText("Planned twice")).toHaveLength(2);
@@ -145,7 +154,7 @@ describe("DjSongsSection", () => {
       song({ id: "e", title: "Both", matches: [other("possible")], own_matches: [own("exact")] }),
       song({ id: "f", title: "Alone" }),
     ]);
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     const row = (title: string) => screen.getByText(`${title} - Juno Park`).closest("li");
     await screen.findByText("Exact - Juno Park");
     for (const title of ["Exact", "Likely", "Both"]) expect(row(title)).toHaveClass("border-destructive");
@@ -360,7 +369,7 @@ describe("DjSongsSection", () => {
       song({ id: "b", title: "First", round: "prelims", heat: 1, position: 1 }),
     ]);
     apiPatch.mockResolvedValue(song({ id: "b" }));
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     const list = await screen.findByRole("region", { name: "Novice JnJ" });
     expect(list.textContent).toMatch(/Prelims, heat 1.*First.*Semifinals, heat 1.*Later/);
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
@@ -411,7 +420,7 @@ describe("DjSongsSection", () => {
     });
     apiPost.mockResolvedValue(song({ id: "bo-2" }));
     apiDel.mockResolvedValue({ deleted: true });
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     await screen.findByText("Neon Harbor - Juno Park");
     const whose = screen.getByRole("combobox", { name: "Whose songs" });
     await screen.findByRole("option", { name: "Bo" });
@@ -451,7 +460,7 @@ describe("DjSongsSection", () => {
           : { shared: false }
       )
     );
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Another DJ also has songs for Novice JnJ prelims.")).toBeInTheDocument();
     expect(screen.getAllByText(/Another DJ also has/)).toHaveLength(1);
   });
@@ -463,7 +472,7 @@ describe("DjSongsSection", () => {
       asked.push(path);
       return Promise.resolve({ shared: path.endsWith("division=Novice+JnJ&round=finals") });
     });
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     await screen.findByText("Neon Harbor - Juno Park");
     await waitFor(() => expect(asked).toEqual(["/v1/events/ev-1/dj-songs/round-shared?division=Novice+JnJ"]));
     expect(screen.queryByText(/Another DJ also has/)).not.toBeInTheDocument();
@@ -486,7 +495,7 @@ describe("DjSongsSection", () => {
       asked.push(path);
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     });
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     const button = screen.getByRole("button", { name: "Check" });
     const title = screen.getByLabelText("Title to check");
     expect(button).toBeDisabled();
@@ -518,7 +527,7 @@ describe("DjSongsSection", () => {
   });
 
   it("offers no one else's list to anyone but an admin", async () => {
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     await screen.findByText("Neon Harbor - Juno Park");
     expect(screen.queryByLabelText("Whose songs")).not.toBeInTheDocument();
   });
@@ -527,7 +536,7 @@ describe("DjSongsSection", () => {
     apiPatch.mockResolvedValue(song({ title: "Neon Harbour" }));
     apiDel.mockResolvedValue({ deleted: true });
     apiPost.mockResolvedValue(song({ id: "s3", title: "Fade" }));
-    renderWithQueryClient(<DjSongsSection event={EVENT} />);
+    renderSection();
     await screen.findByText("Neon Harbor - Juno Park");
 
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
@@ -560,5 +569,34 @@ describe("DjSongsSection", () => {
         artist: "Kit Marlowe",
       })
     );
+  });
+});
+
+describe("DjSongsSection from a link to a DJ's list", () => {
+  it("never shows an admin their own list while the DJ is being looked up", async () => {
+    authMe.current = { isAdmin: true, me: { id: "me" } };
+    let answer: (staff: unknown) => void = () => undefined;
+    apiGet.mockImplementation((path: string) => {
+      if (path === "/v1/events/ev-1/staff") return new Promise((resolve) => (answer = resolve));
+      if (path === "/v1/events/ev-1/dj-songs/mine?on_behalf_of_user_id=u-bo") {
+        return Promise.resolve([song({ id: "bo-1", title: "Bo Song" })]);
+      }
+      return Promise.reject(new Error(`unexpected GET ${path}`));
+    });
+    renderSection("?dj=u-bo");
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/v1/events/ev-1/staff"));
+    expect(screen.queryByText("My songs")).not.toBeInTheDocument();
+    answer([
+      { event_id: "ev-1", user_id: "u-bo", role: "dj", email: "bo@example.com", first_name: "Bo", last_name: null, granted_by: "me", granted_at: 0 },
+    ]);
+    expect(await screen.findByText("Bo Song - Juno Park")).toBeInTheDocument();
+    expect(screen.getByText("Everything below is Bo's list.")).toBeInTheDocument();
+    expect(apiGet).not.toHaveBeenCalledWith("/v1/events/ev-1/dj-songs/mine");
+  });
+
+  it("shows anyone but an admin their own list", async () => {
+    renderSection("?dj=u-bo");
+    expect(await screen.findByText("Neon Harbor - Juno Park")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Whose songs" })).toBeNull();
   });
 });

@@ -74,6 +74,13 @@ export function resolveEventSegment(segment: string, slugs: ReadonlyMap<string, 
   return looksLikeEventId(segment) ? segment : null;
 }
 
+/** The one of `events` a URL names, by slug or by id; undefined when none. `events` is every event, so slugs match. */
+export function eventNamed<T extends SlugSource>(events: readonly T[], segment: string): T | undefined {
+  if (!segment) return undefined;
+  const id = resolveEventSegment(segment, eventSlugs(events));
+  return events.find((e) => e.id === id);
+}
+
 /** An event page's path: by slug when known, else by id. */
 export function eventPagePath(eventId: string, slugs?: ReadonlyMap<string, string>): string {
   return `/events/${encodeURIComponent(slugs?.get(eventId) ?? eventId)}`;

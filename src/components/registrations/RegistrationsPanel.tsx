@@ -37,6 +37,7 @@ import {
 import { REGISTRATION_EDITOR_ROLES } from "@/lib/eventRoles";
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from "@/lib/formFields";
 import { classicRoundLabel } from "@/lib/submissionRounds";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { cn } from "@/lib/utils";
 import {
   isOpenEvent,
@@ -50,6 +51,7 @@ const NO_LINK = "__none__";
 
 /** "on-file": entries with no music in that likely have a song on file (admin page only). */
 type Filter = "attention" | "all" | "on-file" | RegistrationStatus;
+const FILTERS = ["show"] as const;
 /** Whether an import adds to the list or replaces it. */
 type ImportMode = "add" | "replace";
 
@@ -157,7 +159,9 @@ export default function RegistrationsPanel({
     [songsOnFileQuery.data]
   );
 
-  const [filter, setFilter] = useState<Filter>("attention");
+  const [{ show }, setShow] = useUrlSelections(FILTERS);
+  const filters: readonly Filter[] = ["all", ...STATUS_ORDER, ...(showSongsOnFile ? (["on-file"] as const) : [])];
+  const filter: Filter = filters.find((f) => f === show) ?? "attention";
   const [importing, setImporting] = useState(false);
   const [reminding, setReminding] = useState(false);
   const [editing, setEditing] = useState<ReconciledRegistration | null>(null);
@@ -278,7 +282,7 @@ export default function RegistrationsPanel({
                 { value: "all", label: `All (${reconciled.rows.length})` },
               ]}
               value={filter}
-              onChange={setFilter}
+              onChange={(f) => setShow({ show: f === "attention" ? "" : f })}
             />
             <Button variant="outline" size="sm" disabled={visible.length === 0} onClick={() => void copyVisible()}>
               Copy shown

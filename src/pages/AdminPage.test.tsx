@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---------------------------------------------------------------------------
@@ -43,6 +43,7 @@ vi.mock("@clerk/clerk-react", () => ({
   useAuth: () => ({ getToken: () => Promise.resolve("fake-token") }),
 }));
 
+import { eventSlugs } from "@/lib/eventSlug";
 import AdminPage from "./AdminPage";
 import { toast } from "sonner";
 import { fx } from "@/test/fixtures";
@@ -59,12 +60,19 @@ import { TEST_DIVISIONS } from "@/test/divisions";
  * pick the section they want to exercise via `initialEntries`. Defaults
  * to the events page, which is also where bare `/admin` lands.
  */
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
+const where = () => screen.getByTestId("where").textContent;
+
 function renderPage(path: string = "/admin/events") {
   return renderWithQueryClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin/:section" element={<AdminPage />} />
       </Routes>
+      <Where />
     </MemoryRouter>
   );
 }
@@ -2422,5 +2430,81 @@ describe("AdminPage — Registrations section", () => {
     await user.click(await screen.findByRole("radio", { name: /^Scratched \(1\)/ }));
     expect(screen.getByText("Scratched")).toBeInTheDocument();
     expect(screen.getByText(/still listed on the event page/)).toBeInTheDocument();
+  });
+});
+
+describe("AdminPage — selections in the URL", () => {
+  beforeEach(resetAll);
+
+  it("opens Registrations on the event and filter a link names, and drops the filter with the event", async () => {
+    const reg = (id: string, dancer_1: string, handled: boolean) => ({
+      id, event_id: "e1", position: 0, division: "Classic", dancer_1, dancer_2: "Bo Bee", linked_label: null,
+      handled, note: null, scratched: false, hidden_submission_ids: [], created_at: 1, updated_at: 1,
+    });
+    routeGets({
+      "/v1/events": [EV_ACTIVE, EV_UPCOMING],
+      "/v1/divisions": { groups: [TEST_DIVISIONS], divisions: TEST_DIVISIONS },
+      "/v1/events/e1/registrations": [reg("r1", "Ada Ay", true), reg("r2", "Cy Dee", false)],
+      "/v1/events/e2/registrations": [],
+      "/v1/events/e1/song-submissions": [],
+      "/v1/events/e2/song-submissions": [],
+    });
+    const slugs = eventSlugs([EV_ACTIVE, EV_UPCOMING]);
+    renderPage(`/admin/registrations?event=${slugs.get("e1")}&show=handled`);
+    expect(await screen.findByText("Ada Ay & Bo Bee")).toBeInTheDocument();
+    expect(screen.queryByText("Cy Dee & Bo Bee")).not.toBeInTheDocument();
+    expect(where()).toBe(`/admin/registrations?event=${slugs.get("e1")}&show=handled`);
+
+    // By keyboard: Radix's pointer handling needs more than jsdom has.
+    const user = userEvent.setup();
+    screen.getByRole("combobox", { name: "Event" }).focus();
+    await user.keyboard("{Enter}");
+    (await screen.findByRole("option", { name: new RegExp(EV_UPCOMING.name) })).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(where()).toBe(`/admin/registrations?event=${slugs.get("e2")}`));
+  });
+
+  it("puts the event Registrations opens on in the URL, and says when a link's event is not found", async () => {
+    routeGets({ "/v1/events": [EV_UPCOMING], "/v1/events/e2/registrations": [], "/v1/events/e2/song-submissions": [] });
+    const { unmount } = renderPage("/admin/registrations");
+    await waitFor(() => expect(where()).toBe(`/admin/registrations?event=${eventSlugs([EV_UPCOMING]).get("e2")}`));
+    unmount();
+    renderPage("/admin/registrations?event=gone-2020");
+    expect(await screen.findByText(/The event in this link was not found/)).toBeInTheDocument();
+  });
+
+  it("opens Run History on an upcoming event, session and division, asking for that session's runs only", async () => {
+    const session = { ...SESS_OPEN, event_id: "e2" };
+    routeGets({
+      "/v1/events": [EV_ACTIVE, EV_UPCOMING],
+      "/v1/sessions": [session],
+      "/v1/runs": [
+        fx.run({ id: "r1", division_name: "Classic", entity_key: "pair:a", entity_label: "Ann & Bo" }),
+        fx.run({ id: "r2", division_name: "Showcase", entity_key: "pair:c", entity_label: "Cy & Di" }),
+      ],
+    });
+    const slug = eventSlugs([EV_ACTIVE, EV_UPCOMING]).get("e2");
+    const user = userEvent.setup();
+    renderPage(`/admin/runs?event=${slug}&session=s1&division=Showcase`);
+    expect(await screen.findByText("Cy & Di", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByText("Ann & Bo", { selector: "p" })).not.toBeInTheDocument();
+    expect(apiGet.mock.calls.map(([p]) => String(p)).filter((p) => p.startsWith("/v1/runs"))).toEqual([
+      "/v1/runs?limit=500&session_id=s1",
+    ]);
+    // Another session starts with every division showing.
+    await user.click(screen.getByRole("button", { name: "All sessions" }));
+    await waitFor(() => expect(where()).toBe(`/admin/runs?event=${slug}`));
+  });
+
+  it("opens Songs on the year and division a link names", async () => {
+    routeGets({
+      "/v1/admin/songs": [
+        fx.adminSong({ id: "a", song_label: "Song A", season_year: "2026", division: "Classic" }),
+        fx.adminSong({ id: "b", song_label: "Song B", season_year: "2025", division: "Classic" }),
+      ],
+    });
+    renderPage("/admin/songs?year=2025&division=Classic");
+    expect(await screen.findByText("Song B")).toBeInTheDocument();
+    expect(screen.queryByText("Song A")).not.toBeInTheDocument();
   });
 });

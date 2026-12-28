@@ -13,6 +13,7 @@ import { useAuthMe } from "@/hooks/useAuthMe";
 import { EVENT_ROLE_LABELS } from "@/lib/eventRoles";
 import { FLOOR_TRIALS_TOPIC_ROLES, MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
 import { viewAsDestination } from "@/lib/adminViewAs";
+import { signInReturnPath } from "@/lib/signInReturn";
 import { setViewAs, VIEW_AS_ROLES, type ViewAs, type ViewAsRole } from "@/lib/viewAs";
 import {
   rolesHeld,
@@ -128,6 +129,7 @@ const buildSha = import.meta.env.VITE_COMMIT_SHA ?? "";
 
 export default function NavBar() {
   const { isAdmin, eventRoles, realIsAdmin, viewAs } = useAuthMe();
+  const afterSignIn = signInReturnPath(useLocation());
   // The Event staff bar, for anyone holding a staff role on any event: a
   // User choice and the roles held, one of them selected, and the topics
   // of the staff pages the selected role opens (none for User). Each page
@@ -289,7 +291,7 @@ export default function NavBar() {
             <UserButton />
           </SignedIn>
           <SignedOut>
-            <SignInButton forceRedirectUrl="/my-content" signUpForceRedirectUrl="/my-content">
+            <SignInButton forceRedirectUrl={afterSignIn} signUpForceRedirectUrl={afterSignIn}>
               <Button variant="outline" size="sm">
                 Sign in
               </Button>

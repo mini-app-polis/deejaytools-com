@@ -22,8 +22,10 @@ vi.mock("@clerk/clerk-react", () => ({
   // Render children directly — wrapping in a real <button> would create the
   // invalid <button><button> nesting that React warns about, since the
   // SignInButton's child in real code is a shadcn Button (also a <button>).
-  SignInButton: ({ children }: { children: React.ReactNode }) => (
-    <span data-testid="sign-in-button">{children}</span>
+  SignInButton: ({ children, forceRedirectUrl }: { children: React.ReactNode; forceRedirectUrl: string }) => (
+    <span data-testid="sign-in-button" data-after={forceRedirectUrl}>
+      {children}
+    </span>
   ),
   UserButton: () => <div data-testid="user-button" />,
 }));
@@ -98,7 +100,7 @@ describe("NavBar — signed out", () => {
     const eventsLinks = screen.getAllByRole("link", { name: /^events$/i });
     expect(eventsLinks.some((link) => link.getAttribute("href") === "/events")).toBe(true);
     // Sign in CTA renders.
-    expect(screen.getByTestId("sign-in-button")).toBeInTheDocument();
+    expect(screen.getByTestId("sign-in-button")).toHaveAttribute("data-after", "/my-content");
     // Authenticated-only items must not appear.
     expect(screen.queryByRole("link", { name: /^my partners$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^my songs$/i })).toBeNull();

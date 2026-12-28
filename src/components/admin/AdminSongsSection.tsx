@@ -5,6 +5,7 @@ import { useEndpointQuery } from "@/api/queries";
 import AudioCheckBadge from "@/components/AudioCheckBadge";
 import QueryError from "@/components/QueryError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { formatTime } from "@/components/admin/adminShared";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
+
+const FILTERS = ["year", "division"] as const;
 
 /**
  * The admin Songs section: every uploaded song, searchable, with deleted
@@ -29,8 +32,10 @@ export default function AdminSongsSection({ open }: { open: boolean }) {
   // request per character.
   const adminSongsDebouncedQuery = useDebouncedValue(adminSongsQuery.trim(), 300);
   const [adminSongsIncludeDeleted, setAdminSongsIncludeDeleted] = useState(false);
-  const [adminSongsYear, setAdminSongsYear] = useState<string>("all");
-  const [adminSongsDivision, setAdminSongsDivision] = useState<string>("all");
+  // In the URL. Not the search, which is often someone's name or email.
+  const [filters, setFilters] = useUrlSelections(FILTERS, { active: open });
+  const adminSongsYear = filters.year || "all";
+  const adminSongsDivision = filters.division || "all";
 
   const adminSongsQueryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -118,7 +123,7 @@ export default function AdminSongsSection({ open }: { open: boolean }) {
                 ...adminSongYears.map((y) => ({ value: y, label: y })),
               ]}
               value={adminSongsYear}
-              onChange={setAdminSongsYear}
+              onChange={(v) => setFilters({ year: v === "all" ? "" : v })}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -130,7 +135,7 @@ export default function AdminSongsSection({ open }: { open: boolean }) {
                 ...adminSongDivisions.map((d) => ({ value: d, label: d })),
               ]}
               value={adminSongsDivision}
-              onChange={setAdminSongsDivision}
+              onChange={(v) => setFilters({ division: v === "all" ? "" : v })}
             />
           </div>
         </div>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Tabs } from "@/components/ui/tabs";
 import type { ApiAdminSong } from "@/schemas";
@@ -31,9 +32,11 @@ function song(over: Partial<ApiAdminSong> & { id: string; song_label: string }):
 
 function renderSection() {
   render(
-    <Tabs value="songs">
-      <AdminSongsSection open />
-    </Tabs>
+    <MemoryRouter>
+      <Tabs value="songs">
+        <AdminSongsSection open />
+      </Tabs>
+    </MemoryRouter>
   );
 }
 

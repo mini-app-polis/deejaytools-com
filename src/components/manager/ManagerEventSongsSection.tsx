@@ -9,12 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsContent } from "@/components/ui/tabs";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { formatEventDateRange } from "@/lib/eventDates";
+import { eventNamed, eventSlugs } from "@/lib/eventSlug";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { cn } from "@/lib/utils";
 
 // A stable empty list while a query has no data, so memos over it hold.
 const NO_ROWS: readonly never[] = [];
+const CHOICES = ["event"] as const;
 
 /**
  * The manager Event Songs section: pick an event, see its submitted songs
@@ -24,7 +27,7 @@ const NO_ROWS: readonly never[] = [];
  * holds its queries back until the section is opened.
  */
 export default function ManagerEventSongsSection({ open }: { open: boolean }) {
-  const [esEventId, setEsEventId] = useState("");
+  const [choice, setChoice] = useUrlSelections(CHOICES, { active: open });
   const [esShowPast, setEsShowPast] = useState(false);
   const [esExpandedDivisions, setEsExpandedDivisions] = useState<Set<string>>(new Set());
   const [moving, setMoving] = useState<ApiAdminEventSongSubmission | null>(null);
@@ -39,6 +42,8 @@ export default function ManagerEventSongsSection({ open }: { open: boolean }) {
 
   const esEventsQuery = useEndpointQuery(endpoints.events.list, { enabled: open });
   const esEvents = esEventsQuery.data ?? NO_ROWS;
+  const esEventId = eventNamed(esEvents, choice.event)?.id ?? "";
+  const setEsEventId = (id: string) => setChoice({ event: eventSlugs(esEvents).get(id) ?? id });
   const esEventsLoading = esEventsQuery.isLoading;
 
   const esSubmissionsQuery = useEndpointQuery(endpoints.admin.eventSongSubmissions, {
@@ -55,10 +60,10 @@ export default function ManagerEventSongsSection({ open }: { open: boolean }) {
   const esVisibleEvents = useMemo(
     () =>
       esEvents
-        .filter((ev) => esShowPast || ev.status !== "completed")
+        .filter((ev) => esShowPast || ev.status !== "completed" || ev.id === esEventId)
         .slice()
         .sort((a, b) => a.start_date.localeCompare(b.start_date)),
-    [esEvents, esShowPast]
+    [esEvents, esShowPast, esEventId]
   );
 
   const esSubmissionsByDivision = useMemo(() => {

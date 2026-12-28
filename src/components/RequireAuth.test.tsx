@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 // Toggle Clerk auth state per test.
@@ -12,7 +12,17 @@ vi.mock("@clerk/clerk-react", () => ({
     signedIn ? null : <>{children}</>,
 }));
 
+import { signInReturnPath } from "@/lib/signInReturn";
 import RequireAuth from "./RequireAuth";
+
+function Landing() {
+  return (
+    <>
+      <p>landing page</p>
+      <output data-testid="after-sign-in">{signInReturnPath(useLocation())}</output>
+    </>
+  );
+}
 
 function renderRoute(initialPath: string) {
   return render(
@@ -26,7 +36,7 @@ function renderRoute(initialPath: string) {
             </RequireAuth>
           }
         />
-        <Route path="/" element={<p>landing page</p>} />
+        <Route path="/" element={<Landing />} />
       </Routes>
     </MemoryRouter>
   );
@@ -44,5 +54,17 @@ describe("RequireAuth", () => {
     renderRoute("/secret");
     expect(screen.queryByText("private content")).toBeNull();
     expect(screen.getByText("landing page")).toBeInTheDocument();
+  });
+
+  it("has a sign-in from there open the page asked for, its selections included", () => {
+    signedIn = false;
+    renderRoute("/secret?event=the-open-2026&show=missing");
+    expect(screen.getByTestId("after-sign-in")).toHaveTextContent("/secret?event=the-open-2026&show=missing");
+  });
+
+  it("has a sign-in go to My Content when no page was asked for", () => {
+    signedIn = false;
+    renderRoute("/");
+    expect(screen.getByTestId("after-sign-in")).toHaveTextContent("/my-content");
   });
 });

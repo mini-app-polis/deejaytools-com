@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { formatDateTimeShort, formatSessionTitle } from "@/lib/sessionFormat";
 import type { ApiEvent } from "@/schemas";
 
 const RUNS_FETCH_LIMIT = 500;
 const ALL = "__all__";
+const FILTERS = ["session", "division"] as const;
 
 /**
  * The event's run history, newest first, by session and division. Always
@@ -22,8 +24,8 @@ export default function RunHistorySection({ event }: { event: ApiEvent }) {
     withToken: true,
   });
   const sessions = sessionsQuery.data ?? [];
-  const [sessionId, setSessionId] = useState<string>(ALL);
-  const [division, setDivision] = useState<string>(ALL);
+  const [filters, setFilters] = useUrlSelections(FILTERS);
+  const sessionId = sessions.some((s) => s.id === filters.session) ? filters.session : ALL;
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -32,15 +34,12 @@ export default function RunHistorySection({ event }: { event: ApiEvent }) {
     else params.set("event_id", event.id);
     return params.toString();
   }, [event.id, sessionId]);
-  const runsQuery = useEndpointQuery(endpoints.runs.list, { params: { query } });
+  const runsQuery = useEndpointQuery(endpoints.runs.list, {
+    params: { query },
+    // A linked session is checked against the event's first.
+    enabled: !(filters.session && sessionsQuery.isLoading),
+  });
   const runs = runsQuery.data ?? null;
-
-  // Another session's runs start with every division showing.
-  const [divisionFor, setDivisionFor] = useState(query);
-  if (divisionFor !== query) {
-    setDivisionFor(query);
-    setDivision(ALL);
-  }
 
   const divisions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -51,6 +50,7 @@ export default function RunHistorySection({ event }: { event: ApiEvent }) {
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [runs]);
 
+  const division = divisions.some(([d]) => d === filters.division) ? filters.division : ALL;
   const visible = (runs ?? []).filter(
     (r) => division === ALL || (r.division_name?.trim() || "Unspecified") === division
   );
@@ -72,7 +72,8 @@ export default function RunHistorySection({ event }: { event: ApiEvent }) {
               ...sessions.map((s) => ({ value: s.id, label: formatSessionTitle(s, s.event_timezone ?? event.timezone) })),
             ]}
             value={sessionId}
-            onChange={setSessionId}
+            // Another session's runs start with every division showing.
+            onChange={(v) => setFilters({ session: v === ALL ? "" : v, division: "" })}
           />
         )}
         {runsQuery.error && runs === null ? (
@@ -90,7 +91,7 @@ export default function RunHistorySection({ event }: { event: ApiEvent }) {
                 ...divisions.map(([d, n]) => ({ value: d, label: `${d} (${n})` })),
               ]}
               value={division}
-              onChange={setDivision}
+              onChange={(v) => setFilters({ division: v === ALL ? "" : v })}
             />
             {runs.length === RUNS_FETCH_LIMIT && (
               <p className="text-xs text-muted-foreground">Showing the latest {RUNS_FETCH_LIMIT} runs.</p>

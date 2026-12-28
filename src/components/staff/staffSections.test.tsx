@@ -69,9 +69,9 @@ function seedMe(client: QueryClient): () => boolean {
   return () => client.getQueryState(["auth.me", "user_me"])?.isInvalidated ?? false;
 }
 
-function inRouter(node: React.ReactNode) {
+function inRouter(node: React.ReactNode, query = "") {
   return renderWithQueryClient(
-    <MemoryRouter initialEntries={["/here"]}>
+    <MemoryRouter initialEntries={[`/here${query}`]}>
       <Routes>
         <Route path="/here" element={node} />
         <Route path="/my-events" element={<p>my events page</p>} />
@@ -579,6 +579,29 @@ describe("RunHistorySection", () => {
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith("/v1/runs?limit=500&session_id=s-1")
     );
+  });
+
+  it("opens on the session and division in the URL, asking for that session's runs only", async () => {
+    apiGet.mockImplementation((p: string) => {
+      if (p === "/v1/sessions?event_id=ev-1") return Promise.resolve([live("s-1")]);
+      return Promise.resolve([
+        fx.run({ id: "r-1", entity_label: "Ada", division_name: "Classic" }),
+        fx.run({ id: "r-2", entity_label: "Cy", division_name: "Showcase" }),
+      ]);
+    });
+    inRouter(<RunHistorySection event={event} />, "?session=s-1&division=Showcase");
+    expect(await screen.findByText("Cy")).toBeInTheDocument();
+    expect(screen.queryByText("Ada")).toBeNull();
+    expect(allPaths().filter((p) => p.startsWith("/v1/runs"))).toEqual(["/v1/runs?limit=500&session_id=s-1"]);
+  });
+
+  it("shows the whole event when the session in the URL is not one of its own", async () => {
+    apiGet.mockImplementation((p: string) =>
+      Promise.resolve(p === "/v1/sessions?event_id=ev-1" ? [live("s-1")] : [fx.run({ id: "r-1", entity_label: "Ada" })])
+    );
+    inRouter(<RunHistorySection event={event} />, "?session=elsewhere");
+    expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect(allPaths().filter((p) => p.startsWith("/v1/runs"))).toEqual(["/v1/runs?limit=500&event_id=ev-1"]);
   });
 
   it("says when there are no runs", async () => {

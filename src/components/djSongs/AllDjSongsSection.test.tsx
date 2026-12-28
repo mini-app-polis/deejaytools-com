@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fx } from "@/test/fixtures";
 
@@ -13,6 +14,14 @@ import AllDjSongsSection from "./AllDjSongsSection";
 import { renderWithQueryClient } from "@/test/render";
 
 const EVENT = fx.event({ id: "ev-1", name: "Spring Swing" });
+
+function renderSection(query = "") {
+  return renderWithQueryClient(
+    <MemoryRouter initialEntries={[`/here${query}`]}>
+      <AllDjSongsSection event={EVENT} />
+    </MemoryRouter>
+  );
+}
 
 function entry(id: string, dj: string, division: string, title: string) {
   return {
@@ -49,7 +58,7 @@ describe("AllDjSongsSection", () => {
       ],
       own_matches: [],
     });
-    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Songs more than one DJ has (2)")).toBeInTheDocument();
     expect(screen.getByText("Likely the same").closest("li")).toHaveClass("border-destructive");
     expect(screen.getByText("Possibly the same").closest("li")).toHaveClass("border-yellow-500");
@@ -74,7 +83,7 @@ describe("AllDjSongsSection", () => {
         { level: "possible", a: "1", b: "3" },
       ],
     });
-    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Songs one DJ has planned twice (2)")).toBeInTheDocument();
     expect(screen.getByText("Songs more than one DJ has (0)")).toBeInTheDocument();
     const [certain, possible] = within(screen.getByRole("list", { name: "Repeats on one DJ's lists" })).getAllByRole("listitem");
@@ -91,16 +100,39 @@ describe("AllDjSongsSection", () => {
       matches: [],
       own_matches: [],
     });
-    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("Rounds more than one DJ has songs for (1)")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Shared rounds" })).toHaveTextContent("Masters prelims — DJ ann, DJ bob");
   });
 
   it("says when there is nothing yet", async () => {
     apiGet.mockResolvedValue({ entries: [], matches: [], own_matches: [] });
-    renderWithQueryClient(<AllDjSongsSection event={EVENT} />);
+    renderSection();
     expect(await screen.findByText("No songs in common.")).toBeInTheDocument();
     expect(screen.getByText("No DJ has the same song twice.")).toBeInTheDocument();
     expect(screen.getByText("No DJ has added songs for this event yet.")).toBeInTheDocument();
+  });
+});
+
+describe("AllDjSongsSection from a link", () => {
+  const data = {
+    entries: [entry("1", "ann", "Novice JnJ", "Neon Harbor"), entry("2", "bob", "Masters", "Fade")],
+    matches: [],
+    own_matches: [],
+  };
+
+  it("opens on the DJ and contest it names", async () => {
+    apiGet.mockResolvedValue(data);
+    renderSection("?dj=bob&contest=Masters");
+    expect(await screen.findByText("Every song (1)")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "DJ" })).toHaveTextContent("DJ bob");
+    expect(screen.getByRole("combobox", { name: "Contest" })).toHaveTextContent("Masters");
+  });
+
+  it("shows everything when it names a DJ or contest with no songs here", async () => {
+    apiGet.mockResolvedValue(data);
+    renderSection("?dj=gone&contest=Gone");
+    expect(await screen.findByText("Every song (2)")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "DJ" })).toHaveTextContent("Every DJ");
   });
 });
