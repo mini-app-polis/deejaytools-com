@@ -3,8 +3,9 @@ import { defineConfig } from "vitest/config";
 
 /**
  * The live contract suite (src/contract). Separate from the unit config:
- * it needs a running API and credentials, writes data, and must run its
- * steps in order — so it is never part of `pnpm test`.
+ * it needs a running API and credentials, and writes data — so it is never
+ * part of `pnpm test`. Its groups of tests share the admin's request rate
+ * (harness.ts), so a test can take longer than it would on its own.
  */
 export default defineConfig({
   resolve: {
@@ -16,7 +17,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/contract/**/*.contract.ts"],
     fileParallelism: false,
-    testTimeout: 60_000,
+    testTimeout: 120_000,
     hookTimeout: 120_000,
   },
 });

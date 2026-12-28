@@ -101,11 +101,12 @@ export function loadConfig(): ContractConfig {
 // ---------------------------------------------------------------------------
 
 /**
- * The edge in front of the API limits each client IP to a burst of requests
- * per window, and the suite runs from one CI runner. Requests to the API are
- * spaced out to stay under it, and one the edge still refuses is sent again
- * after its block lifts. A 429 from the API itself (enveloped) is returned
- * as-is, since the suite may be checking it.
+ * The API limits each caller's requests per minute: a signed-in user's, or
+ * the client address's for anonymous ones. Each caller's requests are spaced
+ * out to stay under it, on their own: one user's do not hold up another's. A
+ * request the edge in front of the API refuses is sent again after its block
+ * lifts. A 429 from the API itself (enveloped) is returned as-is, since the
+ * suite may be checking it.
  */
 const MIN_REQUEST_GAP_MS = 250;
 const EDGE_BLOCK_WAIT_MS = 11_000;
@@ -117,28 +118,37 @@ async function isEdgeRateLimit(res: Response): Promise<boolean> {
   return text.includes("error-1015");
 }
 
+/** Who a request is from: the user its session token names, or "anonymous". */
+function callerOf(init?: RequestInit): string {
+  const token = new Headers(init?.headers).get("authorization")?.replace(/^Bearer /, "");
+  if (!token) return "anonymous";
+  const claims = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return (JSON.parse(atob(claims)) as { sub: string }).sub;
+}
+
 /**
  * Route every fetch to `apiUrl` — the suite's own clients and the app code
- * it drives (chunked uploads) alike — through one pacer. Other hosts (Clerk)
- * are untouched.
+ * it drives (chunked uploads) alike — through its caller's pacer. Other
+ * hosts (Clerk) are untouched.
  */
 export function paceApiRequests(apiUrl: string): void {
   const realFetch = globalThis.fetch;
-  let nextSlot = 0;
-  const waitTurn = async () => {
+  const nextSlot = new Map<string, number>();
+  const waitTurn = async (caller: string) => {
     const now = Date.now();
-    const at = Math.max(now, nextSlot);
-    nextSlot = at + MIN_REQUEST_GAP_MS;
+    const at = Math.max(now, nextSlot.get(caller) ?? 0);
+    nextSlot.set(caller, at + MIN_REQUEST_GAP_MS);
     if (at > now) await sleep(at - now);
   };
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (!url.startsWith(apiUrl)) return realFetch(input, init);
+    const caller = callerOf(init);
     for (let attempt = 0; ; attempt++) {
-      await waitTurn();
+      await waitTurn(caller);
       const res = await realFetch(input, init);
       if (attempt >= MAX_EDGE_RETRIES || !(await isEdgeRateLimit(res))) return res;
-      nextSlot = Date.now() + EDGE_BLOCK_WAIT_MS;
+      nextSlot.set(caller, Date.now() + EDGE_BLOCK_WAIT_MS);
     }
   };
 }
