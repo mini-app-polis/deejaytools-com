@@ -1,3 +1,9 @@
+# [2.96.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.95.1...v2.96.0) (2026-12-28)
+
+### Features
+
+* **seo:** add a description, share preview, robots.txt and sitemap ([2390565](https://github.com/mini-app-polis/deejaytools-com/commit/2390565cd4f9b41cdb8a282b5d48f673d464c2be))
+
 ## [2.95.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.95.0...v2.95.1) (2026-12-28)
 
 ### Bug Fixes
