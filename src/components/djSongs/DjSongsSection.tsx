@@ -44,9 +44,12 @@ import {
 } from "@/lib/djSongs";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { FIELD_INPUT_CLASS } from "@/lib/formFields";
 import { cn } from "@/lib/utils";
 import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSongRound } from "@/schemas";
+
+const WHOSE = ["dj"] as const;
 
 /**
  * My DJ songs (Music Reporting): the songs the caller plans to play at the
@@ -62,36 +65,54 @@ import type { ApiDjSongImportPlan, ApiEvent, ApiMyDjSong, ApiParsedDjSongs, DjSo
  * never stops either.
  *
  * An admin may also do all of it on the list of one of the event's DJs or
- * event managers, picked in a row of its own above the page.
+ * event managers, picked in a row of its own above the page and kept in the
+ * URL (`?dj=`).
  */
 export default function DjSongsSection({ event }: { event: ApiEvent }) {
   const { isAdmin, me } = useAuthMe();
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
-  const keeper = isAdmin ? picked : null;
+  const [{ dj: picked }, setPicked] = useUrlSelections(WHOSE);
+  const staff = useEndpointQuery(endpoints.events.staff, { params: { id: event.id }, enabled: isAdmin });
+  const keepers = listKeepers(staff.data ?? []).filter((k) => k.id !== me?.id);
+  const keeper = isAdmin ? (keepers.find((k) => k.id === picked) ?? null) : null;
+  // Until a linked DJ is known to be one of the event's, no list: not the
+  // admin's own, which they could change taking it for that DJ's.
+  const finding = isAdmin && picked !== "" && staff.isLoading;
   return (
     <div className="space-y-4">
-      {isAdmin && <KeeperPicker event={event} ownId={me?.id} value={keeper} onChange={setPicked} />}
-      {/* Another person's list starts afresh: nothing read or typed for one is kept for the next. */}
-      <SongList key={keeper?.id ?? ""} list={{ id: event.id, onBehalfOf: keeper?.id }} name={keeper?.name} />
+      {isAdmin && (
+        <KeeperPicker
+          keepers={keepers}
+          loaded={!!staff.data}
+          failed={!!staff.error}
+          value={keeper}
+          onChange={(id) => setPicked({ dj: id })}
+        />
+      )}
+      {finding ? (
+        <Skeleton className="h-40 w-full" />
+      ) : isAdmin && picked !== "" && staff.error && !staff.data ? null : (
+        // Another person's list starts afresh: nothing read or typed for one is kept for the next.
+        <SongList key={keeper?.id ?? ""} list={{ id: event.id, onBehalfOf: keeper?.id }} name={keeper?.name} />
+      )}
     </div>
   );
 }
 
 /** Admins only: whose list the page is about. */
 function KeeperPicker({
-  event,
-  ownId,
+  keepers,
+  loaded,
+  failed,
   value,
   onChange,
 }: {
-  event: ApiEvent;
-  ownId: string | undefined;
+  keepers: readonly { id: string; name: string }[];
+  loaded: boolean;
+  failed: boolean;
   value: { id: string; name: string } | null;
-  onChange: (v: { id: string; name: string } | null) => void;
+  onChange: (id: string) => void;
 }) {
   const id = useId();
-  const staff = useEndpointQuery(endpoints.events.staff, { params: { id: event.id } });
-  const keepers = listKeepers(staff.data ?? []).filter((k) => k.id !== ownId);
   return (
     <div
       className={cn(
@@ -104,7 +125,7 @@ function KeeperPicker({
         id={id}
         className={cn(FIELD_INPUT_CLASS, "w-full sm:w-64")}
         value={value?.id ?? ""}
-        onChange={(e) => onChange(keepers.find((k) => k.id === e.target.value) ?? null)}
+        onChange={(e) => onChange(e.target.value)}
       >
         <option value="">Mine</option>
         {keepers.map((k) => (
@@ -116,9 +137,9 @@ function KeeperPicker({
       <span className="text-muted-foreground">
         {value
           ? `Everything below is ${value.name}'s list.`
-          : staff.error
+          : failed
             ? "Could not load the event's DJs."
-            : staff.data && keepers.length === 0
+            : loaded && keepers.length === 0
               ? "This event has no other DJs or event managers yet."
               : "Admin: pick a DJ to add songs for them."}
       </span>

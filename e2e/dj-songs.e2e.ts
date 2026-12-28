@@ -264,6 +264,17 @@ test("the admin sees every DJ's list and the matches across them", async ({ page
   await expect(page.getByRole("list", { name: "Shared rounds" }).getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("list", { name: "Shared rounds" })).toContainText(OTHER_DIVISION);
   await expect(page.getByText("Every song (52)")).toBeVisible();
+
+  // The event, by its readable slug, and the contest picked are in the address, so
+  // it opens the same view again.
+  await expect(page).toHaveURL(/[?]event=e2e-dj-songs-/);
+  await page.getByRole("combobox", { name: "Contest" }).click();
+  await page.getByRole("option", { name: OTHER_DIVISION, exact: true }).click();
+  await expect(page).toHaveURL(/&contest=/);
+  const shown = await page.getByText(/^Every song \(\d+\)$/).innerText();
+  expect(shown).not.toBe("Every song (52)");
+  await page.reload();
+  await expect(page.getByText(shown, { exact: true })).toBeVisible();
 });
 
 test("the admin adds a song to a DJ's list for them, and takes it off", async ({ page }) => {

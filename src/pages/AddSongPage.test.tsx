@@ -43,9 +43,9 @@ import { toast } from "sonner";
 import { fx } from "@/test/fixtures";
 import { renderWithQueryClient } from "@/test/render";
 
-function renderPage() {
+function renderPage(path = "/songs/add") {
   return renderWithQueryClient(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <AddSongPage />
     </MemoryRouter>
   );
@@ -57,6 +57,17 @@ describe("AddSongPage — mode toggle", () => {
     apiPost.mockReset();
     getTokenMock.mockReset();
     getTokenMock.mockResolvedValue("fake-token");
+  });
+
+  it.each([
+    ["managed", "Upload for a managed partnership"],
+    ["special", "Teams, Cabaret, Other"],
+  ])("opens the form a ?for=%s link names", async (kind, title) => {
+    apiGet.mockResolvedValue([]);
+    renderPage(`/songs/add?for=${kind}`);
+    // The card that picks the form, and the form's own title.
+    expect(await screen.findAllByText(title)).toHaveLength(2);
+    expect(screen.queryByText("Upload a song")).toBeNull();
   });
 
   it("shows the Upload for myself panel by default", async () => {

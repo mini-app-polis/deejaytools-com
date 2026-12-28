@@ -4,7 +4,9 @@ import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
 import { formatTime } from "@/components/admin/adminShared";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { formatEventDateRange } from "@/lib/eventDates";
+import { eventNamed, eventSlugs } from "@/lib/eventSlug";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,26 +16,37 @@ import { TabsContent } from "@/components/ui/tabs";
 import { formatSessionTitle } from "@/lib/sessionFormat";
 import { compareSessionChrono } from "@/lib/chronoSort";
 
+const FILTERS = ["event", "session", "division", "pair"] as const;
+
 /**
  * The admin Run History section: event and session pickers, division and
  * partnership summary chips, and the newest-first run list. It renders its
  * own TabsContent so it stays mounted while another admin section is shown,
- * keeping its filters as they were when the admin comes back.
+ * keeping its filters as they were when the admin comes back. The filters
+ * are in the URL.
  */
 export default function AdminRunsSection({ open }: { open: boolean }) {
   const RUNS_FETCH_LIMIT = 500;
   const RUNS_PARTNERSHIP_CHIP_LIMIT = 10;
-  const [runsEventId, setRunsEventId] = useState("");
+  const [filters, setFilters] = useUrlSelections(FILTERS, { active: open });
   const [runsShowFuture, setRunsShowFuture] = useState(false);
-  const [runsSessionFilter, setRunsSessionFilter] = useState("");
-  const [runsDivisionFilter, setRunsDivisionFilter] = useState<string | null>(null);
-  const [runsPartnershipFilter, setRunsPartnershipFilter] = useState<string | null>(null);
+  const runsSessionFilter = filters.session;
+  const runsDivisionFilter = filters.division || null;
+  const runsPartnershipFilter = filters.pair || null;
   const [runsShowAllPartnerships, setRunsShowAllPartnerships] = useState(false);
 
   // The event and session pickers, and each run's session label, come from these lists.
   const eventsQuery = useEndpointQuery(endpoints.events.list, { enabled: open });
   const events = eventsQuery.data ?? null;
   const loadingEvents = eventsQuery.isFetching;
+  const runsEventId = eventNamed(events ?? [], filters.event)?.id ?? "";
+
+  // A new event or session starts with no division or partnership filter.
+  const pickRuns = (eventId: string, sessionId = "") => {
+    const event = eventSlugs(events ?? []).get(eventId) ?? eventId;
+    setFilters({ event, session: sessionId, division: "", pair: "" });
+    setRunsShowAllPartnerships(false);
+  };
 
   const sessionsQuery = useEndpointQuery(endpoints.sessions.list, { enabled: open, withToken: true });
   const sessions = sessionsQuery.data ?? null;
@@ -53,28 +66,20 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
   const runsQuery = useEndpointQuery(endpoints.runs.list, {
     params: { query: runsQueryString },
     placeholderData: keepPreviousData,
-    enabled: open,
+    // A linked event is known by its slug until the events load.
+    enabled: open && !(filters.event && eventsQuery.isLoading),
   });
   const runs = runsQuery.data ?? null;
   const runsLoading = runsQuery.isFetching;
   const runsHitLimit = runs?.length === RUNS_FETCH_LIMIT;
 
-  // A new event or session filter starts with no division or partnership filter.
-  const [runsFilteredFor, setRunsFilteredFor] = useState(runsQueryString);
-  if (runsFilteredFor !== runsQueryString) {
-    setRunsFilteredFor(runsQueryString);
-    setRunsDivisionFilter(null);
-    setRunsPartnershipFilter(null);
-    setRunsShowAllPartnerships(false);
-  }
-
   const runsVisibleEvents = useMemo(
     () =>
       (events ?? [])
-        .filter((ev) => runsShowFuture || ev.status !== "upcoming")
+        .filter((ev) => runsShowFuture || ev.status !== "upcoming" || ev.id === runsEventId)
         .slice()
         .sort((a, b) => b.start_date.localeCompare(a.start_date)),
-    [events, runsShowFuture]
+    [events, runsShowFuture, runsEventId]
   );
 
   const runsFilteredSessions = useMemo(() => {
@@ -146,10 +151,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
 
   const runsHasActiveFilters = runsDivisionFilter !== null || runsPartnershipFilter !== null;
 
-  const clearRunsFilters = () => {
-    setRunsDivisionFilter(null);
-    setRunsPartnershipFilter(null);
-  };
+  const clearRunsFilters = () => setFilters({ division: "", pair: "" });
 
   return (
     <TabsContent value="runs" className="mt-4 space-y-4">
@@ -171,10 +173,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                     setRunsShowFuture(next);
                     if (!next) {
                       const sel = events?.find((ev) => ev.id === runsEventId);
-                      if (sel?.status === "upcoming") {
-                        setRunsEventId("");
-                        setRunsSessionFilter("");
-                      }
+                      if (sel?.status === "upcoming") pickRuns("");
                     }
                   }}
                 />
@@ -187,10 +186,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setRunsEventId("");
-                    setRunsSessionFilter("");
-                  }}
+                  onClick={() => pickRuns("")}
                   className={cn(
                     "w-full h-full rounded-lg border px-4 py-2 text-left transition-colors",
                     runsEventId === ""
@@ -206,10 +202,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                     <button
                       key={ev.id}
                       type="button"
-                      onClick={() => {
-                        setRunsEventId(active ? "" : ev.id);
-                        setRunsSessionFilter("");
-                      }}
+                      onClick={() => pickRuns(active ? "" : ev.id)}
                       className={cn(
                         "w-full h-full rounded-lg border px-4 py-2 text-left transition-colors",
                         active
@@ -231,7 +224,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => setRunsSessionFilter("")}
+                onClick={() => pickRuns(runsEventId)}
                 className={cn(
                   "w-full h-full rounded-lg border px-4 py-2 text-left transition-colors",
                   runsSessionFilter === ""
@@ -251,7 +244,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                       <button
                         key={s.id}
                         type="button"
-                        onClick={() => setRunsSessionFilter(active ? "" : s.id)}
+                        onClick={() => pickRuns(runsEventId, active ? "" : s.id)}
                         className={cn(
                           "w-full h-full rounded-lg border px-4 py-2 text-left transition-colors",
                           active
@@ -298,7 +291,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setRunsDivisionFilter(null)}
+                  onClick={() => setFilters({ division: "" })}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs transition-colors",
                     runsDivisionFilter === null
@@ -312,9 +305,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                   <button
                     key={division}
                     type="button"
-                    onClick={() =>
-                      setRunsDivisionFilter((prev) => (prev === division ? null : division))
-                    }
+                    onClick={() => setFilters({ division: runsDivisionFilter === division ? "" : division })}
                     className={cn(
                       "rounded-full border px-3 py-1 text-xs transition-colors",
                       runsDivisionFilter === division
@@ -331,7 +322,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setRunsPartnershipFilter(null)}
+                    onClick={() => setFilters({ pair: "" })}
                     className={cn(
                       "rounded-full border px-3 py-1 text-xs transition-colors",
                       runsPartnershipFilter === null
@@ -345,9 +336,7 @@ export default function AdminRunsSection({ open }: { open: boolean }) {
                     <button
                       key={key}
                       type="button"
-                      onClick={() =>
-                        setRunsPartnershipFilter((prev) => (prev === key ? null : key))
-                      }
+                      onClick={() => setFilters({ pair: runsPartnershipFilter === key ? "" : key })}
                       className={cn(
                         "rounded-full border px-3 py-1 text-xs transition-colors max-w-full truncate",
                         runsPartnershipFilter === key

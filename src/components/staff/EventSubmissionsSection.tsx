@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
@@ -6,12 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEventDivisions } from "@/hooks/useEventDivisions";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { formatSongLength } from "@/lib/songLength";
 import { classicRoundLabel } from "@/lib/submissionRounds";
 import { isOpenEvent, type ApiAdminEventSongSubmission, type ApiEvent } from "@/schemas";
 
 const ALL = "__all__";
 const UNSPECIFIED = "Unspecified";
+const FILTERS = ["division"] as const;
 
 function divisionOf(row: ApiAdminEventSongSubmission): string {
   return row.division?.trim() || UNSPECIFIED;
@@ -39,7 +41,7 @@ function compareDivisions(order: readonly string[], a: string, b: string): numbe
 export default function EventSubmissionsSection({ event }: { event: ApiEvent }) {
   const rowsQuery = useEndpointQuery(endpoints.events.songSubmissions, { params: { id: event.id } });
   const rows = rowsQuery.data ?? null;
-  const [division, setDivision] = useState<string>(ALL);
+  const [filters, setFilters] = useUrlSelections(FILTERS);
   // In the event's own order (ADR-0018 in api-deejaytools).
   const { divisions: divisionOrder } = useEventDivisions(event.id);
   const roundsAllowed = isOpenEvent(event.name);
@@ -55,6 +57,7 @@ export default function EventSubmissionsSection({ event }: { event: ApiEvent }) 
     return [...map.keys()].sort((a, b) => compareDivisions(divisionOrder, a, b)).map((d) => ({ division: d, rows: map.get(d)! }));
   }, [rows, divisionOrder]);
 
+  const division = groups.some((g) => g.division === filters.division) ? filters.division : ALL;
   const visible = division === ALL ? groups : groups.filter((g) => g.division === division);
 
   return (
@@ -78,7 +81,7 @@ export default function EventSubmissionsSection({ event }: { event: ApiEvent }) 
                 ...groups.map((g) => ({ value: g.division, label: `${g.division} (${g.rows.length})` })),
               ]}
               value={division}
-              onChange={setDivision}
+              onChange={(v) => setFilters({ division: v === ALL ? "" : v })}
             />
             {visible.map((g) => (
               <section key={g.division} className="space-y-2">

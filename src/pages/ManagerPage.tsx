@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { Tabs } from "@/components/ui/tabs";
 import ManagerActiveSessionsSection from "@/components/manager/ManagerActiveSessionsSection";
 import ManagerCheckinForSection from "@/components/manager/ManagerCheckinForSection";
 import ManagerEventSongsSection from "@/components/manager/ManagerEventSongsSection";
 import ManagerUploadForSection from "@/components/manager/ManagerUploadForSection";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { MANAGER_SECTIONS, type ManagerSection } from "@/lib/managerSections";
 
 const DEFAULT_MANAGER_SECTION: ManagerSection = "active-sessions";
+
+const CHOICES = ["session"] as const;
 
 function isManagerSection(s: string | undefined): s is ManagerSection {
   return !!s && (MANAGER_SECTIONS as readonly string[]).includes(s);
@@ -20,7 +23,8 @@ export default function ManagerPage() {
     : DEFAULT_MANAGER_SECTION;
 
   // Kept here, not in the section, so a chosen session survives a tab switch.
-  const [lqSessionId, setLqSessionId] = useState("");
+  const [{ session: lqSessionId }, setChoice] = useUrlSelections(CHOICES, { active: section === "active-sessions" });
+  const setLqSessionId = useCallback((session: string) => setChoice({ session }), [setChoice]);
 
   return (
     <div className="space-y-6">

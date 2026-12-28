@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
 import QueryError from "@/components/QueryError";
@@ -9,6 +9,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useQueueActions, WithdrawEntryDialog } from "@/components/staff/queueActions";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { useLiveQueues } from "@/hooks/useLiveQueues";
+import { useUrlSelections } from "@/hooks/useUrlSelections";
 import { portalRolesOn } from "@/lib/eventRoles";
 import { compareSessionChrono } from "@/lib/chronoSort";
 import { formatSessionTitle, formatSessionTitleWithEvent } from "@/lib/sessionFormat";
@@ -23,6 +24,7 @@ function isLive(s: ApiSession): boolean {
 
 // A stable empty list while a query has no data, so memos over it hold.
 const NO_ROWS: readonly never[] = [];
+const CHOICES = ["session"] as const;
 
 function formatAgo(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -36,7 +38,7 @@ function formatAgo(ms: number): string {
 export type LiveQueueSectionProps = {
   /**
    * The chosen session, when the caller keeps it, so the choice outlives this
-   * section being unmounted. Left out, the section keeps it itself.
+   * section being unmounted. Left out, the section keeps it itself, in the URL.
    */
   sessionId?: string;
   onSessionIdChange?: (id: string) => void;
@@ -82,9 +84,14 @@ export default function LiveQueueSection({
   const sessions = sessionsQuery.data ?? null;
   // The cross-event list names each session's event.
   const events = useEndpointQuery(endpoints.events.list, { enabled: !event }).data ?? NO_ROWS;
-  const [ownId, setOwnId] = useState("");
-  const sessionId = chosenId ?? ownId;
-  const setSessionId = onSessionIdChange ?? setOwnId;
+  const [own, setOwn] = useUrlSelections(CHOICES, { active: chosenId === undefined });
+  const askedId = chosenId ?? own.session;
+  // A link may name a session that is gone, or another event's.
+  const sessionId = sessions && !sessions.some((s) => s.id === askedId) ? "" : askedId;
+  const setSessionId = useCallback(
+    (id: string) => (onSessionIdChange ? onSessionIdChange(id) : setOwn({ session: id })),
+    [onSessionIdChange, setOwn]
+  );
   const {
     active,
     priority,

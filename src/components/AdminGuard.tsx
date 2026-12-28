@@ -1,9 +1,11 @@
 import AuthMeError from "@/components/AuthMeError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
-import { Navigate } from "react-router-dom";
+import { signInReturnState } from "@/lib/signInReturn";
+import { Navigate, useLocation } from "react-router-dom";
 
 export default function AdminGuard({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
   const { me, loading, isAdmin, error, reload } = useAuthMe();
 
   if (loading) {
@@ -21,7 +23,8 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
 
   // Guards the manager area too: the API has no global manager role, so it is admin-only.
   if (!isAdmin || !me) {
-    return <Navigate to="/" replace />;
+    // Signed out: signing in from there opens the page asked for.
+    return <Navigate to="/" replace state={me ? undefined : signInReturnState(location)} />;
   }
 
   return <>{children}</>;

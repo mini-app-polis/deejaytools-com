@@ -69,9 +69,9 @@ function routes(cats: unknown = [stingers, bumpers], list: unknown = songs) {
   });
 }
 
-function render() {
+function render(path = "/fx") {
   return renderWithQueryClient(
-    <MemoryRouter initialEntries={["/fx"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/fx" element={<FxPoolPage />} />
         <Route path="/" element={<p>home page</p>} />
@@ -129,6 +129,13 @@ describe("FxPoolPage access", () => {
 });
 
 describe("FxPoolPage songs", () => {
+  it("opens on the category in the URL", async () => {
+    render("/fx?category=cat-2");
+    expect(await screen.findByRole("heading", { name: "Bumpers" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Stingers" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Filter by category" })).toHaveValue("cat-2");
+  });
+
   it("lists the pool by category, and filters by one", async () => {
     render();
     expect(await screen.findByText("Air Horn")).toBeInTheDocument();

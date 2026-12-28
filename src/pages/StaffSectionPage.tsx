@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { endpoints } from "@/api/endpoints";
 import { useEndpointQuery } from "@/api/queries";
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthMe } from "@/hooks/useAuthMe";
 import { defaultEventId, formatEventDateRange } from "@/lib/eventDates";
 import { EVENT_ROLE_LABELS, portalRolesOn } from "@/lib/eventRoles";
+import { eventNamed, eventSlugs } from "@/lib/eventSlug";
 import { MUSIC_REPORTING_SLUGS } from "@/lib/portalSectionLinks";
 import { eventsForStaffPage, roleHasSection } from "@/lib/staffPages";
 import type { ApiEvent } from "@/schemas";
@@ -21,11 +22,13 @@ import type { ApiEvent } from "@/schemas";
 const NO_EVENTS: readonly ApiEvent[] = [];
 
 /**
- * A staff page, at /staff/:section?event=<id>: pick one of the events the
+ * A staff page, at /staff/:section?event=<slug or id>: pick one of the events the
  * caller may open this page for, then the page on that event, as an admin
  * picks an event on an admin page. The events are those where the caller's
- * role has this page (an admin: every event). The event picked is kept in
- * the URL, so the page can be linked and reloaded.
+ * role has this page (an admin: every event). The event shown is always in
+ * the URL, by its readable slug, the one it opens on included, so the page
+ * can be linked and reloaded. A link to an event the caller may not open here
+ * says so, over the event it opens on instead.
  *
  * This only decides what the app shows. The API authorizes every call the
  * page makes on its own, against the picked event.
@@ -41,13 +44,38 @@ export default function StaffSectionPage() {
   // Found by slug among the known sections, never looked up by a name from the URL.
   const page = EVENT_MANAGER_SECTIONS.find((p) => p.slug === section);
   const allowed = isAdmin ? allEvents.map((e) => e.id) : eventsForStaffPage(eventRoles, section);
-  // Music Reporting is for planning: past events are left out unless asked for.
-  const [showPast, setShowPast] = useState(false);
+  const asked = search.get("event") ?? "";
+  // Renaming the event changes its slug: the URL's old one still means the
+  // event it opened, until the effect below writes the new one.
+  const [opened, setOpened] = useState({ asked: "", id: "" });
+  const named =
+    eventNamed(allEvents, asked) ?? (opened.asked === asked ? allEvents.find((e) => e.id === opened.id) : undefined);
+  if (named && (opened.asked !== asked || opened.id !== named.id)) setOpened({ asked, id: named.id });
+  const linked = named && allowed.includes(named.id) ? named : null;
+  // Music Reporting is for planning: past events are left out unless asked for,
+  // here or by a link to one.
+  const [pastTicked, setPastTicked] = useState(false);
+  const showPast = pastTicked || linked?.status === "completed";
   const currentOnly = MUSIC_REPORTING_SLUGS.includes(section) && !showPast;
   const events = allEvents.filter((e) => allowed.includes(e.id) && !(currentOnly && e.status === "completed"));
-  const asked = search.get("event") ?? "";
-  const eventId = events.some((e) => e.id === asked) ? asked : defaultEventId(events);
+  const eventId = linked?.id ?? defaultEventId(events);
   const event = events.find((e) => e.id === eventId) ?? null;
+  const unavailable = asked !== "" && allEvents.length > 0 && !linked;
+
+  // The event shown, in the URL by its slug, beside any filter already there.
+  // A link that could not be followed stays as it is, with the notice.
+  const slug = event && !unavailable ? (eventSlugs(allEvents).get(event.id) ?? event.id) : asked;
+  useEffect(() => {
+    if (slug === asked) return;
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("event", slug);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [slug, asked, setSearch]);
 
   if (loading) {
     return (
@@ -63,7 +91,12 @@ export default function StaffSectionPage() {
     return <Navigate to="/" replace />;
   }
 
-  const pick = (id: string) => setSearch({ event: id }, { replace: true });
+  // On its own: another event's filters do not carry over.
+  const pick = (id: string) => setSearch({ event: eventSlugs(allEvents).get(id) ?? id }, { replace: true });
+  const tickPast = (ticked: boolean) => {
+    setPastTicked(ticked);
+    if (!ticked && event?.status === "completed") setSearch({}, { replace: true });
+  };
   // A section that saves the event hands back what the API stored.
   const setEvent = (next: ApiEvent) => {
     queryClient.setQueryData<ApiEvent[]>(queryKey(endpoints.events.list), (list) =>
@@ -103,11 +136,17 @@ export default function StaffSectionPage() {
         </Select>
         {MUSIC_REPORTING_SLUGS.includes(section) && (
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
+            <input type="checkbox" checked={showPast} onChange={(e) => tickPast(e.target.checked)} />
             Show past events
           </label>
         )}
       </div>
+
+      {unavailable && (
+        <p role="status" className="rounded-md border border-yellow-500 p-2 text-sm">
+          The event in this link isn&apos;t one you can open on this page. Pick one of your events above.
+        </p>
+      )}
 
       {eventsQuery.error && allEvents.length === 0 ? (
         <QueryError what="the events" error={eventsQuery.error} onRetry={() => void eventsQuery.refetch()} />
