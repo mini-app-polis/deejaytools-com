@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -30,6 +31,10 @@ const GROUPS = {
   dancers: ["account", "dancer", "developer-access", "upload"],
 };
 const files = (names: string[]) => names.map((name) => `**/${name}.e2e.ts`);
+// A misspelt name would match nothing and drop that file's tests from CI.
+for (const name of Object.values(GROUPS).flat()) {
+  if (!existsSync(`e2e/${name}.e2e.ts`)) throw new Error(`GROUPS lists e2e/${name}.e2e.ts, which does not exist`);
+}
 const set = process.env.E2E_USER_SET?.trim();
 
 export default defineConfig({
