@@ -280,6 +280,7 @@ The flow when the API changes:
 1. api-deejaytools regenerates and commits `docs/openapi.json` with the change (its unit tests fail while the snapshot is stale).
 2. Its CI runs this repository's `apiSnapshot.test.ts` from `dev` with the new document in place of the copy, so a change that would break this app fails in the API's pull request, before it merges.
 3. Once it is on the API's `dev`, `pnpm openapi:sync` here refreshes the copy (from the API's `dev` branch by default; a branch, tag or commit, or a local file, may be named). Commit it with any change here that relies on it.
+4. The API reaches production before the web app does: a production build runs the same check against the document the production API serves, and fails if anything is missing ([DEPLOYMENT.md](DEPLOYMENT.md#production-api-check)).
 
 ---
 
