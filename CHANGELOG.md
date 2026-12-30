@@ -1,3 +1,9 @@
+# [2.97.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.96.1...v2.97.0) (2026-12-30)
+
+### Features
+
+* **release:** check the production API before a production build ([20832b6](https://github.com/mini-app-polis/deejaytools-com/commit/20832b63aae10abae4b86b1e0e5de98b38bf0913))
+
 ## [2.96.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.96.0...v2.96.1) (2026-12-30)
 
 ### Bug Fixes
