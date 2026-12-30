@@ -1,3 +1,9 @@
+## [2.96.1](https://github.com/mini-app-polis/deejaytools-com/compare/v2.96.0...v2.96.1) (2026-12-30)
+
+### Bug Fixes
+
+* **deps:** patch vulnerable dependencies (minimatch) ([04e4d57](https://github.com/mini-app-polis/deejaytools-com/commit/04e4d571eb9d45dbf28cbdd71d922e4a3d1107c8))
+
 # [2.96.0](https://github.com/mini-app-polis/deejaytools-com/compare/v2.95.1...v2.96.0) (2026-12-28)
 
 ### Features
