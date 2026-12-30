@@ -74,11 +74,22 @@ The nav bar's version text comes from `NavBar.tsx` importing `package.json` dire
 **`pipeline` job** calls `pipeline.yml` with the `astro-site` profile, the profile for a site the pipeline builds and uploads to Pages. Its stages run what `package.json` names, so they fit this Vite app:
 
 1. **Stages**, on every event: `lint` (`pnpm typecheck`, `pnpm lint`), `unit` (`pnpm test:coverage`), `integration` and `contract` (skipped, each saying why: this repository has no `test:integration` script, and its live suites run after the pipeline, below), `security` (gitleaks, the dependency audit against `pnpm-lock.yaml`, semgrep, a CycloneDX SBOM), and `test`, the gate over them.
-2. **Build**: `pnpm build` with the environment's values (above); `dist` becomes the run's sealed artifact.
+2. **Build**: `pnpm build` with the environment's values (above); `dist` becomes the run's sealed artifact. On `main` it first checks the production API ([below](#production-api-check)).
 3. On a push to `dev`: **deploy** the artifact to the `dev` branch of the Pages project, and **verify** that the dev site answers and serves that upload.
 4. On a push to `main`: **evaluate-pre** (the conformance evaluation, which gates the release), **release** (semantic-release: `CHANGELOG.md` and `package.json` `version`, committed as `chore(release): … [skip ci]` by the promote App, and a GitHub release), then, when a release was published, **deploy** to production in the `production` environment, **verify**, and **evaluate-post**.
 
 It needs the repository variables in the table above, `CLOUDFLARE_ACCOUNT_ID`, `SITE_URL_PRODUCTION` and `SITE_URL_DEVELOPMENT` (the project's pages.dev addresses, synced by infra), the repository secret `CLOUDFLARE_PAGES_API_TOKEN` (Account → Cloudflare Pages → Edit, nothing else), and the organisation's secrets the pipeline takes (`secrets: inherit`).
+
+#### Production API check
+
+`pnpm build` starts with `scripts/check-production-api.mjs`. In a production build it reads `/openapi.json` from the API the site is built to call (`DEEJAYTOOLS_API`) and checks every endpoint in the catalog against it, with the same comparison the unit tests run on the committed copy ([ARCHITECTURE §3](ARCHITECTURE.md)). Release and deploy need the build, so when the check fails nothing is released and the live site stays as it is. Every other build skips it, so `dev` may be ahead of the production API.
+
+| The build fails with | What to do |
+|----------------------|------------|
+| `The production API is missing what this app needs`, and a line for each route or field | Release api-deejaytools to production, then re-run the failed jobs of the same run |
+| `Production API not checked`, and why | The API did not answer after several tries. Re-run the failed jobs once it does |
+
+To check by hand: `DEEJAYTOOLS_ENVIRONMENT=production DEEJAYTOOLS_API=https://api.deejaytools.com pnpm openapi:check`.
 
 **`smoke` job** runs after the pipeline on every push. It loads the site the push deployed (production's or development's pages.dev address, outside deejaytools.com's bot protection) and checks that the site and a deep link (`/events`) load, that the bundle carries the right Clerk key for the environment (`pk_test_` on `dev`, `pk_live_` on `main`, never the other), the right API URL and a Sentry DSN (by its shape, never printed), and that the API answers `/health`. All read-only, so it is safe against production.
 

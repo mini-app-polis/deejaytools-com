@@ -38,6 +38,7 @@ pnpm test           # vitest once
 pnpm test:coverage  # with coverage (fails below the floor in vitest.config.ts)
 pnpm test:contract  # live contract suite against a development API (see Testing)
 pnpm openapi:sync   # refresh the copy of the API's OpenAPI snapshot (see Testing)
+pnpm openapi:check  # check the catalog against the production API (see docs/DEPLOYMENT.md)
 pnpm test:e2e       # Playwright end-to-end suite against a deployed dev site (see Testing)
 ```
 
@@ -95,7 +96,7 @@ Pure-function tests run in Node; component tests opt into jsdom per file via `//
 
 `pnpm test:contract` runs the live contract suite against a development API — every endpoint in `src/api/endpoints.ts`, validated against its schema. It needs `CONTRACT_API_URL`, `CONTRACT_CLERK_SECRET_KEY` (a dev-instance `sk_test_` key), `CONTRACT_USER_ID` (an admin in that environment), and two plain users: `CONTRACT_DANCER_USER_ID` (the linked partner of a row in the admin's address book, set up once as in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linked-partner-for-the-test-suites)) and `CONTRACT_STAFF_USER_ID` (granted per-event staff roles by the tests). It refuses production. See [ADR-0002](docs/decisions/ADR-0002-api-contract.md).
 
-`pnpm test` also checks the endpoint catalog against a copy of api-deejaytools' committed OpenAPI document (`src/contract/api-deejaytools.openapi.json`, refreshed with `pnpm openapi:sync`), so a schema the API no longer satisfies fails in a pull request without a running API. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+`pnpm test` also checks the endpoint catalog against a copy of api-deejaytools' committed OpenAPI document (`src/contract/api-deejaytools.openapi.json`, refreshed with `pnpm openapi:sync`), so a schema the API no longer satisfies fails in a pull request without a running API. A production build runs the same check against the production API first and stops if anything is missing. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 `pnpm test:e2e` runs the Playwright suite (`e2e/`, `playwright.config.ts`) in a real browser against a deployed dev site, signed in as its own three test users (the admin, and the dancer and staff member for the partner and staff views; never the contract suite's, so the two run at the same time), which its global setup finds or makes (`e2e/provision.ts`); it includes an axe-core accessibility scan of the main pages. `E2E_USER_SET` picks another set of users, so CI can run the suite as jobs side by side: `pages`, `dancers` or `events` with `--project=chromium` for that group of files (`playwright.config.ts`), and `phone` with `--project=mobile` for the `@phone` tests. It writes to the dev API and needs `E2E_BASE_URL`, `CLERK_PUBLISHABLE_KEY` (`pk_test_…`), `CLERK_SECRET_KEY` (`sk_test_…`), `CONTRACT_API_URL` and `CONTRACT_USER_ID` (used once, to make its admin an admin); run `pnpm exec playwright install chromium` once first. CI runs it after each deploy of `dev`, beside the contract suite, and when api-deejaytools deploys its development API.
 
